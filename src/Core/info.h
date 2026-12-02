@@ -3,9 +3,9 @@
 #define MBTL_IM_NAME "MBTL Improvement Mod"
 #define MBTL_IM_VERSION_MAJOR 0
 #define MBTL_IM_VERSION_MINOR 4
-#define MBTL_IM_VERSION_PATCH 2
+#define MBTL_IM_VERSION_PATCH 3
 
-#define MBTL_IM_VERSION "0.4.2"
+#define MBTL_IM_VERSION "0.4.3"
 
 #define MBTL_IM_USER_AGENT "MBTL-Improvement-Mod/" MBTL_IM_VERSION
 

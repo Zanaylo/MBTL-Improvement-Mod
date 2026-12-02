@@ -268,6 +268,20 @@ namespace GameOffsets
 		inline constexpr size_t kTypeSlot = 2;
 		inline constexpr int kCharacterType = 1;
 		inline constexpr int kEffectType = 2;
+
+		inline constexpr uintptr_t kObjectFlags = 0x7C;
+		inline constexpr uintptr_t kObjectTeam = 0x4EC;
+		inline constexpr uint32_t kCutInPortraitMask = 0x00C00000;
+
+		inline constexpr const char* kBlackoutAnchor = "spfinish_00";
+		inline constexpr uint8_t kNoRenderBlackOutTest[] = { 0xF7, 0xC2, 0x00, 0x00, 0x20, 0x00 };
+		inline constexpr size_t kBlackoutAlphaWindow = 24;
+		inline constexpr uint8_t kBlackoutLoadEax = 0xA1;
+		inline constexpr uint8_t kBlackoutImul[] = { 0x6B, 0xC8 };
+		inline constexpr size_t kBlackoutGlobals = 5;
+		inline constexpr size_t kBlackoutFadeSlots = 3;
+		inline constexpr uintptr_t kBlackoutEntryDone = 0x0C;
+		inline constexpr uintptr_t kBlackoutEntryTeam = 0x14;
 	}
 
 	namespace Bloom

@@ -303,6 +303,7 @@
     <ClCompile Include="src\Training\BattleMap.cpp" />
     <ClCompile Include="src\Training\Camera.cpp" />
     <ClCompile Include="src\Training\CharacterDraw.cpp" />
+    <ClCompile Include="src\Training\CutInDraw.cpp" />
     <ClCompile Include="src\Training\Commands.cpp" />
     <ClCompile Include="src\Training\FrameMeter.cpp" />
     <ClCompile Include="src\Training\FrameStepper.cpp" />
@@ -532,6 +533,7 @@
     <ClInclude Include="src\Training\BattleMap.h" />
     <ClInclude Include="src\Training\Camera.h" />
     <ClInclude Include="src\Training\CharacterDraw.h" />
+    <ClInclude Include="src\Training\CutInDraw.h" />
     <ClInclude Include="src\Training\Commands.h" />
     <ClInclude Include="src\Training\FrameMeter.h" />
     <ClInclude Include="src\Training\FrameStepper.h" />

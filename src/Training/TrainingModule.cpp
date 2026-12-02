@@ -5,6 +5,7 @@
 #include "Training/BattleHud.h"
 #include "Training/BattleMap.h"
 #include "Training/CharacterDraw.h"
+#include "Training/CutInDraw.h"
 #include "Training/FrameMeter.h"
 #include "Training/FrameStepper.h"
 #include "Training/FrozenFrameListener.h"
@@ -24,6 +25,7 @@ void TrainingModule::Install()
 	FrameStepper::AddTickListener(FrameMeter::Listener());
 	BattleHud::Install();
 	CharacterDraw::Install();
+	CutInDraw::Install();
 
 	DeviceHooks::AddListener(&g_frozenFrame);
 	DebugSections::Add(&g_debug);

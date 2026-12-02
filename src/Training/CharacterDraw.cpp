@@ -3,11 +3,13 @@
 #include "Core/Settings.h"
 #include "Core/interfaces.h"
 #include "Core/logger.h"
+#include "Core/utils.h"
 #include "Game/Anchors.h"
 #include "Game/GameOffsets.h"
 #include "Hooks/HookManager.h"
 #include "Hooks/ImageScanner.h"
 #include "Training/BattleMap.h"
+#include "Training/CutInDraw.h"
 #include "Training/GameState.h"
 
 #include <windows.h>
@@ -23,6 +25,7 @@ namespace Draw = GameOffsets::Draw;
 using ObjectType_t = int(__fastcall*)(void*, void*);
 
 void* oObjectDraw = nullptr;
+const uint8_t* g_objectDraw = nullptr;
 
 bool g_hooked = false;
 volatile LONG g_seenTypes = 0;
@@ -126,23 +129,69 @@ void NoteType(int type)
 		LOG("CharacterDraw: first object of type %d while hiding", type);
 }
 
-bool Hides(void* object)
+bool IsCutInPortrait(void* object)
+{
+	uint32_t flags = 0;
+
+	return TryRead(reinterpret_cast<uintptr_t>(object) + Draw::kObjectFlags, flags) &&
+		(flags & Draw::kCutInPortraitMask) == Draw::kCutInPortraitMask;
+}
+
+int TeamOf(void* object)
+{
+	uint8_t team = 0;
+
+	if (!TryRead(reinterpret_cast<uintptr_t>(object) + Draw::kObjectTeam, team))
+		return -1;
+
+	return static_cast<int>(team);
+}
+
+bool TeamMatches(int team, bool p1, bool p2)
+{
+	if (team == 0)
+		return p1;
+
+	if (team == 1)
+		return p2;
+
+	return p1 && p2;
+}
+
+bool Hides(void* object, int team)
 {
 	const int type = TypeOf(object);
 	NoteType(type);
 
-	return type == Draw::kCharacterType || (type == Draw::kEffectType && g_settings.hideEffects);
+	if (type == Draw::kCharacterType)
+		return g_settings.hideCharacters && TeamMatches(team, g_settings.hidePlayer1, g_settings.hidePlayer2);
+
+	if (type == Draw::kEffectType)
+		return g_settings.hidePlayerEffects && TeamMatches(team, g_settings.hideEffectsPlayer1, g_settings.hideEffectsPlayer2);
+
+	return false;
 }
 
 int __cdecl ChooseDraw(int draw, void* object)
 {
-	if (!g_settings.hideCharacters || object == nullptr || draw == 0)
+	if (object == nullptr || draw == 0)
 		return draw;
 
-	if (!GameState::IsOnlineKnown() || GameState::IsOnline() || !Hides(object))
+	if (!g_settings.hideCharacters && !g_settings.hidePlayerEffects && !g_settings.hideExFlash)
 		return draw;
 
-	return 0;
+	if (!GameState::IsOnlineKnown() || GameState::IsOnline())
+		return draw;
+
+	const int team = TeamOf(object);
+
+	if (g_settings.hideExFlash && IsCutInPortrait(object) && CutInDraw::HidesPortrait(team))
+		return 0;
+
+	if ((g_settings.hideCharacters || g_settings.hidePlayerEffects) && Hides(object, team))
+		return 0;
+
+	return draw;
 }
 
 __declspec(naked) void HookedObjectDraw()
@@ -169,6 +218,7 @@ __declspec(naked) void HookedObjectDraw()
 void CharacterDraw::Install()
 {
 	uint8_t* const draw = Resolve();
+	g_objectDraw = draw;
 
 	Anchors::Record("Object draw", reinterpret_cast<uintptr_t>(draw), "hide the characters");
 
@@ -189,6 +239,11 @@ bool CharacterDraw::IsAvailable()
 	return g_hooked;
 }
 
+const uint8_t* CharacterDraw::ObjectDrawAddress()
+{
+	return g_objectDraw;
+}
+
 bool CharacterDraw::IsHidden()
 {
 	return g_settings.hideCharacters;
@@ -205,15 +260,69 @@ void CharacterDraw::Toggle()
 	SetHidden(!IsHidden());
 }
 
+bool CharacterDraw::PlayerHidden(int player)
+{
+	if (player == 0)
+		return g_settings.hidePlayer1;
+
+	if (player == 1)
+		return g_settings.hidePlayer2;
+
+	return false;
+}
+
+void CharacterDraw::SetPlayerHidden(int player, bool hidden)
+{
+	if (player == 0)
+	{
+		g_settings.hidePlayer1 = hidden;
+		Settings::SaveBool("Training", "HidePlayer1", hidden);
+		return;
+	}
+
+	if (player == 1)
+	{
+		g_settings.hidePlayer2 = hidden;
+		Settings::SaveBool("Training", "HidePlayer2", hidden);
+	}
+}
+
 bool CharacterDraw::EffectsHidden()
 {
-	return g_settings.hideEffects;
+	return g_settings.hidePlayerEffects;
 }
 
 void CharacterDraw::SetEffectsHidden(bool hidden)
 {
-	g_settings.hideEffects = hidden;
-	Settings::SaveBool("Training", "HideEffects", hidden);
+	g_settings.hidePlayerEffects = hidden;
+	Settings::SaveBool("Training", "HidePlayerEffects", hidden);
+}
+
+bool CharacterDraw::EffectsPlayerHidden(int player)
+{
+	if (player == 0)
+		return g_settings.hideEffectsPlayer1;
+
+	if (player == 1)
+		return g_settings.hideEffectsPlayer2;
+
+	return false;
+}
+
+void CharacterDraw::SetEffectsPlayerHidden(int player, bool hidden)
+{
+	if (player == 0)
+	{
+		g_settings.hideEffectsPlayer1 = hidden;
+		Settings::SaveBool("Training", "HideEffectsPlayer1", hidden);
+		return;
+	}
+
+	if (player == 1)
+	{
+		g_settings.hideEffectsPlayer2 = hidden;
+		Settings::SaveBool("Training", "HideEffectsPlayer2", hidden);
+	}
 }
 
 const char* CharacterDraw::StatusText()

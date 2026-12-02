@@ -26,6 +26,7 @@
 #include "Stages/StageOnline.h"
 #include "Training/BattleHud.h"
 #include "Training/CharacterDraw.h"
+#include "Training/CutInDraw.h"
 #include "Training/FrameStepper.h"
 #include "Training/GameState.h"
 
@@ -71,6 +72,25 @@ void SavedCheckbox(const char* label, bool* value, const char* key, const char* 
 
 	if (ImGui::IsItemHovered())
 		ImGui::SetTooltip("%s", tooltip);
+}
+
+void DrawPlayerSideFilter(const char* id, bool (*isHidden)(int), void (*setHidden)(int, bool))
+{
+	ImGui::Indent();
+	ImGui::PushID(id);
+
+	bool p1 = isHidden(0);
+	if (ImGui::Checkbox("Player 1", &p1))
+		setHidden(0, p1);
+
+	ImGui::SameLine();
+
+	bool p2 = isHidden(1);
+	if (ImGui::Checkbox("Player 2", &p2))
+		setHidden(1, p2);
+
+	ImGui::PopID();
+	ImGui::Unindent();
 }
 
 }
@@ -127,6 +147,8 @@ void MainWindow::DrawTrainingSection()
 		DrawFrameMeterControls();
 		DrawHudControls();
 		DrawCharacterControls();
+		DrawEffectControls();
+		DrawCutInControls();
 		return;
 	}
 
@@ -134,6 +156,8 @@ void MainWindow::DrawTrainingSection()
 	DrawFrameMeterControls();
 	DrawHudControls();
 	DrawCharacterControls();
+	DrawEffectControls();
+	DrawCutInControls();
 	ImGui::Spacing();
 	DrawFrameStepControls();
 	DrawExtras();
@@ -303,17 +327,49 @@ void MainWindow::DrawCharacterControls()
 	if (!hidden)
 		return;
 
-	ImGui::Indent();
+	DrawPlayerSideFilter("hide_characters", CharacterDraw::PlayerHidden, CharacterDraw::SetPlayerHidden);
+}
 
-	bool effects = CharacterDraw::EffectsHidden();
+void MainWindow::DrawEffectControls()
+{
+	if (!CharacterDraw::IsAvailable())
+		return;
 
-	if (ImGui::Checkbox("Hide their effects too", &effects))
-		CharacterDraw::SetEffectsHidden(effects);
+	bool hidden = CharacterDraw::EffectsHidden();
+
+	if (ImGui::Checkbox("Hide effects", &hidden))
+		CharacterDraw::SetEffectsHidden(hidden);
 
 	if (ImGui::IsItemHovered())
-		ImGui::SetTooltip("Projectiles, hit sparks and super effects.");
+		ImGui::SetTooltip("Stops drawing projectiles, hit sparks and super effects. Offline only.");
 
-	ImGui::Unindent();
+	if (!hidden)
+		return;
+
+	DrawPlayerSideFilter("hide_effects", CharacterDraw::EffectsPlayerHidden, CharacterDraw::SetEffectsPlayerHidden);
+}
+
+void MainWindow::DrawCutInControls()
+{
+	if (!CutInDraw::IsAvailable())
+	{
+		UiText::Warn("Hide EX / super flash: %s", CutInDraw::StatusText());
+		return;
+	}
+
+	bool hidden = CutInDraw::IsHidden();
+
+	if (ImGui::Checkbox("Hide EX / super flash", &hidden))
+		CutInDraw::SetHidden(hidden);
+
+	if (ImGui::IsItemHovered())
+		ImGui::SetTooltip("Hides the EX and Arc Drive blue background, screen darkening and cut-in portrait. "
+			"Useful with Flat colour stage. Offline only.");
+
+	if (!hidden)
+		return;
+
+	DrawPlayerSideFilter("hide_cutin", CutInDraw::PlayerHidden, CutInDraw::SetPlayerHidden);
 }
 
 void MainWindow::DrawHitboxControls()

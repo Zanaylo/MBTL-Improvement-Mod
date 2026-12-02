@@ -657,6 +657,9 @@
     <ClCompile Include="src\Training\CharacterDraw.cpp">
       <Filter>Training</Filter>
     </ClCompile>
+    <ClCompile Include="src\Training\CutInDraw.cpp">
+      <Filter>Training</Filter>
+    </ClCompile>
     <ClCompile Include="src\Training\Commands.cpp">
       <Filter>Training</Filter>
     </ClCompile>
@@ -1335,6 +1338,9 @@
       <Filter>Training</Filter>
     </ClInclude>
     <ClInclude Include="src\Training\CharacterDraw.h">
+      <Filter>Training</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\CutInDraw.h">
       <Filter>Training</Filter>
     </ClInclude>
     <ClInclude Include="src\Training\Commands.h">

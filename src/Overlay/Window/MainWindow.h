@@ -21,6 +21,8 @@ private:
 	void DrawHitboxControls();
 	void DrawHudControls();
 	void DrawCharacterControls();
+	void DrawEffectControls();
+	void DrawCutInControls();
 	void DrawHitboxTypes();
 	void DrawFrameStepControls();
 	void DrawExtras();
