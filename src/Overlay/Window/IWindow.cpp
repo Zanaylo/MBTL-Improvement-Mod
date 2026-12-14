@@ -8,6 +8,23 @@ IWindow::IWindow(const std::string& title, bool closable, ImGuiWindowFlags windo
 {
 }
 
+void IWindow::Close()
+{
+	if (!m_isOpen)
+		return;
+
+	m_isOpen = false;
+	OnClosed();
+}
+
+void IWindow::Toggle()
+{
+	if (m_isOpen)
+		Close();
+	else
+		Open();
+}
+
 void IWindow::Update()
 {
 	if (!m_isOpen)
@@ -15,7 +32,9 @@ void IWindow::Update()
 
 	BeforeDraw();
 
-	if (ImGui::Begin(m_title.c_str(), m_closable ? &m_isOpen : nullptr, m_windowFlags))
+	bool open = m_isOpen;
+
+	if (ImGui::Begin(m_title.c_str(), m_closable ? &open : nullptr, m_windowFlags))
 	{
 		Draw();
 
@@ -32,4 +51,7 @@ void IWindow::Update()
 	ImGui::End();
 
 	AfterDraw();
+
+	if (m_closable && !open)
+		Close();
 }

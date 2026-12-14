@@ -254,6 +254,11 @@ bool PlayerState::Read(uintptr_t chara, State& out)
 	out.attackBoxes = ReadAttackBoxes(chara);
 	out.projectileActive = ReadProjectileActive(chara);
 	out.invuln = ReadInvuln(chara, record, out);
+
+	uint8_t attackAttrs = 0;
+	if (RecordByte(chara + Chara::kAttackHitCheck, attackAttrs))
+		out.attackAttrs = attackAttrs;
+
 	return true;
 }
 

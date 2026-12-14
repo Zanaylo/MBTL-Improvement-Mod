@@ -34,6 +34,9 @@
     <Filter Include="Game">
       <UniqueIdentifier>{8adaa572-0431-2527-3db7-4cc82812c2d7}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Game\Menus">
+      <UniqueIdentifier>{b056a667-5ffc-645f-2b29-b4ae740e7c27}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Hooks">
       <UniqueIdentifier>{8dc6a37a-e1a1-a81b-cdb7-6eb24bb92a03}</UniqueIdentifier>
     </Filter>
@@ -48,6 +51,21 @@
     </Filter>
     <Filter Include="Overlay\Debug">
       <UniqueIdentifier>{ac1b33f8-3aa9-4950-35dd-afc260fb87de}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Overlay\Guides">
+      <UniqueIdentifier>{d9eb4383-9722-e080-fa2a-28584be765ba}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Overlay\Hud">
+      <UniqueIdentifier>{9832348d-fce5-efce-6c62-51815f2b38b8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Overlay\Native">
+      <UniqueIdentifier>{d3c86014-2641-eb52-facc-95ff70192338}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Overlay\Panels">
+      <UniqueIdentifier>{1129f397-4745-f8aa-5d73-ee294816d608}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Overlay\Widgets">
+      <UniqueIdentifier>{8ee12055-8095-faea-73eb-5d4c8d764518}</UniqueIdentifier>
     </Filter>
     <Filter Include="Overlay\Window">
       <UniqueIdentifier>{6d748d6a-9131-d495-4248-2b79235b0531}</UniqueIdentifier>
@@ -78,6 +96,12 @@
     </Filter>
     <Filter Include="Training">
       <UniqueIdentifier>{e0ad314c-b345-1fb7-a5ed-68bb70aa22ab}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Training\Dummy">
+      <UniqueIdentifier>{165cc816-7bf8-daff-ed89-9e6346522e63}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Training\SaveStates">
+      <UniqueIdentifier>{d5f77888-8a96-b1de-0eac-ab07ae09b7cc}</UniqueIdentifier>
     </Filter>
     <Filter Include="Web">
       <UniqueIdentifier>{5ea0e119-4872-1ef1-f5cb-85505db1a525}</UniqueIdentifier>
@@ -163,6 +187,9 @@
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="src\Core\logger.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\LogRing.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="src\Core\PngImage.cpp">
@@ -270,6 +297,27 @@
     <ClCompile Include="src\Game\HiddenCharacters.cpp">
       <Filter>Game</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\MainMenuLayout.cpp">
+      <Filter>Game</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\GameText.cpp">
+      <Filter>Game</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\GameSound.cpp">
+      <Filter>Game</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\XInputPads.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Menus\TrainingPageOrder.cpp">
+      <Filter>Game\Menus</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Menus\ButtonPrompts.cpp">
+      <Filter>Game\Menus</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Menus\TrainingMenu.cpp">
+      <Filter>Game\Menus</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\MemoryMap.cpp">
       <Filter>Game</Filter>
     </ClCompile>
@@ -286,6 +334,9 @@
       <Filter>Game</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\SceneWatch.cpp">
+      <Filter>Game</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\ScreenShake.cpp">
       <Filter>Game</Filter>
     </ClCompile>
     <ClCompile Include="src\Hooks\CodePatch.cpp">
@@ -396,8 +447,32 @@
     <ClCompile Include="src\Overlay\FrameMeterHud.cpp">
       <Filter>Overlay</Filter>
     </ClCompile>
+    <ClCompile Include="src\Overlay\Guides\GuideImGui.cpp">
+      <Filter>Overlay\Guides</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Guides\HitboxLegend.cpp">
+      <Filter>Overlay\Guides</Filter>
+    </ClCompile>
     <ClCompile Include="src\Overlay\HotkeyActions.cpp">
       <Filter>Overlay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Hud\HealthReadout.cpp">
+      <Filter>Overlay\Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Hud\ProrationHud.cpp">
+      <Filter>Overlay\Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Hud\Toast.cpp">
+      <Filter>Overlay\Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Hud\ToastQueue.cpp">
+      <Filter>Overlay\Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Native\SaveStateMenuItems.cpp">
+      <Filter>Overlay\Native</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Native\TrainingMenuItems.cpp">
+      <Filter>Overlay\Native</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\NotificationBar.cpp">
       <Filter>Overlay</Filter>
@@ -405,16 +480,31 @@
     <ClCompile Include="src\Overlay\OverlayFont.cpp">
       <Filter>Overlay</Filter>
     </ClCompile>
+    <ClCompile Include="src\Overlay\Panels\TrainingPanel.cpp">
+      <Filter>Overlay\Panels</Filter>
+    </ClCompile>
     <ClCompile Include="src\Overlay\UiScale.cpp">
       <Filter>Overlay</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\UiText.cpp">
       <Filter>Overlay</Filter>
     </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\BoldText.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\Cards.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\ModStyle.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
     <ClCompile Include="src\Overlay\Window\ConfigPanel.cpp">
       <Filter>Overlay\Window</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Window\DebugWindow.cpp">
+      <Filter>Overlay\Window</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Window\DummyScriptGuideWindow.cpp">
       <Filter>Overlay\Window</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Window\FrameMeterLegendWindow.cpp">
@@ -423,10 +513,19 @@
     <ClCompile Include="src\Overlay\Window\GraphicsPanel.cpp">
       <Filter>Overlay\Window</Filter>
     </ClCompile>
+    <ClCompile Include="src\Overlay\Window\HitboxLegendWindow.cpp">
+      <Filter>Overlay\Window</Filter>
+    </ClCompile>
     <ClCompile Include="src\Overlay\Window\HitboxOverlay.cpp">
       <Filter>Overlay\Window</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Window\IWindow.cpp">
+      <Filter>Overlay\Window</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Window\LogWindow.cpp">
+      <Filter>Overlay\Window</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Window\MainTabs.cpp">
       <Filter>Overlay\Window</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Window\MainWindow.cpp">
@@ -448,6 +547,9 @@
       <Filter>Overlay\Window</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Window\PerformanceWindow.cpp">
+      <Filter>Overlay\Window</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Window\PlayerControlWindow.cpp">
       <Filter>Overlay\Window</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Window\StagesPanel.cpp">
@@ -591,6 +693,9 @@
     <ClCompile Include="src\Stages\StageCardArt.cpp">
       <Filter>Stages</Filter>
     </ClCompile>
+    <ClCompile Include="src\Stages\StageIcons.cpp">
+      <Filter>Stages</Filter>
+    </ClCompile>
     <ClCompile Include="src\Stages\StageCards.cpp">
       <Filter>Stages</Filter>
     </ClCompile>
@@ -663,6 +768,18 @@
     <ClCompile Include="src\Training\Commands.cpp">
       <Filter>Training</Filter>
     </ClCompile>
+    <ClCompile Include="src\Training\Dummy\DummyRecorder.cpp">
+      <Filter>Training\Dummy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\Dummy\DummyScript.cpp">
+      <Filter>Training\Dummy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\Dummy\PlayerControl.cpp">
+      <Filter>Training\Dummy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\Dummy\TrainingInputMap.cpp">
+      <Filter>Training\Dummy</Filter>
+    </ClCompile>
     <ClCompile Include="src\Training\FrameMeter.cpp">
       <Filter>Training</Filter>
     </ClCompile>
@@ -681,10 +798,25 @@
     <ClCompile Include="src\Training\Invulnerability.cpp">
       <Filter>Training</Filter>
     </ClCompile>
+    <ClCompile Include="src\Training\PlayerHealth.cpp">
+      <Filter>Training</Filter>
+    </ClCompile>
     <ClCompile Include="src\Training\Players.cpp">
       <Filter>Training</Filter>
     </ClCompile>
     <ClCompile Include="src\Training\PlayerState.cpp">
+      <Filter>Training</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\QuickTraining.cpp">
+      <Filter>Training</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\SaveStates\SaveStateBlob.cpp">
+      <Filter>Training\SaveStates</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\SaveStates\TrainingSaveStates.cpp">
+      <Filter>Training\SaveStates</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\StopTime.cpp">
       <Filter>Training</Filter>
     </ClCompile>
     <ClCompile Include="src\Training\SuperFlash.cpp">
@@ -795,6 +927,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="src\Core\logger.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\LogRing.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="src\Core\PngImage.h">
@@ -947,6 +1082,27 @@
     <ClInclude Include="src\Game\HiddenCharacters.h">
       <Filter>Game</Filter>
     </ClInclude>
+    <ClInclude Include="src\Game\MainMenuLayout.h">
+      <Filter>Game</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\GameText.h">
+      <Filter>Game</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\GameSound.h">
+      <Filter>Game</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\XInputPads.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Menus\TrainingPageOrder.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Menus\ButtonPrompts.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Menus\TrainingMenu.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\MemoryMap.h">
       <Filter>Game</Filter>
     </ClInclude>
@@ -963,6 +1119,9 @@
       <Filter>Game</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\SceneWatch.h">
+      <Filter>Game</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\ScreenShake.h">
       <Filter>Game</Filter>
     </ClInclude>
     <ClInclude Include="src\Hooks\CodePatch.h">
@@ -1073,8 +1232,35 @@
     <ClInclude Include="src\Overlay\FrameMeterHud.h">
       <Filter>Overlay</Filter>
     </ClInclude>
+    <ClInclude Include="src\Overlay\Guides\GuideContent.h">
+      <Filter>Overlay\Guides</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Guides\GuideImGui.h">
+      <Filter>Overlay\Guides</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Guides\HitboxLegend.h">
+      <Filter>Overlay\Guides</Filter>
+    </ClInclude>
     <ClInclude Include="src\Overlay\HotkeyActions.h">
       <Filter>Overlay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Hud\HealthReadout.h">
+      <Filter>Overlay\Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Hud\ProrationHud.h">
+      <Filter>Overlay\Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Hud\Toast.h">
+      <Filter>Overlay\Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Hud\ToastQueue.h">
+      <Filter>Overlay\Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Native\SaveStateMenuItems.h">
+      <Filter>Overlay\Native</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Native\TrainingMenuItems.h">
+      <Filter>Overlay\Native</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\NotificationBar.h">
       <Filter>Overlay</Filter>
@@ -1082,16 +1268,31 @@
     <ClInclude Include="src\Overlay\OverlayFont.h">
       <Filter>Overlay</Filter>
     </ClInclude>
+    <ClInclude Include="src\Overlay\Panels\TrainingPanel.h">
+      <Filter>Overlay\Panels</Filter>
+    </ClInclude>
     <ClInclude Include="src\Overlay\UiScale.h">
       <Filter>Overlay</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\UiText.h">
       <Filter>Overlay</Filter>
     </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\BoldText.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\Cards.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\ModStyle.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
     <ClInclude Include="src\Overlay\Window\ConfigPanel.h">
       <Filter>Overlay\Window</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Window\DebugWindow.h">
+      <Filter>Overlay\Window</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Window\DummyScriptGuideWindow.h">
       <Filter>Overlay\Window</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Window\FrameMeterLegendWindow.h">
@@ -1100,10 +1301,19 @@
     <ClInclude Include="src\Overlay\Window\GraphicsPanel.h">
       <Filter>Overlay\Window</Filter>
     </ClInclude>
+    <ClInclude Include="src\Overlay\Window\HitboxLegendWindow.h">
+      <Filter>Overlay\Window</Filter>
+    </ClInclude>
     <ClInclude Include="src\Overlay\Window\HitboxOverlay.h">
       <Filter>Overlay\Window</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Window\IWindow.h">
+      <Filter>Overlay\Window</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Window\LogWindow.h">
+      <Filter>Overlay\Window</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Window\MainTabs.h">
       <Filter>Overlay\Window</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Window\MainWindow.h">
@@ -1125,6 +1335,9 @@
       <Filter>Overlay\Window</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Window\PerformanceWindow.h">
+      <Filter>Overlay\Window</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Window\PlayerControlWindow.h">
       <Filter>Overlay\Window</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Window\StagesPanel.h">
@@ -1274,6 +1487,9 @@
     <ClInclude Include="src\Stages\StageCardArt.h">
       <Filter>Stages</Filter>
     </ClInclude>
+    <ClInclude Include="src\Stages\StageIcons.h">
+      <Filter>Stages</Filter>
+    </ClInclude>
     <ClInclude Include="src\Stages\StageCards.h">
       <Filter>Stages</Filter>
     </ClInclude>
@@ -1346,6 +1562,21 @@
     <ClInclude Include="src\Training\Commands.h">
       <Filter>Training</Filter>
     </ClInclude>
+    <ClInclude Include="src\Training\Dummy\DummyRecorder.h">
+      <Filter>Training\Dummy</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\Dummy\DummyScript.h">
+      <Filter>Training\Dummy</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\Dummy\InputFrame.h">
+      <Filter>Training\Dummy</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\Dummy\PlayerControl.h">
+      <Filter>Training\Dummy</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\Dummy\TrainingInputMap.h">
+      <Filter>Training\Dummy</Filter>
+    </ClInclude>
     <ClInclude Include="src\Training\FrameMeter.h">
       <Filter>Training</Filter>
     </ClInclude>
@@ -1364,10 +1595,25 @@
     <ClInclude Include="src\Training\Invulnerability.h">
       <Filter>Training</Filter>
     </ClInclude>
+    <ClInclude Include="src\Training\PlayerHealth.h">
+      <Filter>Training</Filter>
+    </ClInclude>
     <ClInclude Include="src\Training\Players.h">
       <Filter>Training</Filter>
     </ClInclude>
     <ClInclude Include="src\Training\PlayerState.h">
+      <Filter>Training</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\QuickTraining.h">
+      <Filter>Training</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\SaveStates\SaveStateBlob.h">
+      <Filter>Training\SaveStates</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\SaveStates\TrainingSaveStates.h">
+      <Filter>Training\SaveStates</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\StopTime.h">
       <Filter>Training</Filter>
     </ClInclude>
     <ClInclude Include="src\Training\SuperFlash.h">

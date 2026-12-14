@@ -45,6 +45,7 @@ namespace PlayerState
 		int attackBoxes;
 		bool projectileActive;
 		uint16_t invuln;
+		uint8_t attackAttrs;
 	};
 
 	bool Read(uintptr_t chara, State& out);

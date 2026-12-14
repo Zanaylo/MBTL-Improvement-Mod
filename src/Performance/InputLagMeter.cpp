@@ -1,5 +1,6 @@
 #include "Performance/InputLagMeter.h"
 
+#include "Core/XInputPads.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "Game/Anchors.h"
@@ -29,32 +30,12 @@ constexpr DWORD kTimerWaitMs = 20;
 constexpr LONGLONG kPeriod100ns = 10000;
 constexpr int kFirstKey = 8;
 constexpr int kKeys = 256;
-constexpr int kXInputSlots = 4;
-constexpr int kTriggerThreshold = 64;
-constexpr int kThumbDeadzone = 12000;
-constexpr DWORD kDeadSlotRetryMs = 1000;
 
 struct Sample
 {
 	float lagMs;
 	bool trusted;
 };
-
-struct XPad
-{
-	WORD buttons;
-	BYTE leftTrigger;
-	BYTE rightTrigger;
-	SHORT thumbs[4];
-};
-
-struct XState
-{
-	DWORD packet;
-	XPad pad;
-};
-
-using XInputGetState_t = DWORD(WINAPI*)(DWORD, XState*);
 
 uintptr_t g_inputOffset = 0;
 
@@ -77,12 +58,7 @@ double g_lastTickMs = 0.0;
 bool g_hasPrevious = false;
 uint32_t g_previousInput = 0;
 
-XInputGetState_t g_xInputGetState = nullptr;
-bool g_slotLive[kXInputSlots] = {};
-DWORD g_slotRetryTick[kXInputSlots] = {};
-DWORD g_slotPacket[kXInputSlots] = {};
-XPad g_slotPrevious[kXInputSlots] = {};
-bool g_slotHasPrevious[kXInputSlots] = {};
+XInputPads::PressWatcher g_pads;
 
 uintptr_t ResolveInputOffset()
 {
@@ -161,88 +137,10 @@ void Record(double lagMs, double worstGapMs)
 	LeaveCriticalSection(&g_lock);
 }
 
-bool CrossedInto(int value, int previous, int threshold)
-{
-	return value >= threshold && previous < threshold;
-}
-
-int Magnitude(SHORT value)
-{
-	return value < 0 ? -static_cast<int>(value) : value;
-}
-
-bool PadPressed(const XPad& now, const XPad& before)
-{
-	if ((now.buttons & ~before.buttons) != 0)
-		return true;
-
-	if (CrossedInto(now.leftTrigger, before.leftTrigger, kTriggerThreshold) ||
-		CrossedInto(now.rightTrigger, before.rightTrigger, kTriggerThreshold))
-	{
-		return true;
-	}
-
-	for (int axis = 0; axis < 4; ++axis)
-	{
-		if (CrossedInto(Magnitude(now.thumbs[axis]), Magnitude(before.thumbs[axis]), kThumbDeadzone))
-			return true;
-	}
-
-	return false;
-}
-
-void ResolveXInput()
-{
-	if (g_xInputGetState != nullptr)
-		return;
-
-	HMODULE module = GetModuleHandleA(Input::kXInputLibrary);
-
-	if (module == nullptr)
-		return;
-
-	g_xInputGetState = reinterpret_cast<XInputGetState_t>(GetProcAddress(module, MAKEINTRESOURCEA(Input::kXInputGetStateOrdinal)));
-}
-
-void SampleSlot(int slot, double now, DWORD tick)
-{
-	if (!g_slotLive[slot] && tick - g_slotRetryTick[slot] < kDeadSlotRetryMs)
-		return;
-
-	XState state = {};
-
-	if (g_xInputGetState(static_cast<DWORD>(slot), &state) != ERROR_SUCCESS)
-	{
-		g_slotLive[slot] = false;
-		g_slotRetryTick[slot] = tick;
-		g_slotHasPrevious[slot] = false;
-		return;
-	}
-
-	g_slotLive[slot] = true;
-
-	if (g_slotHasPrevious[slot] && state.packet == g_slotPacket[slot])
-		return;
-
-	if (g_slotHasPrevious[slot] && PadPressed(state.pad, g_slotPrevious[slot]))
-		Arm(now);
-
-	g_slotPacket[slot] = state.packet;
-	g_slotPrevious[slot] = state.pad;
-	g_slotHasPrevious[slot] = true;
-}
-
 void SamplePads(double now)
 {
-	ResolveXInput();
-
-	if (g_xInputGetState == nullptr)
-		return;
-
-	const DWORD tick = GetTickCount();
-
-	for (int slot = 0; slot < kXInputSlots; ++slot)
-		SampleSlot(slot, now, tick);
+	if (g_pads.PollPressed())
+		Arm(now);
 }
 
 void SampleKeyboard(double now)
@@ -263,8 +161,7 @@ void Forget()
 	g_pending = false;
 	g_hasPrevious = false;
 
-	for (bool& previous : g_slotHasPrevious)
-		previous = false;
+	g_pads.Forget();
 }
 
 void WatchCharacter(double now)

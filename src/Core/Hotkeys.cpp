@@ -30,6 +30,10 @@ const Entry kEntries[Hotkeys::Action_Count] = {
 	{ "Restart the game", "RestartGame", &g_settings.restartGameKey },
 	{ "Hide the HUD", "HideHud", &g_settings.hideHudKey },
 	{ "Hide the characters", "HideCharacters", &g_settings.hideCharactersKey },
+	{ "Save state", "SaveState", &g_settings.saveStateKey },
+	{ "Load state", "LoadState", &g_settings.loadStateKey },
+	{ "Previous save slot", "PreviousSaveSlot", &g_settings.prevSaveSlotKey },
+	{ "Next save slot", "NextSaveSlot", &g_settings.nextSaveSlotKey },
 };
 
 const KeyBind kNoBind;

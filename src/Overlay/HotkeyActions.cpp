@@ -9,6 +9,7 @@
 #include "Training/BattleHud.h"
 #include "Training/CharacterDraw.h"
 #include "Training/FrameStepper.h"
+#include "Training/SaveStates/TrainingSaveStates.h"
 
 namespace {
 
@@ -50,6 +51,18 @@ void HotkeyActions::Run(const WindowContainer& windows)
 
 	if (Hotkeys::Pressed(Hotkeys::Action_HideCharacters))
 		CharacterDraw::Toggle();
+
+	if (Hotkeys::Pressed(Hotkeys::Action_SaveState))
+		TrainingSaveStates::RequestSave();
+
+	if (Hotkeys::Pressed(Hotkeys::Action_LoadState))
+		TrainingSaveStates::RequestLoad();
+
+	if (Hotkeys::Pressed(Hotkeys::Action_PrevSaveSlot))
+		TrainingSaveStates::StepSlot(-1);
+
+	if (Hotkeys::Pressed(Hotkeys::Action_NextSaveSlot))
+		TrainingSaveStates::StepSlot(1);
 
 	const unsigned delay = static_cast<unsigned>(g_settings.stepRepeatDelayMs);
 	const unsigned interval = static_cast<unsigned>(g_settings.stepRepeatIntervalMs);

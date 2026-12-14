@@ -1,5 +1,6 @@
 #include "Core/logger.h"
 
+#include "Core/Settings.h"
 #include "Core/interfaces.h"
 #include "Core/utils.h"
 
@@ -7,6 +8,7 @@
 #include <share.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -17,12 +19,59 @@ namespace {
 
 constexpr size_t kKeptLogs = 20;
 constexpr size_t kLineBytes = 2048;
+constexpr size_t kHistoryCapacity = 2048;
 
 CRITICAL_SECTION g_lock;
 bool g_lockReady = false;
 FILE* g_file = nullptr;
+std::string g_filePath;
 char g_lastLine[kLineBytes] = {};
 unsigned g_repeats = 0;
+LogRing g_history(kHistoryCapacity);
+
+void EnsureLock()
+{
+	if (g_lockReady)
+		return;
+
+	InitializeCriticalSection(&g_lock);
+	g_lockReady = true;
+}
+
+bool ContainsWordIgnoreCase(const char* text, const char* needle)
+{
+	const size_t len = std::strlen(needle);
+
+	for (const char* p = text; *p != '\0'; ++p)
+	{
+		size_t i = 0;
+
+		while (i < len && std::tolower(static_cast<unsigned char>(p[i])) == needle[i])
+			++i;
+
+		if (i == len)
+			return true;
+	}
+
+	return false;
+}
+
+LogLevel ClassifyLine(const char* text)
+{
+	if (ContainsWordIgnoreCase(text, "fault") || ContainsWordIgnoreCase(text, "error") ||
+		ContainsWordIgnoreCase(text, "failed"))
+	{
+		return LogLevel::Error;
+	}
+
+	if (ContainsWordIgnoreCase(text, "warn") || ContainsWordIgnoreCase(text, "could not") ||
+		ContainsWordIgnoreCase(text, "unavailable") || ContainsWordIgnoreCase(text, "missing"))
+	{
+		return LogLevel::Warn;
+	}
+
+	return LogLevel::Info;
+}
 
 void PruneOldLogs(const std::string& folder)
 {
@@ -51,7 +100,7 @@ void PruneOldLogs(const std::string& folder)
 
 void FlushRepeats()
 {
-	if (g_repeats == 0)
+	if (g_repeats == 0 || !g_file)
 		return;
 
 	fprintf(g_file, "(the line above repeated %u more time%s)\n", g_repeats, g_repeats == 1 ? "" : "s");
@@ -65,19 +114,34 @@ bool LoggerEnabled()
 	return g_file != nullptr;
 }
 
+bool IsLoggingForced()
+{
+	return MBTL_IM_FORCE_LOGGING != 0;
+}
+
+std::string GetLogFilePath()
+{
+	EnsureLock();
+	EnterCriticalSection(&g_lock);
+	const std::string copy = g_filePath;
+	LeaveCriticalSection(&g_lock);
+	return copy;
+}
+
+const LogRing& GetLogHistory()
+{
+	return g_history;
+}
+
 void OpenLogger()
 {
+	EnsureLock();
+
 	if (g_file)
 		return;
 
 	if (!MBTL_IM_FORCE_LOGGING && !g_settings.logging)
 		return;
-
-	if (!g_lockReady)
-	{
-		InitializeCriticalSection(&g_lock);
-		g_lockReady = true;
-	}
 
 	const std::string folder = GetModRootPath("Logs");
 	PruneOldLogs(folder);
@@ -89,24 +153,49 @@ void OpenLogger()
 	sprintf_s(name, "MBTL_IM_%04u%02u%02u_%02u%02u%02u.log", now.wYear, now.wMonth, now.wDay, now.wHour,
 		now.wMinute, now.wSecond);
 
-	g_file = _fsopen((folder + "\\" + name).c_str(), "w", _SH_DENYWR);
+	const std::string fullPath = folder + "\\" + name;
+
+	EnterCriticalSection(&g_lock);
+	if (!g_file)
+	{
+		g_file = _fsopen(fullPath.c_str(), "w", _SH_DENYWR);
+		g_filePath = g_file ? fullPath : "";
+	}
+	LeaveCriticalSection(&g_lock);
 }
 
 void CloseLogger()
 {
-	if (!g_file)
+	if (!g_lockReady)
 		return;
 
 	EnterCriticalSection(&g_lock);
-	FlushRepeats();
-	fclose(g_file);
-	g_file = nullptr;
+	if (g_file)
+	{
+		FlushRepeats();
+		fclose(g_file);
+		g_file = nullptr;
+	}
 	LeaveCriticalSection(&g_lock);
+}
+
+void SetLogging(bool enabled)
+{
+	if (IsLoggingForced())
+		return;
+
+	g_settings.logging = enabled;
+	Settings::SaveBool("Debug", "Logging", enabled);
+
+	if (enabled)
+		OpenLogger();
+	else
+		CloseLogger();
 }
 
 void WriteLog(const char* format, ...)
 {
-	if (!g_file)
+	if (format == nullptr)
 		return;
 
 	char message[kLineBytes] = {};
@@ -115,6 +204,17 @@ void WriteLog(const char* format, ...)
 	vsnprintf(message, sizeof(message), format, args);
 	va_end(args);
 
+	SYSTEMTIME now;
+	GetLocalTime(&now);
+	const uint32_t msOfDay = static_cast<uint32_t>(
+		((now.wHour * 60u + now.wMinute) * 60u + now.wSecond) * 1000u + now.wMilliseconds);
+
+	g_history.Push(ClassifyLine(message), msOfDay, message);
+
+	if (!g_file)
+		return;
+
+	EnsureLock();
 	EnterCriticalSection(&g_lock);
 
 	if (!g_file)
@@ -133,8 +233,6 @@ void WriteLog(const char* format, ...)
 	FlushRepeats();
 	strcpy_s(g_lastLine, message);
 
-	SYSTEMTIME now;
-	GetLocalTime(&now);
 	fprintf(g_file, "[%02u:%02u:%02u.%03u] %s\n", now.wHour, now.wMinute, now.wSecond, now.wMilliseconds, message);
 	fflush(g_file);
 

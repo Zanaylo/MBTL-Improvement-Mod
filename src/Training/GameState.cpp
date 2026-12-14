@@ -63,6 +63,12 @@ bool GameState::IsTraining()
 	return mode == Battle::kModeTraining || (mode == Battle::kModeSingle && SubMode() == Battle::kSubModeTraining);
 }
 
+bool GameState::IsReplay()
+{
+	uint32_t value = 0;
+	return ReadField(BattleMap::Addresses().battleInfo, Battle::kNotPlayMode, value) && value != 0;
+}
+
 int GameState::Mode()
 {
 	return ReadInfo(Battle::kMode);

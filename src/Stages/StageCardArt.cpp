@@ -89,10 +89,12 @@ int CopyFrom(const std::string& prefix, const std::string& target)
 		const uint8_t* data = nullptr;
 		DWORD size = 0;
 
-		if (!Embedded(prefix + picture, data, size))
+		const std::string path = target + "\\" + picture;
+
+		if (GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES || !Embedded(prefix + picture, data, size))
 			continue;
 
-		copied += WriteWholeFile(target + "\\" + picture, data, size) ? 1 : 0;
+		copied += WriteWholeFile(path, data, size) ? 1 : 0;
 	}
 
 	return copied;

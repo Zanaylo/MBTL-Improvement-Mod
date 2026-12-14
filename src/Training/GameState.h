@@ -11,6 +11,7 @@ namespace GameState
 	bool IsOnline();
 	bool IsGamePaused();
 	bool IsTraining();
+	bool IsReplay();
 
 	int Mode();
 	int SubMode();

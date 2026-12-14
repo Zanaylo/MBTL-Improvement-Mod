@@ -10,6 +10,7 @@
 #include "Stages/HiddenStages.h"
 #include "Stages/StageArchive.h"
 #include "Stages/StageCardArt.h"
+#include "Stages/StageIcons.h"
 #include "Stages/StageLibrary.h"
 #include "Stages/StageNames.h"
 #include "Stages/StagePicker.h"
@@ -230,6 +231,7 @@ bool CopyFromSource(StageArchive::Source& source, Job& job, FbGameFolder::Game g
 	}
 
 	StageCardArt::Apply(game, job.name, target);
+	StageIcons::Apply(game, job.stage, job.name, target);
 
 	std::string list;
 	source.BgList(list);

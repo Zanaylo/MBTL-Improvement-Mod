@@ -2,8 +2,11 @@
 
 #include "Core/interfaces.h"
 #include "Core/logger.h"
+#include "Core/utils.h"
 #include "Game/GameOffsets.h"
+#include "Training/BattleMap.h"
 #include "Training/Commands.h"
+#include "Training/FrameStepper.h"
 #include "Training/GameState.h"
 #include "Training/PlayerState.h"
 #include "Training/Players.h"
@@ -15,7 +18,10 @@ namespace {
 
 namespace Meter = GameOffsets::Meter;
 
+using FrameMeter::AttackMark;
+using FrameMeter::AutoPauseConfig;
 using FrameMeter::Frame;
+using FrameMeter::PauseSource;
 using FrameMeter::State;
 using FrameMeter::kCapacity;
 using FrameMeter::kPlayers;
@@ -23,6 +29,7 @@ using FrameMeter::kPlayers;
 constexpr int kIdleFramesToEnd = 24;
 constexpr int kIdlePadding = 3;
 constexpr int kLandingSlackFrames = 2;
+constexpr int kBlockConfirmFrames = 3;
 
 struct Tracked
 {
@@ -44,7 +51,17 @@ struct Tracked
 	bool heldPending = false;
 	State heldLabel = State::None;
 	State airKind = State::None;
+	State lastState = State::None;
 	uint32_t lastCommand = 0;
+	int32_t lastHitstop = 0;
+	int comboCount = 0;
+	int comboDamage = 0;
+	int blockedRun = 0;
+	int blockedTotal = 0;
+	int reportedCombo = 0;
+	int reportedBlocked = 0;
+	int pendingBlockFrames = 0;
+	bool hitStartThisTick = false;
 };
 
 struct Exchange
@@ -82,18 +99,68 @@ SuperFlash g_flash;
 Tracked g_tracked[kPlayers];
 Exchange g_exchange[kPlayers];
 MoveSpan g_lastMove[kPlayers];
+AutoPauseConfig g_autoPause = {};
 
 uint32_t g_lastBattleFrame = 0;
 bool g_hasBattleFrame = false;
+bool g_restartPending = false;
 
 bool g_hasAdvantage = false;
 int g_advantage = 0;
+bool g_wasTrade = false;
 bool g_hasAfterRecovery = false;
 int g_advantageAfterRecovery = 0;
 
 bool ValidPlayer(int player)
 {
 	return player >= 0 && player < kPlayers;
+}
+
+bool HasActiveAutoPause()
+{
+	if (g_autoPause.reversalAfterRestart)
+		return true;
+
+	if (!g_autoPause.player[0] && !g_autoPause.player[1])
+		return false;
+
+	return g_autoPause.onMoveStarts || g_autoPause.onHit ||
+		g_autoPause.onComboHits || g_autoPause.onBlockedHits;
+}
+
+bool NeedsSampling()
+{
+	return g_settings.frameMeterVisible || g_settings.frameMeterTrace || FrameStepper::IsPaused() || HasActiveAutoPause();
+}
+
+int ResumeDelayFor(PauseSource source)
+{
+	if (!g_autoPause.resumeDelay)
+		return 0;
+
+	bool enabled = false;
+	switch (source)
+	{
+	case PauseSource::MoveStarts:
+		enabled = g_autoPause.delayOnMoveStarts;
+		break;
+	case PauseSource::HitLands:
+		enabled = g_autoPause.delayOnHitLands;
+		break;
+	case PauseSource::ComboReaches:
+		enabled = g_autoPause.delayOnComboReaches;
+		break;
+	case PauseSource::BlockReaches:
+		enabled = g_autoPause.delayOnBlockReaches;
+		break;
+	}
+
+	return enabled ? g_autoPause.resumeDelayFrames : 0;
+}
+
+void ArmedPause(PauseSource source)
+{
+	FrameStepper::SetPausedAutomatically(ResumeDelayFor(source));
 }
 
 void ResetMeter()
@@ -108,6 +175,7 @@ void ResetMeter()
 	g_hasBattleFrame = false;
 	g_hasAdvantage = false;
 	g_advantage = 0;
+	g_wasTrade = false;
 	g_hasAfterRecovery = false;
 	g_advantageAfterRecovery = 0;
 
@@ -129,7 +197,10 @@ bool BattleFrameAdvanced()
 	const bool restarted = g_hasBattleFrame && counter < g_lastBattleFrame;
 
 	if (restarted)
+	{
+		g_restartPending = true;
 		ResetMeter();
+	}
 
 	g_hasBattleFrame = true;
 	g_lastBattleFrame = counter;
@@ -154,6 +225,35 @@ int RefreshEntities()
 	}
 
 	return found;
+}
+
+bool ReadComboRecord(int team, int& outHits, int& outDamage)
+{
+	const BattleAddresses& addresses = BattleMap::Addresses();
+
+	if (addresses.combos == 0 || addresses.comboStride == 0)
+		return false;
+
+	const uintptr_t record = addresses.combos + static_cast<uintptr_t>(team) * addresses.comboStride;
+	uint32_t active = 0;
+
+	if (!TryRead(record + Meter::kComboActive, active))
+		return false;
+
+	if (active == 0)
+	{
+		outHits = 0;
+		outDamage = 0;
+		return true;
+	}
+
+	uint32_t hits = 0;
+	uint32_t damage = 0;
+	TryRead(record + Meter::kComboHits, hits);
+	TryRead(record + Meter::kComboDamage, damage);
+	outHits = static_cast<int>(hits);
+	outDamage = static_cast<int>(damage);
+	return true;
 }
 
 State StateOfKind(Commands::Kind kind)
@@ -373,6 +473,111 @@ uint16_t DrawnInvuln(const PlayerState::State& state, State classified)
 	return invuln;
 }
 
+uint8_t DrawnAttackMark(const PlayerState::State& state)
+{
+	if (state.attackBoxes <= 0 || state.attackAttrs == 0)
+		return 0;
+
+	uint8_t mark = 0;
+
+	if ((state.attackAttrs & Meter::Chara::kHitHead) != 0)
+		mark |= FrameMeter::GetAttackMarkBit(FrameMeter::AttackMark_Head);
+
+	if ((state.attackAttrs & Meter::Chara::kHitLegs) != 0)
+		mark |= FrameMeter::GetAttackMarkBit(FrameMeter::AttackMark_Foot);
+
+	if ((state.attackAttrs & Meter::Chara::kHitAirDive) != 0)
+		mark |= FrameMeter::GetAttackMarkBit(FrameMeter::AttackMark_Air);
+
+	return mark;
+}
+
+void UpdateComboAndAutoPause(int player, const PlayerState::State& state, State classified, bool otherHasHitstop)
+{
+	Tracked& tracked = g_tracked[player];
+	const int opponent = 1 - player;
+	tracked.hitStartThisTick = false;
+
+	int hits = 0;
+	int damage = 0;
+	if (ReadComboRecord(opponent, hits, damage))
+	{
+		if (hits > tracked.comboCount)
+			tracked.hitStartThisTick = true;
+
+		tracked.comboCount = hits;
+		if (hits > 0 && damage > 0)
+			tracked.comboDamage = damage;
+	}
+
+	const bool hitstopJumped = state.hitstop > 0 && state.hitstop > tracked.lastHitstop;
+	tracked.lastHitstop = state.hitstop;
+
+	if (classified == State::Blockstun)
+	{
+		if (tracked.lastState != State::Blockstun || hitstopJumped)
+			tracked.pendingBlockFrames = kBlockConfirmFrames;
+	}
+	else
+	{
+		tracked.blockedRun = 0;
+		tracked.pendingBlockFrames = 0;
+	}
+
+	if (tracked.pendingBlockFrames > 0)
+	{
+		--tracked.pendingBlockFrames;
+		if (tracked.pendingBlockFrames == 0 && classified == State::Blockstun)
+		{
+			++tracked.blockedRun;
+			++tracked.blockedTotal;
+			tracked.hitStartThisTick = true;
+		}
+	}
+
+	const bool armed = g_autoPause.player[player] && !FrameStepper::IsPaused();
+
+	if (armed && g_autoPause.onMoveStarts && classified == State::Startup &&
+		tracked.lastState != State::Startup && tracked.lastState != State::Armor)
+	{
+		ArmedPause(PauseSource::MoveStarts);
+	}
+
+	if (armed && g_autoPause.onHit && tracked.comboCount > tracked.reportedCombo)
+		ArmedPause(PauseSource::HitLands);
+
+	if (armed && g_autoPause.onComboHits && tracked.comboCount > tracked.reportedCombo)
+	{
+		for (int i = 0; i < FrameMeter::kComboStops; ++i)
+		{
+			if (g_autoPause.comboStop[i] == tracked.comboCount)
+			{
+				ArmedPause(PauseSource::ComboReaches);
+				break;
+			}
+		}
+	}
+
+	const int blocked = g_autoPause.blockedAllowsGaps ? tracked.blockedTotal : tracked.blockedRun;
+
+	if (armed && g_autoPause.onBlockedHits && blocked > tracked.reportedBlocked)
+	{
+		for (int i = 0; i < FrameMeter::kComboStops; ++i)
+		{
+			if (g_autoPause.blockStop[i] == blocked)
+			{
+				ArmedPause(PauseSource::BlockReaches);
+				break;
+			}
+		}
+	}
+
+	(void)otherHasHitstop;
+	tracked.reportedCombo = tracked.comboCount;
+	tracked.reportedBlocked = blocked;
+	tracked.lastState = classified;
+}
+
 bool IsMoveCell(State state)
 {
 	return state == State::Startup || state == State::Armor || state == State::Active || state == State::Recovery ||
@@ -481,10 +686,17 @@ void BeginExchange()
 	g_frame = 0;
 	g_idleRun = 0;
 	g_hasAdvantage = false;
+	g_wasTrade = false;
 	g_hasAfterRecovery = false;
 
-	for (Exchange& exchange : g_exchange)
-		exchange = Exchange();
+	for (int p = 0; p < kPlayers; ++p)
+	{
+		g_exchange[p] = Exchange();
+		g_tracked[p].blockedRun = 0;
+		g_tracked[p].blockedTotal = 0;
+		g_tracked[p].pendingBlockFrames = 0;
+		g_tracked[p].reportedBlocked = 0;
+	}
 }
 
 void MarkFree(Exchange& exchange, const PlayerState::State& state)
@@ -556,6 +768,7 @@ void ComputeAdvantage()
 		return;
 
 	g_advantage = second.returnedFrame - first.returnedFrame;
+	g_wasTrade = first.hadAttack && second.hadAttack;
 	g_hasAdvantage = true;
 
 	if (!first.techSeen && !second.techSeen)
@@ -599,17 +812,19 @@ void WriteFrame(int player, const PlayerState::State* state, State classified)
 	frame.airborne = PlayerState::IsAirborne(*state);
 	frame.pattern = state->pattern;
 	frame.invuln = DrawnInvuln(*state, classified);
+	frame.attackMark = DrawnAttackMark(*state);
+	frame.hitStart = g_tracked[player].hitStartThisTick;
 }
 
 void Trace(int player, const PlayerState::State& state, State classified, bool recorded)
 {
 	LOG("meter: f%d %s p%d %-12s pat=%u cmd=%u mc=%08X %08X %08X %08X %08X stance=%u free=%d cn=%u cs=%u stop=%d "
-		"stun=%d react=%d guard=%d shield=%d armor=%d run=%d atk=%d prj=%d inv=%04X",
+		"stun=%d react=%d guard=%d shield=%d armor=%d run=%d atk=%d prj=%d inv=%04X am=%02X",
 		g_frame, recorded ? "rec " : "skip", player + 1, FrameMeter::GetStateName(classified), state.pattern, state.command,
 		state.moveCode[0], state.moveCode[1], state.moveCode[2], state.moveCode[3], state.moveCode[4], state.stance,
 		state.actionable ? 1 : 0, state.cancelNormal, state.cancelSpecial, state.hitstop, state.stunTimer,
 		state.inReaction ? 1 : 0, state.inGuard ? 1 : 0, state.shield ? 1 : 0, state.armor ? 1 : 0,
-		state.running ? 1 : 0, state.attackBoxes, state.projectileActive ? 1 : 0, state.invuln);
+		state.running ? 1 : 0, state.attackBoxes, state.projectileActive ? 1 : 0, state.invuln, state.attackAttrs);
 }
 
 void NoteCommand(int player, const PlayerState::State& state, State classified)
@@ -652,6 +867,11 @@ bool ClassifyPlayers(const PlayerState::State* states, const bool* valid, State*
 
 		classified[player] = Classify(player, states[player]);
 		NoteCommand(player, states[player], classified[player]);
+
+		const int opponent = 1 - player;
+		const bool otherHitstop = valid[opponent] && states[opponent].hitstop > 0;
+		UpdateComboAndAutoPause(player, states[player], classified[player], otherHitstop);
+
 		anyBusy = anyBusy || classified[player] != State::Idle || PlayerState::IsTeching(states[player]);
 	}
 
@@ -688,7 +908,7 @@ void Record(const PlayerState::State* states, const bool* valid, const State* cl
 
 void Sample()
 {
-	if (!g_settings.frameMeterVisible || !GameState::AllowsTrainingTools())
+	if (!NeedsSampling() || !GameState::AllowsTrainingTools())
 	{
 		if (g_length != 0 || g_recording)
 			ResetMeter();
@@ -769,6 +989,72 @@ void FrameMeter::Reset()
 	ResetMeter();
 }
 
+AutoPauseConfig FrameMeter::GetAutoPause()
+{
+	return g_autoPause;
+}
+
+void FrameMeter::SetAutoPause(const AutoPauseConfig& config)
+{
+	g_autoPause = config;
+}
+
+int FrameMeter::PackAutoPause(const AutoPauseConfig& config)
+{
+	int packed = 0;
+
+	if (config.player[0]) packed |= 1;
+	if (config.player[1]) packed |= 2;
+	if (config.onMoveStarts) packed |= 4;
+	if (config.onHit) packed |= 8;
+	if (config.onComboHits) packed |= 16;
+	if (config.onBlockedHits) packed |= 32;
+	if (config.blockedAllowsGaps) packed |= 64;
+	if (config.resumeDelay) packed |= 128;
+	if (config.delayOnManualPause) packed |= 256;
+	if (config.delayOnMoveStarts) packed |= 512;
+	if (config.delayOnHitLands) packed |= 1024;
+	if (config.delayOnComboReaches) packed |= 2048;
+	if (config.delayOnBlockReaches) packed |= 4096;
+	if (config.onDummyRecord) packed |= 8192;
+	if (config.onDummyPlayback) packed |= 16384;
+	if (config.leadInMode == LeadIn_Still) packed |= 32768;
+	if (config.reversalAfterRestart) packed |= 65536;
+	if (config.reversalAfterCountdown) packed |= 131072;
+	if (config.showP2Inputs) packed |= 262144;
+
+	return packed;
+}
+
+AutoPauseConfig FrameMeter::UnpackAutoPause(int packed)
+{
+	AutoPauseConfig config = {};
+	config.player[0] = (packed & 1) != 0;
+	config.player[1] = (packed & 2) != 0;
+	config.onMoveStarts = (packed & 4) != 0;
+	config.onHit = (packed & 8) != 0;
+	config.onComboHits = (packed & 16) != 0;
+	config.onBlockedHits = (packed & 32) != 0;
+	config.blockedAllowsGaps = (packed & 64) != 0;
+	config.resumeDelay = (packed & 128) != 0;
+	config.delayOnManualPause = (packed & 256) != 0;
+	config.delayOnMoveStarts = (packed & 512) != 0;
+	config.delayOnHitLands = (packed & 1024) != 0;
+	config.delayOnComboReaches = (packed & 2048) != 0;
+	config.delayOnBlockReaches = (packed & 4096) != 0;
+	config.onDummyRecord = (packed & 8192) != 0;
+	config.onDummyPlayback = (packed & 16384) != 0;
+	config.leadInMode = (packed & 32768) != 0 ? LeadIn_Still : LeadIn_WarmUp;
+	config.reversalAfterRestart = (packed & 65536) != 0;
+	config.reversalAfterCountdown = (packed & 131072) != 0;
+	config.showP2Inputs = (packed & 262144) != 0;
+
+	config.comboStop[0] = 3;
+	config.blockStop[0] = 3;
+	config.resumeDelayFrames = 60;
+	return config;
+}
+
 int FrameMeter::GetLength()
 {
 	return g_length;
@@ -801,6 +1087,11 @@ bool FrameMeter::GetAdvantageAfterRecoveryFor(int player, int& outAdvantage)
 	return true;
 }
 
+bool FrameMeter::WasTrade()
+{
+	return g_hasAdvantage && g_wasTrade;
+}
+
 bool FrameMeter::GetLastMove(int player, int& outStartup, int& outActive, int& outRecovery, int& outTotal)
 {
 	if (!ValidPlayer(player) || !g_lastMove[player].valid)
@@ -818,9 +1109,48 @@ const char* FrameMeter::GetActionName(int player)
 	return ValidPlayer(player) ? Commands::NameOf(g_tracked[player].lastCommand) : "";
 }
 
+int FrameMeter::GetComboCount(int player)
+{
+	return ValidPlayer(player) ? g_tracked[player].comboCount : 0;
+}
+
+int FrameMeter::GetComboDamage(int player)
+{
+	return ValidPlayer(player) ? g_tracked[player].comboDamage : 0;
+}
+
+int FrameMeter::GetBlockedRun(int player)
+{
+	return ValidPlayer(player) ? g_tracked[player].blockedRun : 0;
+}
+
+int FrameMeter::GetBlockedTotal(int player)
+{
+	return ValidPlayer(player) ? g_tracked[player].blockedTotal : 0;
+}
+
 int FrameMeter::GetFlashFrames(int player)
 {
 	return g_flash.GetFrames(player);
+}
+
+bool FrameMeter::IsSuperFlashRunning()
+{
+	return g_flash.IsRunning();
+}
+
+bool FrameMeter::ConsumeMatchRestart()
+{
+	if (!g_restartPending)
+		return false;
+
+	g_restartPending = false;
+	return true;
+}
+
+bool FrameMeter::IsPlayerFree(int player)
+{
+	return ValidPlayer(player) && g_tracked[player].canAct;
 }
 
 int FrameMeter::GetTrailingRunLength(int player)
@@ -937,6 +1267,33 @@ uint32_t FrameMeter::GetMarkerColor(Marker marker)
 	case Marker_DiveInvuln: return Argb(255, 79, 208);
 	case Marker_HighMidInvuln: return Argb(90, 200, 220);
 	case Marker_LowMidInvuln: return Argb(220, 60, 60);
+	default: return Argb(255, 255, 255);
+	}
+}
+
+uint8_t FrameMeter::GetAttackMarkBit(AttackMark mark)
+{
+	return static_cast<uint8_t>(1u << static_cast<unsigned>(mark));
+}
+
+const char* FrameMeter::GetAttackMarkName(AttackMark mark)
+{
+	switch (mark)
+	{
+	case AttackMark_Head: return "Head Attack";
+	case AttackMark_Foot: return "Foot Attack";
+	case AttackMark_Air: return "Air Attack";
+	default: return "";
+	}
+}
+
+uint32_t FrameMeter::GetAttackMarkColor(AttackMark mark)
+{
+	switch (mark)
+	{
+	case AttackMark_Head: return Argb(255, 122, 47);
+	case AttackMark_Foot: return Argb(180, 90, 255);
+	case AttackMark_Air: return Argb(255, 79, 208);
 	default: return Argb(255, 255, 255);
 	}
 }

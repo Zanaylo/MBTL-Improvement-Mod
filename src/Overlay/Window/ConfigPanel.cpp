@@ -7,6 +7,9 @@
 #include "Core/keycodes.h"
 #include "Game/ColourSlots.h"
 #include "Game/HiddenCharacters.h"
+#include "Game/Menus/ButtonPrompts.h"
+#include "Game/Menus/TrainingPageOrder.h"
+#include "Game/ScreenShake.h"
 #include "Overlay/UiScale.h"
 #include "Overlay/UiText.h"
 #include "Overlay/WindowManager.h"
@@ -25,6 +28,8 @@ constexpr const char* kTraining = "Training";
 constexpr float kSliderWidth = 160.0f;
 
 const char* const kCursorModes[] = { "Automatic", "Drawn by the overlay", "Windows cursor" };
+const char* const kButtonPromptModes[] = { "Automatic", "Controller", "Keyboard", "Controller and keyboard" };
+static_assert(IM_ARRAYSIZE(kButtonPromptModes) == ButtonPrompts::Mode_Count, "one label per button prompt mode");
 
 bool SaveBoolOnChange(const char* label, bool& value, const char* section, const char* key)
 {
@@ -45,6 +50,18 @@ void ConfigPanel::Draw()
 	if (ImGui::BeginTabItem("General"))
 	{
 		DrawGeneralTab();
+		ImGui::EndTabItem();
+	}
+
+	if (ImGui::BeginTabItem("Menus"))
+	{
+		DrawMenusTab();
+		ImGui::EndTabItem();
+	}
+
+	if (ImGui::BeginTabItem("Gameplay"))
+	{
+		DrawGameplayTab();
 		ImGui::EndTabItem();
 	}
 
@@ -74,8 +91,6 @@ void ConfigPanel::DrawGeneralTab()
 
 	DrawUpdateOptions();
 	DrawOverlayOptions();
-	DrawStepOptions();
-	DrawRosterOptions();
 
 	ImGui::SeparatorText("Logging");
 
@@ -84,6 +99,19 @@ void ConfigPanel::DrawGeneralTab()
 		"ModFiles", "LogMissingFiles");
 
 	UiText::Muted("Changes are saved to %s right away.", Settings::IniPath().c_str());
+}
+
+void ConfigPanel::DrawMenusTab()
+{
+	DrawMenuOptions();
+	DrawPageOrder();
+}
+
+void ConfigPanel::DrawGameplayTab()
+{
+	DrawScreenShakeOptions();
+	DrawStepOptions();
+	DrawRosterOptions();
 }
 
 void ConfigPanel::DrawUpdateOptions()
@@ -142,6 +170,96 @@ void ConfigPanel::DrawOverlayOptions()
 	if (ImGui::IsItemHovered())
 		ImGui::SetTooltip("Automatic: the overlay draws its own cursor in exclusive fullscreen, where Windows "
 			"hides it.");
+}
+
+void ConfigPanel::DrawMenuOptions()
+{
+	ImGui::SeparatorText("Training menu");
+
+	SaveBoolOnChange("Horizontal training pause menu (UNI2 layout)", g_settings.horizontalMainMenu, "Menu",
+		"HorizontalMainMenu");
+
+	if (ImGui::IsItemHovered())
+		ImGui::SetTooltip("Uses UNI2's horizontal paged Training Menu layout styled in MBTL's blue theme, "
+			"including Improvement Mod and Save States pages. Turn off to restore MBTL's vertical sidebar.");
+
+	Ui::SetItemWidth(kSliderWidth);
+
+	if (ImGui::Combo("Button icons", &g_settings.buttonPrompts, kButtonPromptModes, IM_ARRAYSIZE(kButtonPromptModes)))
+		Settings::SaveInt("Menu", "ButtonPrompts", g_settings.buttonPrompts);
+
+	if (ImGui::IsItemHovered())
+	{
+		ImGui::SetTooltip("Which buttons the game's menus show. Automatic follows the device you used last, "
+			"keyboard keys come from the game's Keyboard Settings (Menu).");
+	}
+}
+
+void ConfigPanel::DrawPageOrder()
+{
+	ImGui::SeparatorText("Training menu pages");
+
+	TrainingPageOrder::Page pages[TrainingPageOrder::kMaxPages] = {};
+	const int count = TrainingPageOrder::Copy(pages, TrainingPageOrder::kMaxPages);
+
+	if (count == 0)
+	{
+		ImGui::TextDisabled("The pages are listed here after the training menu is opened for the first time.");
+		return;
+	}
+
+	for (int i = 0; i < count; ++i)
+	{
+		ImGui::PushID(i);
+
+		ImGui::BeginDisabled(i == 0);
+		if (ImGui::ArrowButton("##up", ImGuiDir_Up))
+			TrainingPageOrder::Move(i, i - 1);
+		ImGui::EndDisabled();
+
+		ImGui::SameLine();
+		ImGui::BeginDisabled(i == count - 1);
+		if (ImGui::ArrowButton("##down", ImGuiDir_Down))
+			TrainingPageOrder::Move(i, i + 1);
+		ImGui::EndDisabled();
+
+		ImGui::SameLine();
+		ImGui::Text("%d. %s", i + 1, pages[i].name);
+		ImGui::PopID();
+	}
+
+	if (ImGui::Button("Restore the game's order"))
+		TrainingPageOrder::Reset();
+}
+
+void ConfigPanel::DrawScreenShakeOptions()
+{
+	ImGui::SeparatorText("Screen shake");
+
+	int shake = ScreenShake::GetIntensity();
+
+	ImGui::BeginDisabled(!ScreenShake::IsAvailable());
+	Ui::SetItemWidth(kSliderWidth);
+
+	if (ImGui::SliderInt("Screen shake strength", &shake, 0, ScreenShake::kFullPercent, "%d%%"))
+		ScreenShake::SetIntensity(shake);
+
+	if (ImGui::IsItemDeactivatedAfterEdit())
+	{
+		g_settings.screenShake = ScreenShake::GetIntensity();
+		Settings::SaveInt("Video", "ScreenShake", g_settings.screenShake);
+	}
+
+	if (ImGui::IsItemHovered())
+	{
+		ImGui::SetTooltip("Scales every screen shake in the game (heavy hits, supers, cutscenes). Shakes keep their "
+			"length and timing and only move less. 100%% is the game's default and 0 turns shaking off.");
+	}
+
+	ImGui::EndDisabled();
+
+	if (!ScreenShake::IsAvailable())
+		UiText::Warn("%s", ScreenShake::StatusText());
 }
 
 void ConfigPanel::DrawStepOptions()

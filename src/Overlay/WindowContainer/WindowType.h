@@ -10,7 +10,11 @@ enum WindowType
 	WindowType_Performance,
 	WindowType_Debug,
 	WindowType_FrameMeterLegend,
+	WindowType_HitboxLegend,
 	WindowType_Palette,
 	WindowType_UpdateNotifier,
+	WindowType_Log,
+	WindowType_PlayerControl,
+	WindowType_DummyScriptGuide,
 	WindowType_COUNT
 };

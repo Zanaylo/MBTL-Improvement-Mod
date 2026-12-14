@@ -56,16 +56,42 @@ bool Interactive(const HitboxData::Box* boxes, int count)
 	return false;
 }
 
+HitboxOverlay* g_instance = nullptr;
+
 }
 
 HitboxOverlay::HitboxOverlay(const std::string& title, bool closable, ImGuiWindowFlags windowFlags)
 	: IWindow(title, closable, windowFlags)
 {
+	g_instance = this;
+
 	for (CategorySettings& settings : m_categories)
 		settings = { true, kDefaultFill, kDefaultOutline };
 
 	m_categories[Category_Push].fillAlpha = 0.0f;
 	m_categories[Category_Other].enabled = false;
+}
+
+HitboxOverlay::~HitboxOverlay()
+{
+	if (g_instance == this)
+		g_instance = nullptr;
+}
+
+bool HitboxOverlay::IsShown()
+{
+	return g_instance != nullptr && g_instance->IsOpen();
+}
+
+void HitboxOverlay::SetShown(bool shown)
+{
+	if (g_instance == nullptr)
+		return;
+
+	if (shown)
+		g_instance->Open();
+	else
+		g_instance->Close();
 }
 
 int HitboxOverlay::CategoryCount()

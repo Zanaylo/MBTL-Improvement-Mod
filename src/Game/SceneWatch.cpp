@@ -14,6 +14,7 @@ uint32_t g_settled = SceneWatch::kNone;
 uint32_t g_first = SceneWatch::kNone;
 uint32_t g_candidate = SceneWatch::kNone;
 unsigned g_held = 0;
+uint32_t g_changes = 0;
 int g_logged = 0;
 
 }
@@ -41,6 +42,7 @@ void SceneWatch::OnFrame()
 
 	const uint32_t previous = g_settled;
 	g_settled = scene;
+	++g_changes;
 
 	if (g_first == kNone)
 		g_first = scene;
@@ -60,4 +62,9 @@ uint32_t SceneWatch::Current()
 uint32_t SceneWatch::First()
 {
 	return g_first;
+}
+
+uint32_t SceneWatch::Changes()
+{
+	return g_changes;
 }

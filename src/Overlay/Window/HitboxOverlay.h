@@ -27,10 +27,14 @@ public:
 	};
 
 	HitboxOverlay(const std::string& title, bool closable, ImGuiWindowFlags windowFlags = 0);
+	~HitboxOverlay() override;
 
 	bool IsInteractive() const override { return false; }
 
 	CategorySettings& Category(int category) { return m_categories[category]; }
+
+	static bool IsShown();
+	static void SetShown(bool shown);
 
 	static int CategoryCount();
 	static const char* CategoryName(int category);

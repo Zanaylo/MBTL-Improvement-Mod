@@ -6,6 +6,12 @@
 
 namespace FrameStepper
 {
+	enum class FreezeMode
+	{
+		TickSuppress,
+		StopTime
+	};
+
 	bool Initialize();
 	void AddTickListener(ITickListener* listener);
 	bool IsImplemented();
@@ -16,6 +22,22 @@ namespace FrameStepper
 	void SetPaused(bool paused);
 	void TogglePaused();
 	void RequestStep(int frames);
+	void RequestRepaint();
+
+	FreezeMode GetMode();
+	void SetMode(FreezeMode mode);
+	FreezeMode GetEffectiveMode();
+	bool IsModeForced();
+	bool IsModeSupported(FreezeMode mode);
+	const char* GetModeName(FreezeMode mode);
+
+	int GetStepSize();
+	void SetStepSize(int frames);
+
+	int GetResumeCountdown();
+	void SetManualResumeDelay(int frames);
+	void SetPausedAutomatically(int resumeDelayFrames);
+	void FreezeFor(int frames, FreezeMode mode);
 
 	bool ConsumeSteppedFlag();
 	bool NeedsFrozenFrameReplay();

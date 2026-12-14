@@ -8,8 +8,10 @@
 #include "Game/GameOffsets.h"
 #include "Overlay/WindowManager.h"
 #include "Training/FrameMeter.h"
+#include "Training/FrameStepper.h"
 #include "Training/GameState.h"
 
+#include <windows.h>
 #include <imgui.h>
 
 #include <cstdio>
@@ -69,8 +71,12 @@ struct Placement
 
 bool g_fontTried = false;
 bool g_dragging = false;
+bool g_wasMouseDown = false;
 float g_dragOffsetX = 0.0f;
 float g_dragOffsetY = 0.0f;
+
+int (*g_leadInRemainingFn)() = nullptr;
+int (*g_leadInLengthFn)() = nullptr;
 
 float TextScale(float s)
 {
@@ -250,6 +256,55 @@ void DrawAttributeTrack(float x, float y, float s, int player, int length)
 	QuadRenderer::StrokeRect(x - s, y - s, kTrackWidth * s + s * 2.0f, rowHeight + s * 2.0f, s, Fade(kCellEdge));
 }
 
+void DrawAttackMarkTrack(float x, float y, float s, int player, int length)
+{
+	const float cellWidth = (kCellWidth - kCellGap) * s;
+	const float rowHeight = kAttrRowHeight * s;
+
+	for (int slot = 0; slot < kVisibleFrames; ++slot)
+	{
+		const float cellX = x + slot * kCellWidth * s;
+		FrameMeter::Frame frame = {};
+		bool previousLap = false;
+
+		QuadRenderer::FillRect(cellX, y, cellWidth, rowHeight, Fade(kEmptyCell));
+
+		if (!SlotFrame(length, player, slot, frame, previousLap) || frame.attackMark == 0)
+			continue;
+
+		int slices = 0;
+		for (int m = 0; m < FrameMeter::AttackMark_COUNT; ++m)
+			slices += (frame.attackMark & FrameMeter::GetAttackMarkBit(static_cast<FrameMeter::AttackMark>(m))) != 0 ? 1 : 0;
+
+		if (slices == 0)
+			continue;
+
+		const float dim = previousLap ? kPreviousLapDim : 1.0f;
+		const float sliceHeight = rowHeight / static_cast<float>(slices);
+		int drawn = 0;
+
+		for (int m = 0; m < FrameMeter::AttackMark_COUNT; ++m)
+		{
+			const FrameMeter::AttackMark mark = static_cast<FrameMeter::AttackMark>(m);
+			if ((frame.attackMark & FrameMeter::GetAttackMarkBit(mark)) == 0)
+				continue;
+
+			const float sliceY = y + drawn * sliceHeight;
+			QuadRenderer::FillRect(cellX, sliceY, cellWidth, sliceHeight, Shade(FrameMeter::GetAttackMarkColor(mark), dim));
+
+			if (drawn + 1 < slices)
+			{
+				QuadRenderer::FillRect(cellX, sliceY + sliceHeight - kAttrSliceEdge * s, cellWidth, kAttrSliceEdge * s,
+					Fade(kAttrSliceEdgeColor));
+			}
+
+			++drawn;
+		}
+	}
+
+	QuadRenderer::StrokeRect(x - s, y - s, kTrackWidth * s + s * 2.0f, rowHeight + s * 2.0f, s, Fade(kCellEdge));
+}
+
 bool RunAt(int length, int player, int slot, int& outEnd, FrameMeter::State& outState, bool& outPreviousLap)
 {
 	FrameMeter::Frame frame = {};
@@ -359,11 +414,12 @@ bool DrawLineTotals(float x, float y, float s, int player, int length)
 	}
 
 	const int flash = FrameMeter::GetFlashFrames(player);
+	const int damage = FrameMeter::GetComboDamage(player);
 
-	if (blockstun == 0 && hitstun == 0 && flash == 0)
+	if (blockstun == 0 && hitstun == 0 && flash == 0 && damage == 0)
 		return false;
 
-	char text[128] = {};
+	char text[160] = {};
 	int at = 0;
 
 	if (blockstun > 0)
@@ -376,7 +432,10 @@ bool DrawLineTotals(float x, float y, float s, int player, int length)
 		at += sprintf_s(text + at, sizeof(text) - at, "%sgap %d", at > 0 ? "  " : "", gap);
 
 	if (flash > 0)
-		sprintf_s(text + at, sizeof(text) - at, "%sflash %d", at > 0 ? "  " : "", flash);
+		at += sprintf_s(text + at, sizeof(text) - at, "%sflash %d", at > 0 ? "  " : "", flash);
+
+	if (damage > 0)
+		sprintf_s(text + at, sizeof(text) - at, "%sdmg %d", at > 0 ? "  " : "", damage);
 
 	DrawShadowedText(text, x, y, TextScale(s), kActionName);
 	return true;
@@ -460,30 +519,103 @@ void DrawReadout(float x, float y, float s, int player)
 	DrawShadowedText(named, at, y, scale, kActionName);
 }
 
+void DrawResumeCountdown(float x, float y, float s, float width, int window)
+{
+	int remaining = g_leadInRemainingFn != nullptr ? g_leadInRemainingFn() : 0;
+	const char* label = "RECORDING IN %dF";
+
+	if (remaining > 0)
+	{
+		window = g_leadInLengthFn != nullptr ? g_leadInLengthFn() : window;
+	}
+	else
+	{
+		remaining = FrameStepper::GetResumeCountdown();
+		label = "RESUME IN %dF";
+	}
+
+	if (remaining <= 0 || window <= 0)
+		return;
+
+	char text[64] = {};
+	sprintf_s(text, label, remaining);
+
+	const float left = static_cast<float>(remaining) / static_cast<float>(window);
+	const float scale = TextScale(s) * (1.0f + left * 0.6f);
+
+	DrawShadowedText(text, x, y, scale, kAdvPlus);
+
+	const float barY = y + GameFont::GetLineHeight() * scale + 2.0f * s;
+	const float barHeight = 4.0f * s;
+
+	QuadRenderer::FillRect(x, barY, width, barHeight, 0xC0202020);
+	QuadRenderer::FillRect(x, barY, width * left, barHeight, Fade(kAdvPlus));
+}
+
 void SavePosition()
 {
 	Settings::SaveInt(kSection, "PositionX", g_settings.frameMeterX);
 	Settings::SaveInt(kSection, "PositionY", g_settings.frameMeterY);
 }
 
-bool DragMeter(const D3DVIEWPORT9& viewport, const Placement& placement)
+bool ReadPointer(const D3DVIEWPORT9& viewport, float& outX, float& outY, bool& outDown, bool& outJustClicked)
 {
-	if (ImGui::GetCurrentContext() == nullptr)
+	const bool interactive = WindowManager::GetInstance().IsInteractive();
+
+	if (interactive && ImGui::GetCurrentContext() != nullptr)
+	{
+		const ImGuiIO& io = ImGui::GetIO();
+		if ((io.WantCaptureMouse && !g_dragging) || io.DisplaySize.x <= 0.0f || io.DisplaySize.y <= 0.0f)
+			return false;
+
+		outX = io.MousePos.x * (viewport.Width / io.DisplaySize.x);
+		outY = io.MousePos.y * (viewport.Height / io.DisplaySize.y);
+		outDown = io.MouseDown[0];
+		outJustClicked = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+		g_wasMouseDown = outDown;
+		return true;
+	}
+
+	const HWND window = DeviceHooks::Window();
+	if (window == nullptr || GetForegroundWindow() != window)
 		return false;
 
-	const ImGuiIO& io = ImGui::GetIO();
+	RECT client = {};
+	POINT cursor = {};
+	if (!GetClientRect(window, &client) || client.right <= 0 || client.bottom <= 0 ||
+		!GetCursorPos(&cursor) || !ScreenToClient(window, &cursor))
+	{
+		return false;
+	}
 
-	if (!g_settings.frameMeterDrag || g_settings.frameMeterAuto || !WindowManager::GetInstance().IsInteractive() ||
-		(io.WantCaptureMouse && !g_dragging) || io.DisplaySize.x <= 0.0f || io.DisplaySize.y <= 0.0f)
+	outX = static_cast<float>(cursor.x) * (static_cast<float>(viewport.Width) / static_cast<float>(client.right));
+	outY = static_cast<float>(cursor.y) * (static_cast<float>(viewport.Height) / static_cast<float>(client.bottom));
+	outDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+	outJustClicked = outDown && !g_wasMouseDown;
+	g_wasMouseDown = outDown;
+	return true;
+}
+
+bool DragMeter(const D3DVIEWPORT9& viewport, const Placement& placement)
+{
+	if (!g_settings.frameMeterDrag || g_settings.frameMeterAuto)
 	{
 		g_dragging = false;
 		return false;
 	}
 
-	const float mouseX = io.MousePos.x * (viewport.Width / io.DisplaySize.x);
-	const float mouseY = io.MousePos.y * (viewport.Height / io.DisplaySize.y);
+	float mouseX = 0.0f;
+	float mouseY = 0.0f;
+	bool down = false;
+	bool clicked = false;
 
-	if (!io.MouseDown[0])
+	if (!ReadPointer(viewport, mouseX, mouseY, down, clicked))
+	{
+		g_dragging = false;
+		return false;
+	}
+
+	if (!down)
 	{
 		if (g_dragging)
 			SavePosition();
@@ -497,7 +629,7 @@ bool DragMeter(const D3DVIEWPORT9& viewport, const Placement& placement)
 		const bool over = mouseX >= placement.x && mouseX < placement.x + placement.width && mouseY >= placement.y &&
 			mouseY < placement.y + placement.height;
 
-		if (!over || !ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+		if (!over || !clicked)
 			return false;
 
 		g_dragging = true;
@@ -519,9 +651,10 @@ Placement Place(const D3DVIEWPORT9& viewport)
 
 	const float totals = g_settings.frameMeterTotals ? (placement.lineHeight + kTextGap * placement.scale) * 2.0f : 0.0f;
 	const float attributes = g_settings.frameMeterAttributes ? (kAttrRowHeight + kAttrRowGap) * placement.scale : 0.0f;
+	const float attackRows = g_settings.frameMeterAttackRow ? (kAttrRowHeight + kAttrRowGap) * placement.scale : 0.0f;
 
 	placement.height = placement.lineHeight * 2.0f + kTextGap * placement.scale * 2.0f +
-		kRowHeight * placement.scale * 2.0f + kRowGap * placement.scale + attributes * 2.0f + totals;
+		kRowHeight * placement.scale * 2.0f + kRowGap * placement.scale + (attributes + attackRows) * 2.0f + totals;
 
 	const float autoX = (viewport.Width - placement.width) * 0.5f;
 	const float autoY = viewport.Height * kAutoHeightShare - placement.height;
@@ -558,6 +691,12 @@ void DrawReadoutLine(const Placement& placement, float& cursor, int player)
 
 void DrawTrackBlock(const Placement& placement, float& cursor, int player, int length)
 {
+	if (g_settings.frameMeterAttackRow)
+	{
+		DrawAttackMarkTrack(placement.x, cursor, placement.scale, player, length);
+		cursor += (kAttrRowHeight + kAttrRowGap) * placement.scale;
+	}
+
 	DrawTrack(placement.x, cursor, placement.scale, player, length);
 
 	if (g_settings.frameMeterCounts)
@@ -585,7 +724,10 @@ void EnsureFont(IDirect3DDevice9* device)
 
 void Render(IDirect3DDevice9* device)
 {
-	if (!g_settings.frameMeterVisible || device == nullptr || !GameState::AllowsTrainingTools())
+	const bool countdownVisible = FrameStepper::GetResumeCountdown() > 0 ||
+		(g_leadInRemainingFn != nullptr && g_leadInRemainingFn() > 0);
+
+	if ((!g_settings.frameMeterVisible && !countdownVisible) || device == nullptr || !GameState::AllowsTrainingTools())
 		return;
 
 	EnsureFont(device);
@@ -600,7 +742,7 @@ void Render(IDirect3DDevice9* device)
 
 	Placement placement = Place(viewport);
 
-	if (DragMeter(viewport, placement))
+	if (g_settings.frameMeterVisible && DragMeter(viewport, placement))
 	{
 		placement.x = static_cast<float>(g_settings.frameMeterX);
 		placement.y = static_cast<float>(g_settings.frameMeterY);
@@ -612,16 +754,22 @@ void Render(IDirect3DDevice9* device)
 	const int length = FrameMeter::GetLength();
 	float cursor = placement.y;
 
-	DrawTotalsLine(placement, cursor, 0, length);
-	DrawReadoutLine(placement, cursor, 0);
-	DrawTrackBlock(placement, cursor, 0, length);
+	if (g_settings.frameMeterVisible)
+	{
+		DrawTotalsLine(placement, cursor, 0, length);
+		DrawReadoutLine(placement, cursor, 0);
+		DrawTrackBlock(placement, cursor, 0, length);
 
-	cursor += kRowGap * placement.scale;
+		cursor += kRowGap * placement.scale;
 
-	DrawTrackBlock(placement, cursor, 1, length);
-	cursor += kTextGap * placement.scale;
-	DrawReadoutLine(placement, cursor, 1);
-	DrawTotalsLine(placement, cursor, 1, length);
+		DrawTrackBlock(placement, cursor, 1, length);
+		cursor += kTextGap * placement.scale;
+		DrawReadoutLine(placement, cursor, 1);
+		DrawTotalsLine(placement, cursor, 1, length);
+	}
+
+	if (countdownVisible)
+		DrawResumeCountdown(placement.x, cursor, placement.scale, placement.width, FrameMeter::GetAutoPause().resumeDelayFrames);
 
 	QuadRenderer::End();
 }
@@ -671,4 +819,10 @@ void FrameMeterHud::Toggle()
 bool FrameMeterHud::FontFailed()
 {
 	return g_fontTried && !GameFont::IsLoaded();
+}
+
+void FrameMeterHud::SetLeadInProvider(int (*remainingFn)(), int (*lengthFn)())
+{
+	g_leadInRemainingFn = remainingFn;
+	g_leadInLengthFn = lengthFn;
 }

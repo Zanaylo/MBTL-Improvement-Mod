@@ -17,6 +17,10 @@ namespace Hotkeys
 		Action_RestartGame,
 		Action_HideHud,
 		Action_HideCharacters,
+		Action_SaveState,
+		Action_LoadState,
+		Action_PrevSaveSlot,
+		Action_NextSaveSlot,
 		Action_Count,
 	};
 

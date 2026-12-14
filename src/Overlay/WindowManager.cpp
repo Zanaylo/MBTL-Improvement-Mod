@@ -7,9 +7,16 @@
 #include "Core/interfaces.h"
 #include "Core/logger.h"
 #include "D3D9/DeviceHooks.h"
+#include "Game/Menus/ButtonPrompts.h"
 #include "Overlay/HotkeyActions.h"
+#include "Overlay/Hud/Toast.h"
 #include "Overlay/NotificationBar.h"
 #include "Overlay/OverlayFont.h"
+#include "Game/Menus/TrainingMenu.h"
+#include "Overlay/Native/TrainingMenuItems.h"
+#include "Overlay/Widgets/ModStyle.h"
+#include "Training/Dummy/PlayerControl.h"
+#include "Training/SaveStates/TrainingSaveStates.h"
 #include "Web/UpdateCheck.h"
 
 #include <backends/imgui_impl_dx9.h>
@@ -168,6 +175,7 @@ bool WindowManager::Initialize(HWND window, IDirect3DDevice9* device)
 	OverlayFont::Load();
 
 	ImGui::StyleColorsDark();
+	ModStyle::Apply(ImGui::GetStyle());
 	m_fontScale = ImGui::GetStyle().FontScaleMain;
 	m_baseStyle = ImGui::GetStyle();
 	m_appliedScale = 0.0f;
@@ -416,13 +424,19 @@ void WindowManager::Render()
 	PollInput();
 	AnnounceUpdate();
 
+	const bool horizontalTraining = TrainingMenu::ShouldDrawHorizontalOverlay();
 	m_overlayActive = m_container->AnyWindowOpen();
 	m_interactive = m_container->AnyInteractiveWindowOpen();
 
 	if (!m_interactive)
 		KeyboardCapture::ReleaseAll();
 
-	if (!m_overlayActive && !NotificationBar::HasPending())
+	PlayerControl::Update();
+	TrainingMenuItems::OnFrame();
+	ButtonPrompts::OnFrame();
+	TrainingSaveStates::OnFrame();
+
+	if (!m_overlayActive && !NotificationBar::HasPending() && !Toast::IsShowing() && !horizontalTraining)
 		return;
 
 	ImGui::GetIO().MouseDrawCursor = m_interactive && WantsSoftwareCursor();
@@ -434,7 +448,11 @@ void WindowManager::Render()
 
 	KeyboardCapture::DecayKeyCapture();
 
+	if (horizontalTraining)
+		TrainingMenu::DrawHorizontalOverlay();
+
 	m_container->UpdateAll();
+	Toast::Draw();
 	NotificationBar::Draw();
 
 	ImGui::EndFrame();

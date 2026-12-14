@@ -1,15 +1,18 @@
 #pragma once
 
+#include "Overlay/Panels/TrainingPanel.h"
 #include "Overlay/Window/ConfigPanel.h"
 #include "Overlay/Window/IWindow.h"
 #include "Overlay/WindowContainer/WindowType.h"
 
+struct IDirect3DTexture9;
 class WindowContainer;
 
 class MainWindow : public IWindow
 {
 public:
 	MainWindow(const std::string& title, bool closable, const WindowContainer& windows);
+	~MainWindow() override;
 
 protected:
 	void BeforeDraw() override;
@@ -17,29 +20,36 @@ protected:
 	bool GrowsToFitContent() const override { return true; }
 
 private:
-	void DrawTrainingSection();
-	void DrawHitboxControls();
-	void DrawHudControls();
-	void DrawCharacterControls();
-	void DrawEffectControls();
-	void DrawCutInControls();
-	void DrawHitboxTypes();
-	void DrawFrameStepControls();
-	void DrawExtras();
-	void DrawStageColourControls();
-	void DrawFrameMeterControls();
-	void DrawFrameMeterOptions();
-	void DrawStagesSection();
-	void DrawMusicSection();
-	void DrawPaletteSection();
+	void EnsureLogo();
+	void ReleaseLogo();
+
+	void DrawBanner();
+	void DrawTabs();
+
+	void DrawTrainingTab();
+	void DrawVisualsTab();
+	void DrawAudioTab();
+	void DrawOnlineTab();
+	void DrawModTab();
+	void DrawDebugTab();
+	void DrawConfigTab();
+
+	void DrawPalettesSection();
 	void DrawPaletteChooser(int player);
 	void DrawPaletteOptions();
-	void DrawModsSection();
 	void DrawPerformanceSection();
-	void DrawConfigSection();
+	void DrawStagesSection();
+	void DrawMusicSection();
+	void DrawOnlineSection();
+	void DrawModsSection();
+	void DrawLogSection();
+	void DrawDebugViewSection();
 
-	bool DrawWindowButton(WindowType type, const char* open, const char* close) const;
+	IWindow* LauncherTitle(const char* title, WindowType type) const;
 
 	const WindowContainer& m_windows;
+	TrainingPanel m_training;
 	ConfigPanel m_config;
+	IDirect3DTexture9* m_logo = nullptr;
+	bool m_logoTried = false;
 };

@@ -20,6 +20,23 @@ int ComboNav::WheelSteps()
 	return 0;
 }
 
+int ComboNav::WheelTarget(int current, int count)
+{
+	if (count <= 0)
+		return current;
+
+	const int steps = WheelSteps();
+	if (steps == 0)
+		return current;
+
+	const int target = current + steps;
+	if (target < 0)
+		return 0;
+	if (target >= count)
+		return count - 1;
+	return target;
+}
+
 void ComboNav::KeepSelectedInView(bool selected)
 {
 	if (!selected)

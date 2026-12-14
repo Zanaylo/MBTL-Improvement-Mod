@@ -10,8 +10,13 @@ public:
 
 private:
 	void DrawGeneralTab();
+	void DrawMenusTab();
+	void DrawGameplayTab();
 	void DrawUpdateOptions();
 	void DrawOverlayOptions();
+	void DrawMenuOptions();
+	void DrawPageOrder();
+	void DrawScreenShakeOptions();
 	void DrawStepOptions();
 	void DrawRosterOptions();
 	void DrawColourSlotOptions();

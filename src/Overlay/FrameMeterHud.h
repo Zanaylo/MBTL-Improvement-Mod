@@ -11,4 +11,6 @@ namespace FrameMeterHud
 	void Toggle();
 
 	bool FontFailed();
+
+	void SetLeadInProvider(int (*remainingFn)(), int (*lengthFn)());
 }

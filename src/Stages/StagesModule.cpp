@@ -7,6 +7,7 @@
 #include "Stages/HiddenStages.h"
 #include "Stages/StageBloom.h"
 #include "Stages/StageCards.h"
+#include "Stages/StageIcons.h"
 #include "Stages/StageImport.h"
 #include "Stages/StageLibrary.h"
 #include "Stages/StageOnline.h"
@@ -39,6 +40,7 @@ void StagesModule::Install()
 	HiddenStages::Load();
 	StageCards::Install();
 	StageLibrary::Load();
+	StageIcons::Refresh();
 	StageOverlays::Register();
 	StageThumbs::Register();
 	StagePictures::Register();

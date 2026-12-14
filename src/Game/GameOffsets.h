@@ -48,6 +48,8 @@ namespace GameOffsets
 
 		inline constexpr const char* kTrainingNative = "IsTrainingBattle";
 		inline constexpr uintptr_t kFrameCounter = 0x34;
+		inline constexpr uintptr_t kNotPlayMode = 0x40;
+		inline constexpr uintptr_t kPlayerSide = 0xC0;
 		inline constexpr uintptr_t kMode = 0xC8;
 		inline constexpr uintptr_t kSubMode = 0xCC;
 		inline constexpr int kModeSingle = 0;
@@ -70,6 +72,18 @@ namespace GameOffsets
 		inline constexpr uint32_t kPauseRequested = 1;
 		inline constexpr uintptr_t kPauseState = 0x00;
 		inline constexpr uintptr_t kPauseRequest = 0x04;
+
+		inline constexpr const char* kSetStopTimeAllNative = "SetStopTimeAll";
+		inline constexpr uint8_t kLoadEcxImm = 0xB9;
+		inline constexpr uint8_t kCallRel = 0xE8;
+		inline constexpr uint16_t kStopTimeStackBytes = 0x04;
+		inline constexpr uintptr_t kStopQueueBegin = 0x04;
+		inline constexpr uintptr_t kStopQueueEnd = 0x08;
+		inline constexpr uintptr_t kStopQueueCapacity = 0x0C;
+		inline constexpr uintptr_t kStopMessageSize = 0x14;
+		inline constexpr uintptr_t kStopMessageTargetId = 0x04;
+		inline constexpr uintptr_t kStopMessageFrames = 0x0C;
+		inline constexpr uint16_t kStopTargetAllCharacters = 0xFFFE;
 	}
 
 	namespace Objects
@@ -516,6 +530,284 @@ namespace GameOffsets
 		inline constexpr int kXInputGetStateOrdinal = 2;
 	}
 
+	namespace Dummy
+	{
+		inline constexpr uint8_t kStoreCharaInput[] = { 0x89, 0x86 };
+		inline constexpr size_t kCallSearchBack = 20;
+		inline constexpr uint8_t kLoadPadSlot[] = { 0x8B, 0x04, 0xB5 };
+		inline constexpr uint8_t kLoadEaxGlobal = 0xA1;
+		inline constexpr uint8_t kCompareModePlay[] = { 0x83, 0xF8, 0x02 };
+		inline constexpr uint8_t kSlotSpanImul[] = { 0x69, 0xCF, 0x33, 0x33, 0x00, 0x00 };
+		inline constexpr uint8_t kCompareEnemyStatus[] = { 0x83, 0xF8, 0x05 };
+
+		inline constexpr int32_t kPadSlotNone = -1;
+		inline constexpr uint32_t kEnemyStatusController = 4;
+
+		inline constexpr uintptr_t kRecorderMode = 0x00;
+		inline constexpr uintptr_t kRecorderStarted = 0x04;
+		inline constexpr uintptr_t kRecorderSlot = 0x08;
+		inline constexpr uintptr_t kRecorderCursor = 0x0C;
+		inline constexpr uintptr_t kRecorderLength = 0x10;
+		inline constexpr uintptr_t kRecorderCapacity = 0x14;
+		inline constexpr uintptr_t kRecorderRunning = 0x18;
+		inline constexpr uintptr_t kRecorderLoop = 0x1C;
+		inline constexpr uintptr_t kRecorderLimit = 0x24;
+		inline constexpr uintptr_t kRecorderLiveInput = 0x28;
+		inline constexpr uintptr_t kRecorderOverran = 0x2C;
+		inline constexpr uintptr_t kRecorderTake = 0x30;
+		inline constexpr uintptr_t kRecorderContainerPtr = 0x34;
+
+		inline constexpr uint32_t kRecorderModeIdle = 0;
+		inline constexpr uint32_t kRecorderModeRecord = 1;
+		inline constexpr uint32_t kRecorderModePlayback = 2;
+
+		inline constexpr int kRecorderSlotCount = 5;
+		inline constexpr uintptr_t kRecorderTakeTable = 0x28;
+		inline constexpr uintptr_t kRecorderTakeStride = 0x60;
+		inline constexpr uintptr_t kRecorderTakeStart = 0x58;
+		inline constexpr uintptr_t kRecorderTakeLength = 0x5C;
+		inline constexpr uintptr_t kRecorderDataBase = 0x3E8;
+		inline constexpr uint32_t kRecorderDataSize = 0x10000;
+		inline constexpr uint32_t kRecorderSlotSpan = 0x3330;
+		inline constexpr int kRecorderSlotFrames = static_cast<int>(kRecorderSlotSpan / 4);
+	}
+
+	namespace SaveState
+	{
+		inline constexpr uint8_t kSaveGameStateSizePattern[] = {
+			0xC7, 0x00, 0x00, 0x00, 0x10, 0x00, 0xB8, 0x00, 0x00, 0x10, 0x00
+		};
+		inline constexpr uint8_t kPushMode1 = 0x01;
+		inline constexpr uint8_t kPushMode0 = 0x00;
+		inline constexpr uint8_t kPushImm32 = 0x68;
+		inline constexpr uint8_t kPushImm8 = 0x6A;
+		inline constexpr uint8_t kCall = 0xE8;
+		inline constexpr uint8_t kStoreEcxGlobal[] = { 0x89, 0x0D };
+		inline constexpr uint8_t kStoreEaxGlobal = 0xA3;
+		inline constexpr uint8_t kStoreZeroGlobal[] = { 0xC7, 0x05 };
+		inline constexpr size_t kBufferSize = 0x100000;
+
+		inline constexpr uintptr_t kCharaPattern = 0x1C;
+		inline constexpr uintptr_t kCharaFrameIndex = 0x20;
+		inline constexpr uintptr_t kCharaSubObjAsset = 0x54;
+		inline constexpr uintptr_t kCharaSubObjFlag = 0x58;
+		inline constexpr uintptr_t kCharaSubObjPrev = 0x5C;
+		inline constexpr uintptr_t kObjChildVecTag = 0x4B4;
+		inline constexpr uintptr_t kObjChildVecBegin = 0x4B8;
+		inline constexpr uintptr_t kObjChildVecEnd = 0x4BC;
+		inline constexpr uintptr_t kCharaPatternPtr = 0x6F8;
+		inline constexpr uintptr_t kCharaFramePtr = 0x6FC;
+		inline constexpr uintptr_t kCharaFrameExtraPtr = 0x700;
+		inline constexpr uintptr_t kCharaAssetRef0 = 0x704;
+		inline constexpr uintptr_t kCharaAssetAnchor = 0x708;
+		inline constexpr uintptr_t kCharaAssetRef2 = 0x70C;
+		inline constexpr uintptr_t kCharaChildSlots = 0x870;
+		inline constexpr int kCharaChildSlotCount = 32;
+
+		inline constexpr uintptr_t kHa6RootPatternsBegin = 0x04;
+		inline constexpr uintptr_t kHa6RootPatternsEnd = 0x08;
+		inline constexpr uintptr_t kHa6PatternFramesBegin = 0x30;
+		inline constexpr uintptr_t kHa6PatternFramesEnd = 0x34;
+		inline constexpr uintptr_t kHa6FrameExtra = 0xB0;
+
+		inline constexpr uint32_t kSubObjSerializedBytes = 0x41u;
+		inline constexpr uint32_t kSubObjAssetBufOffset = 0x3Du;
+		inline constexpr uint32_t kTrackedSlotHeaderBackOffset = 0x0Du;
+		inline constexpr uintptr_t kTrackedSlotOwnerOffset = 0x10u;
+		inline constexpr int kHudOverlaySlotCount = 3;
+		inline constexpr uint32_t kHudOverlayBufOffset = 0x10u;
+		inline constexpr uint32_t kBufOffPattern = 0x13Bu;
+		inline constexpr uint32_t kBufOffFrame = 0x13Fu;
+		inline constexpr uint32_t kBufOffFrameExtra = 0x143u;
+
+		inline constexpr uint8_t kActiveObjectStep[] = { 0x89, 0x70, 0x01, 0x83, 0xC0, 0x05 };
+		inline constexpr uint8_t kCharaLoopCall[] = { 0x8B, 0xD6, 0x8B, 0xCF, 0xE8 };
+		inline constexpr uint8_t kEffectListCall[] = { 0x57, 0xE8 };
+		inline constexpr uint8_t kCommonObjCall[] = { 0x8B, 0xCE, 0xE8 };
+		inline constexpr uint8_t kHitRecordCallHead[] = { 0x8B, 0xD3, 0x8B, 0xCF, 0xE8 };
+		inline constexpr uint8_t kHitRecordCallTail[] = { 0x03, 0xF8, 0x83, 0xC3, 0x18 };
+		inline constexpr uint8_t kTrackedSlotsLoop[] = { 0x83, 0xC7, 0x50, 0x81, 0xFF, 0x40, 0x01, 0x00, 0x00 };
+		inline constexpr uint8_t kTrackedSlotCall[] = { 0x56, 0xE8 };
+		inline constexpr uint8_t kHudOverlayLoad[] = { 0x8B, 0x8F };
+		inline constexpr uint8_t kHudOverlayLoop[] = { 0x83, 0xC7, 0x04, 0x83, 0xFF, 0x0C };
+		inline constexpr uint8_t kPaniAnimeCallHead[] = { 0x8B, 0x0C, 0x91, 0xE8 };
+		inline constexpr uint8_t kPaniAnimeCallTail[] = { 0x8B, 0x4D, 0xFC, 0x03, 0xD8 };
+		inline constexpr uint8_t kEffectSpawnActive[] = { 0xC6, 0x86, 0x64, 0x08, 0x00, 0x00, 0x01 };
+		inline constexpr uint8_t kEffectAllocCheck[] = { 0x8B, 0xF0, 0x85, 0xF6 };
+		inline constexpr uint8_t kEffectAllocImul[] = { 0x69, 0xC0 };
+		inline constexpr uint8_t kEffectAllocCmpCount[] = { 0x81, 0xF9 };
+		inline constexpr uint8_t kMovEsiImm = 0xBE;
+		inline constexpr uint8_t kMovEdxImm = 0xBA;
+		inline constexpr uint8_t kMovEcxImm = 0xB9;
+		inline constexpr uint8_t kAddEaxImm = 0x05;
+
+		inline constexpr uint8_t kCmpGlobalZero[] = { 0x83, 0x3D };
+		inline constexpr uint8_t kTestEaxJe[] = { 0x85, 0xC0, 0x0F, 0x84 };
+		inline constexpr uint8_t kLoadEdiGlobal[] = { 0x8B, 0x3D };
+		inline constexpr uint8_t kPushZeroMovEdxEdi[] = { 0x6A, 0x00, 0x8B, 0xD7 };
+		inline constexpr uint8_t kPadCleanTail[] = { 0x33, 0xF6, 0x83, 0xC4, 0x04 };
+		inline constexpr size_t kPadInputSize = 0x3C;
+		inline constexpr uint32_t kPadLeverInit = 0x00FFFF00u;
+		inline constexpr uint8_t kDirectionUpRight = 9;
+		inline constexpr uint32_t kRequestNone = 0;
+		inline constexpr uint32_t kRequestSave = 1;
+		inline constexpr uint32_t kRequestLoad = 2;
+	}
+
+	namespace MainMenu
+	{
+		inline constexpr const char* kLineAnchor = "mainmenu_line000";
+		inline constexpr uint32_t kSceneMainMenu = 5;
+		inline constexpr uint32_t kScenePreBattle = 15;
+		inline constexpr uint32_t kSceneCharaSelect = 24;
+		inline constexpr uint32_t kActionTraining = 8;
+		inline constexpr uint32_t kStateReady = 3;
+		inline constexpr uint32_t kStateFadeLaunch = 5;
+
+		inline constexpr uintptr_t kObjSide = 0x00;
+		inline constexpr uintptr_t kObjAction = 0x08;
+		inline constexpr uintptr_t kObjListTexture = 0x14;
+		inline constexpr uintptr_t kObjHelpTexts = 0x20;
+		inline constexpr uintptr_t kObjLevel = 0x2FC;
+		inline constexpr uintptr_t kObjRootItemIds = 0x300;
+		inline constexpr uintptr_t kObjLineAnim = 0x76C;
+		inline constexpr uintptr_t kObjLineCursor = 0x864;
+		inline constexpr uintptr_t kObjRootCount = 0x890;
+		inline constexpr uintptr_t kObjActionCursorTable = 0x8CC;
+		inline constexpr uintptr_t kObjRootSpriteRows = 0x92C;
+		inline constexpr uintptr_t kObjReadyFlag = 0xB9C;
+		inline constexpr int kMaxRootItems = 16;
+
+		inline constexpr uintptr_t kObjPromptText = 0x5D0;
+
+		inline constexpr size_t kPadDirection = 0x05;
+		inline constexpr size_t kPadButtons = 0x08;
+		inline constexpr size_t kPadButtonCount = 0x20;
+		inline constexpr uint8_t kPadTriggered = 0x02;
+		inline constexpr int kButtonFastTraining = 0;
+
+		inline constexpr uintptr_t kTeamActive = 0x28;
+		inline constexpr uintptr_t kTeamChara = 0x2C;
+		inline constexpr uintptr_t kTeamColour = 0x30;
+		inline constexpr uintptr_t kTeamStyle = 0x34;
+		inline constexpr uintptr_t kTeamPalette = 0x44;
+		inline constexpr size_t kBattleSlotStride = 0x1C;
+		inline constexpr size_t kCharaMirrorStride = 0x40;
+
+		inline constexpr uint8_t kTablePush[] = { 0xFF, 0x34, 0x85 };
+		inline constexpr uint8_t kCmpUp[] = { 0x80, 0xFC, 0x08 };
+		inline constexpr uint8_t kCmpReadyFlag[] = { 0x80, 0xB8, 0x9C, 0x0B, 0x00, 0x00, 0x01 };
+		inline constexpr uint8_t kLoadEsiGlobal[] = { 0x8B, 0x35 };
+		inline constexpr uint8_t kLoadEdxImm = 0xBA;
+		inline constexpr uint8_t kLoadEcxImm = 0xB9;
+		inline constexpr uint8_t kStoreEsiGlobal[] = { 0x89, 0x35 };
+	}
+
+	namespace GameSound
+	{
+		inline constexpr const char* kBank = "normal_se";
+		inline constexpr int kConfirmSound = 0x9C;
+		inline constexpr uint8_t kPushConfirm[] = { 0x6A, 0x00, 0x68, 0x9C, 0x00, 0x00, 0x00 };
+		inline constexpr uint8_t kPushImm32 = 0x68;
+		inline constexpr uint8_t kLoadEcxImm = 0xB9;
+		inline constexpr uint8_t kCall = 0xE8;
+		inline constexpr uint8_t kReturn = 0xC3;
+		inline constexpr size_t kLoadManagerAt = 12;
+		inline constexpr size_t kCallAt = 17;
+		inline constexpr size_t kReturnAt = 22;
+	}
+
+	namespace ButtonPrompts
+	{
+		inline constexpr uint8_t kLoadIconWidth[] = { 0x8B, 0x34, 0x8D };
+		inline constexpr uint8_t kLoadIconHeight[] = { 0x8B, 0x1C, 0x8D };
+		inline constexpr size_t kIconHeightAt = 7;
+		inline constexpr uint8_t kPushIconCell[] = { 0xFF, 0x34, 0x8D };
+		inline constexpr int kIconCount = 26;
+
+		inline constexpr const char* kKeyboardSheetAnchor = "grpdat/System/keybord_icon";
+		inline constexpr uint8_t kLoadEcxImm = 0xB9;
+		inline constexpr uint8_t kStoreEax = 0xA3;
+		inline constexpr uint8_t kCall = 0xE8;
+
+		inline constexpr uint8_t kCopyFirstBind[] = { 0x88, 0x45, 0xDC, 0x0F, 0xB6, 0x05 };
+		inline constexpr uint8_t kCopySecondBind[] = { 0x88, 0x45, 0xDD };
+		inline constexpr uint8_t kTestKeyState[] = { 0x80, 0xB8 };
+		inline constexpr size_t kKeyStateSearch = 0x200;
+		inline constexpr uint8_t kKeyDown = 0x80;
+
+		inline constexpr int kKeycapColumns = 15;
+		inline constexpr int kKeycapCell = 32;
+		inline constexpr int kFullScale = 100;
+	}
+
+	namespace GameText
+	{
+		inline constexpr const char* kKeyGuideTableAnchor = "System/str_jp/key_guide_replace_word.csv";
+		inline constexpr const char* kReplaceTableAnchor = "System/str_jp/global_replace_word.csv";
+		inline constexpr uint8_t kPushImm = 0x68;
+		inline constexpr uint8_t kLoadEcxImm = 0xB9;
+		inline constexpr uint8_t kStoreGlobalImm[] = { 0xC7, 0x05 };
+		inline constexpr size_t kLookupSlot = 2;
+		inline constexpr char kTagOpen = '<';
+
+		inline constexpr uint8_t kCopyLanguageRoot[] = { 0xC1, 0xE0, 0x05, 0x69, 0xC9, 0x04, 0x01, 0x00, 0x00, 0x8D, 0x80 };
+		inline constexpr uint8_t kLeaRoots[] = { 0x2B, 0xC8, 0x8D, 0x91 };
+		inline constexpr size_t kLeaRootsAt = sizeof(kCopyLanguageRoot) + sizeof(uint32_t);
+		inline constexpr int kSearchRoots = 4;
+		inline constexpr size_t kSearchRootStride = 0x104;
+		inline constexpr const char* kLanguagePrefix = "___";
+	}
+
+	namespace TrainingMenu
+	{
+		inline constexpr const char* kIniPathAnchor = "./System/str_jp/trainingmenu.ini";
+		inline constexpr uint8_t kOnActionPattern[] = {
+			0x8D, 0x46, 0xDB, 0x83, 0xF8, 0x14, 0x77, 0x07, 0xBE, 0x39, 0x00, 0x00, 0x00
+		};
+		inline constexpr uint8_t kPushItemsCall[] = { 0x8D, 0x8E, 0x80, 0x00, 0x00, 0x00, 0xE8 };
+		inline constexpr uint8_t kVisibleReallocCall[] = { 0x8D, 0x8E, 0xEC, 0x00, 0x00, 0x00, 0xE8 };
+		inline constexpr uint8_t kCloseStateWrite[] = { 0xC7, 0x41, 0x50, 0x04, 0x00, 0x00, 0x00 };
+		inline constexpr uint8_t kLoadEdiGlobal[] = { 0x8B, 0x3D };
+		inline constexpr uint8_t kDrawSubModalLoad[] = { 0x8B, 0x8F, 0x10, 0x01, 0x00, 0x00 };
+		inline constexpr uint8_t kJumpCategoryCall[] = { 0x51, 0x8B, 0xCE, 0xE8 };
+		inline constexpr uint8_t kMoveCursorCall[] = { 0x50, 0x8B, 0xCE, 0xE8 };
+		inline constexpr uint8_t kFooterPromptCall[] = { 0x51, 0x6A, 0x00, 0x33, 0xC9, 0xE8 };
+		inline constexpr int kFooterX = 0;
+		inline constexpr int kFooterY = 0x2AF;
+		inline constexpr uint32_t kFooterTint = 0x00FFFFFFu;
+		inline constexpr int kAlphaShift = 24;
+
+		inline constexpr uintptr_t kBuilt = 0x04;
+		inline constexpr uintptr_t kCategoryIndex = 0x1C;
+		inline constexpr uintptr_t kWindowActive = 0x2C;
+		inline constexpr uintptr_t kWindowShown = 0x34;
+		inline constexpr uintptr_t kState = 0x50;
+		inline constexpr uintptr_t kCursor = 0x68;
+		inline constexpr uintptr_t kItems = 0x80;
+		inline constexpr uintptr_t kCategoryStarts = 0xE0;
+		inline constexpr uintptr_t kVisibleRows = 0xEC;
+		inline constexpr uintptr_t kSubModal0 = 0x110;
+		inline constexpr uintptr_t kSubModal1 = 0x114;
+		inline constexpr uintptr_t kSubModal2 = 0x118;
+		inline constexpr uintptr_t kSubModal3 = 0x11C;
+		inline constexpr uintptr_t kSubModal4 = 0x124;
+		inline constexpr uintptr_t kWindowAlpha = 0x38;
+		inline constexpr uintptr_t kLayer = 0x0C;
+		inline constexpr uintptr_t kPromptScroll = 0x60;
+		inline constexpr size_t kVectorStride = 0x0C;
+
+		inline constexpr int kStateInteractive = 3;
+		inline constexpr int kItemTypeTitle = -1;
+		inline constexpr int kItemTypeAction = 0;
+		inline constexpr int kItemTypeList = 1;
+		inline constexpr int kItemTypeListAlt = 2;
+		inline constexpr int kItemTypeGauge = 3;
+		inline constexpr uint32_t kDefaultColour = 0xFFFFFFFFu;
+		inline constexpr uint32_t kSelectedColour = 0xFF64E8FFu;
+		inline constexpr uint32_t kEmptyColour = 0xFF9098A8u;
+	}
+
 	namespace Meter
 	{
 		inline constexpr uintptr_t kTeamSlot = 0x00;
@@ -525,13 +817,21 @@ namespace GameOffsets
 		inline constexpr uintptr_t kComboRecordSkip = 0x08;
 		inline constexpr uintptr_t kComboActive = 0x08;
 		inline constexpr uintptr_t kComboHits = 0x20;
+		inline constexpr uintptr_t kComboRate = 0x24;
+		inline constexpr uintptr_t kComboSecondRate = 0x2C;
+		inline constexpr uintptr_t kComboDamage = 0x38;
+		inline constexpr uintptr_t kComboTimer = 0x5C;
+		inline constexpr uintptr_t kComboExplicitRate = 0x68;
 
 		inline constexpr const char* kFontPath = "grpdat/Font/NewLodinB_30.fnt";
 
 		namespace Chara
 		{
+			inline constexpr uintptr_t kAiControlled = 0x06;
 			inline constexpr uintptr_t kObjectId = 0x08;
 			inline constexpr uintptr_t kPattern = 0x1C;
+			inline constexpr uintptr_t kHp = 0x8C;
+			inline constexpr uintptr_t kHpTrailing = 0x90;
 			inline constexpr uintptr_t kHitstop = 0x298;
 			inline constexpr uintptr_t kInGuard = 0x29E;
 			inline constexpr uintptr_t kShield = 0x2A0;
@@ -552,7 +852,9 @@ namespace GameOffsets
 			inline constexpr uint8_t kCancelUnset = 0xFF;
 			inline constexpr uintptr_t kStanceOverride = 0x524;
 			inline constexpr uintptr_t kHitCheck = 0x554;
+			inline constexpr uintptr_t kAttackHitCheck = 0x564;
 			inline constexpr uintptr_t kArmor = 0x618;
+			inline constexpr uintptr_t kStatusObject = 0x704;
 			inline constexpr uintptr_t kRunning = 0x722;
 			inline constexpr uintptr_t kMvCountFrame = 0x72C;
 			inline constexpr uintptr_t kCommand = 0x73C;
@@ -609,6 +911,15 @@ namespace GameOffsets
 		inline constexpr float kReferenceOriginX = 640.0f;
 		inline constexpr float kReferenceOriginY = 640.0f;
 		inline constexpr float kSubpixels = 128.0f;
+
+		inline constexpr const char* kQuakeNative = "SetCamera_Quake";
+		inline constexpr uint16_t kQuakeStackBytes = 0x0C;
+		inline constexpr uint8_t kLea = 0x8D;
+		inline constexpr uint8_t kLeaEcxDisp32Mask = 0xC7;
+		inline constexpr uint8_t kLeaEcxDisp32 = 0x81;
+		inline constexpr size_t kLeaDisp32Length = 6;
+		inline constexpr size_t kQuakeListBytes = 0x44;
+		inline constexpr int kQuakeSilent = -100;
 	}
 
 	namespace Stages

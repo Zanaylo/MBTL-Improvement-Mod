@@ -18,11 +18,14 @@
 #include "Game/MemoryMap.h"
 #include "Game/ModFiles.h"
 #include "Game/SaveDataGuard.h"
+#include "Game/ScreenShake.h"
 #include "Hooks/HookManager.h"
 #include "Hooks/ImageScanner.h"
 #include "Music/MusicModule.h"
 #include "Network/NetworkModule.h"
 #include "Overlay/FrameMeterHud.h"
+#include "Overlay/Hud/HealthReadout.h"
+#include "Overlay/Hud/ProrationHud.h"
 #include "Overlay/WindowManager.h"
 #include "Palette/PaletteModule.h"
 #include "Performance/PerformanceModule.h"
@@ -164,6 +167,8 @@ void Stage_Overlay()
 	Profiler::SetEnabled(g_settings.profiler);
 
 	DeviceHooks::AddListener(FrameMeterHud::Listener());
+	DeviceHooks::AddListener(HealthReadout::Listener());
+	DeviceHooks::AddListener(ProrationHud::Listener());
 	DeviceHooks::AddListener(&WindowManager::GetInstance());
 	D3D9Hooks::Install();
 }
@@ -199,6 +204,7 @@ void Install()
 	RunStage("character index guard", CharacterIndexGuard::Install);
 	RunStage("game asserts", GameAsserts::Install);
 	RunStage("game restart", GameRestart::Install);
+	RunStage("screen shake", ScreenShake::Install);
 	RunStage("update check", Stage_UpdateCheck);
 	RunStage("overlay", Stage_Overlay);
 

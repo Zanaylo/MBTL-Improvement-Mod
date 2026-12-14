@@ -7,6 +7,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <deque>
+#include <mutex>
 #include <string>
 
 namespace {
@@ -14,6 +15,7 @@ namespace {
 constexpr float kSecondsToCross = 9.0f;
 constexpr int kMaxPending = 8;
 
+std::mutex g_mutex;
 std::deque<std::string> g_pending;
 bool g_measured = false;
 float g_offset = 0.0f;
@@ -43,6 +45,8 @@ void NotificationBar::Add(const char* format, ...)
 	if (written <= 0)
 		return;
 
+	std::lock_guard<std::mutex> lock(g_mutex);
+
 	if (static_cast<int>(g_pending.size()) >= kMaxPending)
 		g_pending.pop_front();
 
@@ -51,21 +55,26 @@ void NotificationBar::Add(const char* format, ...)
 
 void NotificationBar::Clear()
 {
+	std::lock_guard<std::mutex> lock(g_mutex);
 	g_pending.clear();
 	g_measured = false;
 }
 
 bool NotificationBar::HasPending()
 {
+	std::lock_guard<std::mutex> lock(g_mutex);
 	return !g_pending.empty();
 }
 
 void NotificationBar::Draw()
 {
-	if (g_pending.empty())
-		return;
-
-	const std::string& text = g_pending.front();
+	std::string text;
+	{
+		std::lock_guard<std::mutex> lock(g_mutex);
+		if (g_pending.empty())
+			return;
+		text = g_pending.front();
+	}
 
 	if (ImGui::BeginMainMenuBar())
 	{
@@ -88,6 +97,8 @@ void NotificationBar::Draw()
 	if (g_offset > -g_textWidth)
 		return;
 
-	g_pending.pop_front();
+	std::lock_guard<std::mutex> lock(g_mutex);
+	if (!g_pending.empty())
+		g_pending.pop_front();
 	g_measured = false;
 }

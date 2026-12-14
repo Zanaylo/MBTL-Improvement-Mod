@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <cstring>
 #include <string>
 
 namespace {
@@ -58,6 +59,17 @@ const char* FbGameFolder::Name(Game game)
 	default:
 		return "nothing the mod can take stages from";
 	}
+}
+
+FbGameFolder::Game FbGameFolder::FromName(const char* name)
+{
+	for (int game = Game_None + 1; game <= Game_DFCI; ++game)
+	{
+		if (std::strcmp(name, Name(static_cast<Game>(game))) == 0)
+			return static_cast<Game>(game);
+	}
+
+	return Game_None;
 }
 
 const char* FbGameFolder::Tag(Game game)

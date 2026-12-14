@@ -27,14 +27,14 @@ void Remember(void* target, const char* label)
 	ReleaseSRWLockExclusive(&g_lock);
 }
 
-void MarkEnabled(void* target)
+void MarkEnabled(void* target, bool enabled)
 {
 	AcquireSRWLockExclusive(&g_lock);
 
 	for (Record& record : g_hooks)
 	{
 		if (target == MH_ALL_HOOKS || record.target == target)
-			record.enabled = true;
+			record.enabled = enabled;
 	}
 
 	ReleaseSRWLockExclusive(&g_lock);
@@ -129,7 +129,23 @@ bool HookManager::CreateAndEnableHook(void* target, void* detour, void** origina
 		return false;
 	}
 
-	MarkEnabled(target);
+	MarkEnabled(target, true);
+	return true;
+}
+
+bool HookManager::SetHookEnabled(void* target, bool enabled)
+{
+	if (!g_initialized || target == nullptr)
+		return false;
+
+	const MH_STATUS status = enabled ? MH_EnableHook(target) : MH_DisableHook(target);
+	if (status != MH_OK && status != MH_ERROR_ENABLED && status != MH_ERROR_DISABLED)
+	{
+		LOG("HookManager::SetHookEnabled(%p, %d) failed: %s", target, enabled ? 1 : 0, MH_StatusToString(status));
+		return false;
+	}
+
+	MarkEnabled(target, enabled);
 	return true;
 }
 
@@ -145,7 +161,7 @@ bool HookManager::EnableAllHooks()
 		return false;
 	}
 
-	MarkEnabled(MH_ALL_HOOKS);
+	MarkEnabled(MH_ALL_HOOKS, true);
 	LOG("Hooks enabled");
 	return true;
 }

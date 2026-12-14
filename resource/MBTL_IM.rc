@@ -33,3 +33,5 @@ END
 #include "shaderexamples.rc"
 #include "basepals.rc"
 #include "cards.rc"
+#include "stageicons.rc"
+MBTL_ICON_PNG RCDATA "mbtl_icon.png"

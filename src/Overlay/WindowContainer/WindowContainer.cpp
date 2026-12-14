@@ -2,13 +2,17 @@
 
 #include "Core/info.h"
 #include "Overlay/Window/DebugWindow.h"
+#include "Overlay/Window/DummyScriptGuideWindow.h"
 #include "Overlay/Window/FrameMeterLegendWindow.h"
+#include "Overlay/Window/HitboxLegendWindow.h"
 #include "Overlay/Window/HitboxOverlay.h"
+#include "Overlay/Window/LogWindow.h"
 #include "Overlay/Window/MainWindow.h"
 #include "Overlay/Window/ModsWindow.h"
 #include "Overlay/Window/MusicWindow.h"
 #include "Overlay/Window/PaletteWindow.h"
 #include "Overlay/Window/PerformanceWindow.h"
+#include "Overlay/Window/PlayerControlWindow.h"
 #include "Overlay/Window/StagesWindow.h"
 #include "Overlay/Window/UpdateNotifierWindow.h"
 
@@ -31,8 +35,12 @@ WindowContainer::WindowContainer()
 	m_windows[WindowType_Performance] = std::make_unique<PerformanceWindow>("Performance", true);
 	m_windows[WindowType_Debug] = std::make_unique<DebugWindow>("Debug", true);
 	m_windows[WindowType_FrameMeterLegend] = std::make_unique<FrameMeterLegendWindow>("Frame meter information", true);
+	m_windows[WindowType_HitboxLegend] = std::make_unique<HitboxLegendWindow>("Hitbox information", true);
 	m_windows[WindowType_Palette] = std::make_unique<PaletteWindow>("Palette editor", true);
 	m_windows[WindowType_UpdateNotifier] = std::make_unique<UpdateNotifierWindow>("Update available", true);
+	m_windows[WindowType_Log] = std::make_unique<LogWindow>("Log", true);
+	m_windows[WindowType_PlayerControl] = std::make_unique<PlayerControlWindow>("Player control", true);
+	m_windows[WindowType_DummyScriptGuide] = std::make_unique<DummyScriptGuideWindow>("Dummy script guide", true);
 }
 
 void WindowContainer::UpdateAll()
