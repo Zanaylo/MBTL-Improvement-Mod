@@ -808,6 +808,79 @@ namespace GameOffsets
 		inline constexpr uint32_t kEmptyColour = 0xFF9098A8u;
 	}
 
+	namespace Replay
+	{
+		inline constexpr uint8_t kSnapshottingOn[] = { 0x84, 0x00, 0x10, 0x00, 0x01 };
+		inline constexpr uint8_t kCompareGlobal[] = { 0x83, 0x3D };
+		inline constexpr size_t kCompareLength = 7;
+		inline constexpr size_t kCompareValueAt = 6;
+		inline constexpr size_t kSeekHeadLength = 0x80;
+		inline constexpr size_t kSeekGuardBack = 14;
+		inline constexpr size_t kSeekObjectBack = 5;
+		inline constexpr uint8_t kLoadEcxImm = 0xB9;
+		inline constexpr uint8_t kScaleRound[] = { 0x69, 0x05 };
+		inline constexpr size_t kScaleLength = 10;
+		inline constexpr uint8_t kAddRounds[] = { 0x03, 0x05 };
+		inline constexpr size_t kAddLength = 6;
+		inline constexpr uint8_t kLoadStreams[] = { 0x8B, 0x90 };
+		inline constexpr uint8_t kPushZeroCall[] = { 0x6A, 0x00, 0xE8 };
+		inline constexpr size_t kLoadStateWindow = 0x18;
+		inline constexpr uint16_t kLoadStateStackBytes = 0x0C;
+
+		inline constexpr uint8_t kFeedCall[] = { 0x0F, 0xB6, 0x57, 0x04, 0x8B, 0xCF, 0xE8 };
+		inline constexpr uint8_t kClearKeyDisplay[] = { 0xC7, 0x87, 0xC4, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+		inline constexpr uint8_t kDeciderHead[] = { 0x00, 0x74, 0x06, 0xB8, 0x01, 0x00, 0x00, 0x00, 0xC3, 0x8B, 0x0D };
+		inline constexpr uint8_t kTestRequest[] = { 0x83, 0x3E, 0x00, 0x0F, 0x84 };
+		inline constexpr size_t kTestRequestWindow = 0x40;
+		inline constexpr uint8_t kPadButtons[] = {
+			0x69, 0xDE, 0x9C, 0x00, 0x00, 0x00, 0x8D, 0x4F, 0x08, 0xBA, 0x20, 0x00, 0x00, 0x00, 0x8B, 0xC3, 0x2B, 0xC1, 0x8D, 0xB0
+		};
+		inline constexpr uint32_t kPadStride = 0x9C;
+		inline constexpr int kPadButtonCount = 0x20;
+		inline constexpr int kPadCount = 4;
+		inline constexpr uint8_t kPadButtonDown = 0x03;
+
+		inline constexpr int kModeNone = 0;
+		inline constexpr int kModePlayback = 2;
+		inline constexpr int kIntroRunning = 2;
+
+		inline constexpr uintptr_t kSeekFrame = 0x04;
+		inline constexpr uintptr_t kSeekBuffer = 0x14;
+		inline constexpr size_t kSeekBufferSize = 0x100000;
+		inline constexpr uintptr_t kSeekHold = 0x100018;
+		inline constexpr uintptr_t kSeekHoldToggle = 0x10001C;
+		inline constexpr uintptr_t kSeekStep = 0x100020;
+		inline constexpr uintptr_t kSeekSnapshotting = 0x100084;
+		inline constexpr uintptr_t kSeekMoved = 0x100085;
+		inline constexpr uintptr_t kSeekFastForward = 0x100086;
+
+		inline constexpr uintptr_t kStreamStride = 0x1C;
+		inline constexpr uintptr_t kStreamCursor = 0x0C;
+
+		inline constexpr int kRequestNextRound = 0xFF;
+		inline constexpr int kRequestRestartRound = 200;
+	}
+
+	namespace PauseMenu
+	{
+		inline constexpr const char* kNextRound = "ID_REPLAY_NEXTROUND";
+		inline constexpr const char* kPreviousRound = "ID_REPLAY_PREVROUND";
+		inline constexpr const char* kContinue = "ID_CONTINUE";
+		inline constexpr uint16_t kAddItemStackBytes = 0x10;
+		inline constexpr uint16_t kPushItemStackBytes = 0x04;
+		inline constexpr uint8_t kAllocateItem[] = { 0x6A, 0x04, 0x6A, 0x34, 0xE8 };
+		inline constexpr uint8_t kConfirmSwitch[] = { 0x83, 0xFE, 0x18, 0x0F, 0x87 };
+		inline constexpr size_t kConfirmJumpAt = 9;
+		inline constexpr uint8_t kConfirmJump[] = { 0xFF, 0x24, 0xB5 };
+
+		inline constexpr uintptr_t kState = 0x48;
+		inline constexpr uintptr_t kChosen = 0x54;
+		inline constexpr uintptr_t kCursor = 0x58;
+		inline constexpr uintptr_t kItems = 0x5C;
+		inline constexpr int kStateClosing = 4;
+		inline constexpr int kChoseContinue = 0;
+	}
+
 	namespace Meter
 	{
 		inline constexpr uintptr_t kTeamSlot = 0x00;
@@ -927,6 +1000,7 @@ namespace GameOffsets
 		inline constexpr const char* kListAnchor = "./bg/BgList.txt";
 		inline constexpr const char* kRandomFilterAnchor = "RANDOMFILTER_MAX_OVER";
 		inline constexpr size_t kRecordBytes = 0x234;
+		inline constexpr uint8_t kPushRecordBytes[] = { 0x68, 0x34, 0x02, 0x00, 0x00 };
 		inline constexpr uintptr_t kRecordSelectDisable = 0x60;
 		inline constexpr uintptr_t kRecordRandomDisable = 0x64;
 		inline constexpr uintptr_t kRecordVsDisable = 0x68;
@@ -949,6 +1023,27 @@ namespace GameOffsets
 		inline constexpr size_t kFilterReadLength = 8;
 		inline constexpr uint8_t kFilterIndexCompare[] = { 0x81, 0x7D, 0xFC };
 		inline constexpr uint32_t kFilterEntries = 0x80;
+	}
+
+	namespace StageModel
+	{
+		inline constexpr const char* kEffectLibrary = "d3dx9_42.dll";
+		inline constexpr const wchar_t* kEffectLibraryWide = L"d3dx9_42.dll";
+		inline constexpr const char* kCompileEffect = "D3DXCreateEffect";
+		inline constexpr const char* kMultiply = "D3DXMatrixMultiply";
+		inline constexpr uint8_t kPlainBlend[] = { 0x6A, 0x06, 0xEB };
+		inline constexpr uint8_t kLoadBlend = 0x8B;
+		inline constexpr uint8_t kShortDispMask = 0xC0;
+		inline constexpr uint8_t kShortDisp = 0x40;
+		inline constexpr uint8_t kStackOperand = 0x04;
+		inline constexpr uint8_t kOperandMask = 0x07;
+		inline constexpr uint8_t kIsAdditive[] = { 0x83, 0xE8, 0x01, 0x74 };
+		inline constexpr size_t kBlendDispAt = 2;
+		inline constexpr size_t kIsAdditiveAt = 3;
+		inline constexpr uint16_t kDrawStackBytes = 4;
+		inline constexpr int32_t kAdditive = 1;
+		inline constexpr size_t kGetParameterByName = 9;
+		inline constexpr size_t kSetValue = 20;
 	}
 
 	namespace Cards
@@ -1054,8 +1149,10 @@ namespace GameOffsets
 		inline constexpr uintptr_t kSlotLoop = 0x08;
 		inline constexpr uintptr_t kSlotLoopPosition = 0x10;
 		inline constexpr uintptr_t kSlotVolume = 0x18;
+		inline constexpr uintptr_t kSlotNoRecording = 0x1C;
 		inline constexpr uintptr_t kSlotFile = 0x20;
 		inline constexpr size_t kSlotFileBytes = 32;
 		inline constexpr int kFullVolume = 10000;
+		inline constexpr int32_t kRootBgm = 0;
 	}
 }

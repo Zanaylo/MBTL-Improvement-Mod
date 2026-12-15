@@ -2,6 +2,7 @@
 
 #include "Core/utils.h"
 #include "Game/GameOffsets.h"
+#include "Replay/ReplayPlayback.h"
 #include "Training/BattleMap.h"
 
 #include <windows.h>
@@ -12,6 +13,7 @@ namespace Battle = GameOffsets::Battle;
 
 constexpr DWORD kRunningMs = 250;
 constexpr int kUnknown = -1;
+constexpr int kSides = 2;
 
 volatile LONG g_lastStep = 0;
 
@@ -65,6 +67,9 @@ bool GameState::IsTraining()
 
 bool GameState::IsReplay()
 {
+	if (ReplayPlayback::IsPlaying())
+		return true;
+
 	uint32_t value = 0;
 	return ReadField(BattleMap::Addresses().battleInfo, Battle::kNotPlayMode, value) && value != 0;
 }
@@ -77,6 +82,18 @@ int GameState::Mode()
 int GameState::SubMode()
 {
 	return ReadInfo(Battle::kSubMode);
+}
+
+int GameState::LoadedCharacter(int side)
+{
+	const BattleAddresses& battle = BattleMap::Addresses();
+
+	if (side < 0 || side >= kSides || battle.teams == 0 || battle.teamStride == 0)
+		return kUnknown;
+
+	uint32_t chara = 0;
+	const uintptr_t team = battle.teams + static_cast<uintptr_t>(side) * battle.teamStride;
+	return TryRead(team + GameOffsets::MainMenu::kTeamChara, chara) ? static_cast<int>(chara) : kUnknown;
 }
 
 uint32_t GameState::FrameCounter()

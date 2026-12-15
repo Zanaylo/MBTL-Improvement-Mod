@@ -100,7 +100,8 @@ bool ReadRunningMatchup(Matchup& out)
 	for (int side = 0; side < kSides; ++side)
 	{
 		const uintptr_t team = battle.teams + static_cast<uintptr_t>(side) * battle.teamStride;
-		if (!TryRead(team + Menu::kTeamChara, out.chara[side]) || !TryRead(team + Menu::kTeamColour, out.colour[side]))
+		out.chara[side] = GameState::LoadedCharacter(side);
+		if (!TryRead(team + Menu::kTeamColour, out.colour[side]))
 			return false;
 
 		if (out.chara[side] != ClampChara(out.chara[side]) || out.colour[side] != ClampColour(out.colour[side]))

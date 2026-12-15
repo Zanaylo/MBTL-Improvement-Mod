@@ -31,6 +31,21 @@
     <Filter Include="Dependencies\MinHook\include">
       <UniqueIdentifier>{badc0df3-822b-2013-5271-e388b8913d87}</UniqueIdentifier>
     </Filter>
+    <Filter Include="depends">
+      <UniqueIdentifier>{bf22d773-7fa1-9640-8418-a7386abebd4a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="depends\minimp3">
+      <UniqueIdentifier>{bcc848e7-c0c1-4cb7-8561-95c7232a8827}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="depends\vorbis">
+      <UniqueIdentifier>{d535698b-c79e-621f-0eb7-f5a2b3c793a7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="depends\vorbis\ogg">
+      <UniqueIdentifier>{d59a87a8-8eb2-0ca8-5930-0e64b35e78a6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="depends\vorbis\vorbis">
+      <UniqueIdentifier>{977ceade-d47a-afde-3165-c705b872133c}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Game">
       <UniqueIdentifier>{8adaa572-0431-2527-3db7-4cc82812c2d7}</UniqueIdentifier>
     </Filter>
@@ -51,6 +66,9 @@
     </Filter>
     <Filter Include="Overlay\Debug">
       <UniqueIdentifier>{ac1b33f8-3aa9-4950-35dd-afc260fb87de}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Overlay\Framework">
+      <UniqueIdentifier>{6beae41b-9e3f-b8b3-566b-014e8af7a77f}</UniqueIdentifier>
     </Filter>
     <Filter Include="Overlay\Guides">
       <UniqueIdentifier>{d9eb4383-9722-e080-fa2a-28584be765ba}</UniqueIdentifier>
@@ -78,6 +96,9 @@
     </Filter>
     <Filter Include="Performance">
       <UniqueIdentifier>{fb054de0-2ea5-7405-8eee-28861894d649}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Replay">
+      <UniqueIdentifier>{93e4cd64-4f65-cef2-fadd-ae2db5fdf2c0}</UniqueIdentifier>
     </Filter>
     <Filter Include="Resources">
       <UniqueIdentifier>{034d5a1b-ef24-5df2-c657-695f9ea78a18}</UniqueIdentifier>
@@ -144,7 +165,76 @@
     <ClCompile Include="depends\minhook\src\trampoline.c">
       <Filter>Dependencies\MinHook</Filter>
     </ClCompile>
+    <ClCompile Include="depends\vorbis\ogg\bitwise.c">
+      <Filter>depends\vorbis\ogg</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\ogg\framing.c">
+      <Filter>depends\vorbis\ogg</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\analysis.c">
+      <Filter>depends\vorbis\vorbis</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\bitrate.c">
+      <Filter>depends\vorbis\vorbis</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\block.c">
+      <Filter>depends\vorbis\vorbis</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\codebook.c">
+      <Filter>depends\vorbis\vorbis</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\envelope.c">
+      <Filter>depends\vorbis\vorbis</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\floor0.c">
+      <Filter>depends\vorbis\vorbis</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\floor1.c">
+      <Filter>depends\vorbis\vorbis</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\info.c">
+      <Filter>depends\vorbis\vorbis</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\lpc.c">
+      <Filter>depends\vorbis\vorbis</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\lsp.c">
+      <Filter>depends\vorbis\vorbis</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\mapping0.c">
+      <Filter>depends\vorbis\vorbis</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\mdct.c">
+      <Filter>depends\vorbis\vorbis</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\psy.c">
+      <Filter>depends\vorbis\vorbis</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\registry.c">
+      <Filter>depends\vorbis\vorbis</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\res0.c">
+      <Filter>depends\vorbis\vorbis</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\sharedbook.c">
+      <Filter>depends\vorbis\vorbis</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\smallft.c">
+      <Filter>depends\vorbis\vorbis</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\synthesis.c">
+      <Filter>depends\vorbis\vorbis</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\vorbisenc.c">
+      <Filter>depends\vorbis\vorbis</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\window.c">
+      <Filter>depends\vorbis\vorbis</Filter>
+    </ClCompile>
     <ClCompile Include="src\Core\AsyncFileDialog.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\BackgroundJob.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="src\Core\Compat.cpp">
@@ -166,6 +256,15 @@
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="src\Core\Hotkeys.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\ImageDecode.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\ImageOps.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\IniStore.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="src\Core\interfaces.cpp">
@@ -207,7 +306,13 @@
     <ClCompile Include="src\Core\TextEncoding.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="src\Core\TextFile.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="src\Core\utils.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\WidePath.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="src\Core\ZipArchive.cpp">
@@ -270,6 +375,9 @@
     <ClCompile Include="src\D3D9\QuadRenderer.cpp">
       <Filter>D3D9</Filter>
     </ClCompile>
+    <ClCompile Include="src\D3D9\TextureGraveyard.cpp">
+      <Filter>D3D9</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\Anchors.cpp">
       <Filter>Game</Filter>
     </ClCompile>
@@ -308,6 +416,9 @@
     </ClCompile>
     <ClCompile Include="src\Core\XInputPads.cpp">
       <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Menus\MenuItems.cpp">
+      <Filter>Game\Menus</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Menus\TrainingPageOrder.cpp">
       <Filter>Game\Menus</Filter>
@@ -348,10 +459,16 @@
     <ClCompile Include="src\Hooks\ImageScanner.cpp">
       <Filter>Hooks</Filter>
     </ClCompile>
+    <ClCompile Include="src\Music\AudioFile.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
     <ClCompile Include="src\Music\BgmCatalog.cpp">
       <Filter>Music</Filter>
     </ClCompile>
     <ClCompile Include="src\Music\BgmControl.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Music\BgmLibrary.cpp">
       <Filter>Music</Filter>
     </ClCompile>
     <ClCompile Include="src\Music\BgmNames.cpp">
@@ -360,19 +477,31 @@
     <ClCompile Include="src\Music\BgmRules.cpp">
       <Filter>Music</Filter>
     </ClCompile>
-    <ClCompile Include="src\Music\BgmShuffle.cpp">
-      <Filter>Music</Filter>
-    </ClCompile>
     <ClCompile Include="src\Music\BgmTable.cpp">
       <Filter>Music</Filter>
     </ClCompile>
-    <ClCompile Include="src\Music\BgmTextOverlay.cpp">
+    <ClCompile Include="src\Music\BgmThemes.cpp">
       <Filter>Music</Filter>
     </ClCompile>
     <ClCompile Include="src\Music\BgmVolume.cpp">
       <Filter>Music</Filter>
     </ClCompile>
+    <ClCompile Include="src\Music\CoverPaths.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Music\LegacyTracks.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Music\LibraryRemap.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Music\MusicAlbums.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
     <ClCompile Include="src\Music\MusicAnchors.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Music\MusicCovers.cpp">
       <Filter>Music</Filter>
     </ClCompile>
     <ClCompile Include="src\Music\MusicDebugSection.cpp">
@@ -384,7 +513,49 @@
     <ClCompile Include="src\Music\MusicModule.cpp">
       <Filter>Music</Filter>
     </ClCompile>
-    <ClCompile Include="src\Music\UserTracks.cpp">
+    <ClCompile Include="src\Music\MusicRefresh.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Music\OggReader.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Music\OggWriter.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Music\OstCoverFetch.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Music\OstCovers.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Music\OstImport.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Music\OstPac.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Music\OstSources.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Music\OstUniNames.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Music\SoundpackEdit.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Music\SoundpackPack.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Music\SoundpackTransfer.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Music\ThemeFile.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Music\UserMusic.cpp">
+      <Filter>Music</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Music\UserMusicFiles.cpp">
       <Filter>Music</Filter>
     </ClCompile>
     <ClCompile Include="src\Network\GgpoLayout.cpp">
@@ -447,6 +618,15 @@
     <ClCompile Include="src\Overlay\FrameMeterHud.cpp">
       <Filter>Overlay</Filter>
     </ClCompile>
+    <ClCompile Include="src\Overlay\Framework\DropRouter.cpp">
+      <Filter>Overlay\Framework</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Framework\DropRouting.cpp">
+      <Filter>Overlay\Framework</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Framework\FileDrop.cpp">
+      <Filter>Overlay\Framework</Filter>
+    </ClCompile>
     <ClCompile Include="src\Overlay\Guides\GuideImGui.cpp">
       <Filter>Overlay\Guides</Filter>
     </ClCompile>
@@ -460,6 +640,9 @@
       <Filter>Overlay\Hud</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Hud\ProrationHud.cpp">
+      <Filter>Overlay\Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Hud\TakeoverHud.cpp">
       <Filter>Overlay\Hud</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Hud\Toast.cpp">
@@ -480,6 +663,18 @@
     <ClCompile Include="src\Overlay\OverlayFont.cpp">
       <Filter>Overlay</Filter>
     </ClCompile>
+    <ClCompile Include="src\Overlay\Panels\CoverPicker.cpp">
+      <Filter>Overlay\Panels</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Panels\JukeboxView.cpp">
+      <Filter>Overlay\Panels</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Panels\MusicPanel.cpp">
+      <Filter>Overlay\Panels</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Panels\StageTuning.cpp">
+      <Filter>Overlay\Panels</Filter>
+    </ClCompile>
     <ClCompile Include="src\Overlay\Panels\TrainingPanel.cpp">
       <Filter>Overlay\Panels</Filter>
     </ClCompile>
@@ -493,6 +688,15 @@
       <Filter>Overlay\Widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Widgets\Cards.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\CoverArt.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\ImageCache.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\ListRow.cpp">
       <Filter>Overlay\Widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Widgets\ModStyle.cpp">
@@ -537,9 +741,6 @@
     <ClCompile Include="src\Overlay\Window\ModsWindow.cpp">
       <Filter>Overlay\Window</Filter>
     </ClCompile>
-    <ClCompile Include="src\Overlay\Window\MusicPanel.cpp">
-      <Filter>Overlay\Window</Filter>
-    </ClCompile>
     <ClCompile Include="src\Overlay\Window\MusicWindow.cpp">
       <Filter>Overlay\Window</Filter>
     </ClCompile>
@@ -550,6 +751,9 @@
       <Filter>Overlay\Window</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Window\PlayerControlWindow.cpp">
+      <Filter>Overlay\Window</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Window\StageFieldsWindow.cpp">
       <Filter>Overlay\Window</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Window\StagesPanel.cpp">
@@ -648,6 +852,39 @@
     <ClCompile Include="src\Performance\StageColor.cpp">
       <Filter>Performance</Filter>
     </ClCompile>
+    <ClCompile Include="src\Replay\InputTake.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\ReplayDebugSection.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\ReplayMap.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\ReplayModule.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\ReplayPlayback.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\ReplaySnapshot.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\ReplayTakeover.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\TakeoverMenu.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\TakeoverPads.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\TakeoverPauseMenu.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\TakeoverSession.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
     <ClCompile Include="src\Stages\BgListText.cpp">
       <Filter>Stages</Filter>
     </ClCompile>
@@ -655,6 +892,9 @@
       <Filter>Stages</Filter>
     </ClCompile>
     <ClCompile Include="src\Stages\CharacterLight.cpp">
+      <Filter>Stages</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Stages\CurrentStage.cpp">
       <Filter>Stages</Filter>
     </ClCompile>
     <ClCompile Include="src\Stages\FbGameFolder.cpp">
@@ -691,6 +931,21 @@
       <Filter>Stages</Filter>
     </ClCompile>
     <ClCompile Include="src\Stages\StageCardArt.cpp">
+      <Filter>Stages</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Stages\StageCardCells.cpp">
+      <Filter>Stages</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Stages\StageCardPictures.cpp">
+      <Filter>Stages</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Stages\StageColour.cpp">
+      <Filter>Stages</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Stages\StageEffects.cpp">
+      <Filter>Stages</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Stages\StageFields.cpp">
       <Filter>Stages</Filter>
     </ClCompile>
     <ClCompile Include="src\Stages\StageIcons.cpp">
@@ -733,6 +988,12 @@
       <Filter>Stages</Filter>
     </ClCompile>
     <ClCompile Include="src\Stages\StagesDebugSection.cpp">
+      <Filter>Stages</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Stages\StageSettings.cpp">
+      <Filter>Stages</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Stages\StageShaderText.cpp">
       <Filter>Stages</Filter>
     </ClCompile>
     <ClCompile Include="src\Stages\StagesModule.cpp">
@@ -884,7 +1145,19 @@
     <ClInclude Include="depends\minhook\src\trampoline.h">
       <Filter>Dependencies\MinHook</Filter>
     </ClInclude>
+    <ClInclude Include="depends\minimp3\minimp3.h">
+      <Filter>depends\minimp3</Filter>
+    </ClInclude>
+    <ClInclude Include="depends\minimp3\minimp3_ex.h">
+      <Filter>depends\minimp3</Filter>
+    </ClInclude>
     <ClInclude Include="src\Core\AsyncFileDialog.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\BackgroundJob.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\BgraImage.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="src\Core\Compat.h">
@@ -905,7 +1178,16 @@
     <ClInclude Include="src\Core\Hotkeys.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="src\Core\ImageDecode.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\ImageOps.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="src\Core\info.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\IniStore.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="src\Core\interfaces.h">
@@ -950,7 +1232,13 @@
     <ClInclude Include="src\Core\TextEncoding.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="src\Core\TextFile.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="src\Core\utils.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\WidePath.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="src\Core\ZipArchive.h">
@@ -1049,6 +1337,9 @@
     <ClInclude Include="src\D3D9\QuadRenderer.h">
       <Filter>D3D9</Filter>
     </ClInclude>
+    <ClInclude Include="src\D3D9\TextureGraveyard.h">
+      <Filter>D3D9</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\Anchors.h">
       <Filter>Game</Filter>
     </ClInclude>
@@ -1062,6 +1353,9 @@
       <Filter>Game</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\FileOverlay.h">
+      <Filter>Game</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\FileSource.h">
       <Filter>Game</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\GameAssets.h">
@@ -1093,6 +1387,9 @@
     </ClInclude>
     <ClInclude Include="src\Core\XInputPads.h">
       <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Menus\MenuItems.h">
+      <Filter>Game\Menus</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Menus\TrainingPageOrder.h">
       <Filter>Game\Menus</Filter>
@@ -1133,10 +1430,16 @@
     <ClInclude Include="src\Hooks\ImageScanner.h">
       <Filter>Hooks</Filter>
     </ClInclude>
+    <ClInclude Include="src\Music\AudioFile.h">
+      <Filter>Music</Filter>
+    </ClInclude>
     <ClInclude Include="src\Music\BgmCatalog.h">
       <Filter>Music</Filter>
     </ClInclude>
     <ClInclude Include="src\Music\BgmControl.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\BgmLibrary.h">
       <Filter>Music</Filter>
     </ClInclude>
     <ClInclude Include="src\Music\BgmNames.h">
@@ -1145,19 +1448,34 @@
     <ClInclude Include="src\Music\BgmRules.h">
       <Filter>Music</Filter>
     </ClInclude>
-    <ClInclude Include="src\Music\BgmShuffle.h">
-      <Filter>Music</Filter>
-    </ClInclude>
     <ClInclude Include="src\Music\BgmTable.h">
       <Filter>Music</Filter>
     </ClInclude>
-    <ClInclude Include="src\Music\BgmTextOverlay.h">
+    <ClInclude Include="src\Music\BgmThemes.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\BgmTitles.inc">
       <Filter>Music</Filter>
     </ClInclude>
     <ClInclude Include="src\Music\BgmVolume.h">
       <Filter>Music</Filter>
     </ClInclude>
+    <ClInclude Include="src\Music\CoverPaths.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\LegacyTracks.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\LibraryRemap.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\MusicAlbums.h">
+      <Filter>Music</Filter>
+    </ClInclude>
     <ClInclude Include="src\Music\MusicAnchors.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\MusicCovers.h">
       <Filter>Music</Filter>
     </ClInclude>
     <ClInclude Include="src\Music\MusicDebugSection.h">
@@ -1169,7 +1487,73 @@
     <ClInclude Include="src\Music\MusicModule.h">
       <Filter>Music</Filter>
     </ClInclude>
-    <ClInclude Include="src\Music\UserTracks.h">
+    <ClInclude Include="src\Music\MusicRefresh.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\OggReader.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\OggWriter.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\OstCoverFetch.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\OstCovers.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\OstDfciScenes.inc">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\OstDfciTracks.inc">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\OstImport.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\OstMbaaScenes.inc">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\OstMbaaTracks.inc">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\OstPac.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\OstSources.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\OstUni2Titles.inc">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\OstUniNames.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\OstUniScenes.inc">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\OstUniTracks.inc">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\PcmSink.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\SoundpackEdit.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\SoundpackPack.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\SoundpackTransfer.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\ThemeFile.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\UserMusic.h">
+      <Filter>Music</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Music\UserMusicFiles.h">
       <Filter>Music</Filter>
     </ClInclude>
     <ClInclude Include="src\Network\GgpoLayout.h">
@@ -1232,6 +1616,15 @@
     <ClInclude Include="src\Overlay\FrameMeterHud.h">
       <Filter>Overlay</Filter>
     </ClInclude>
+    <ClInclude Include="src\Overlay\Framework\DropRouter.h">
+      <Filter>Overlay\Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Framework\DropRouting.h">
+      <Filter>Overlay\Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Framework\FileDrop.h">
+      <Filter>Overlay\Framework</Filter>
+    </ClInclude>
     <ClInclude Include="src\Overlay\Guides\GuideContent.h">
       <Filter>Overlay\Guides</Filter>
     </ClInclude>
@@ -1248,6 +1641,9 @@
       <Filter>Overlay\Hud</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Hud\ProrationHud.h">
+      <Filter>Overlay\Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Hud\TakeoverHud.h">
       <Filter>Overlay\Hud</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Hud\Toast.h">
@@ -1268,6 +1664,18 @@
     <ClInclude Include="src\Overlay\OverlayFont.h">
       <Filter>Overlay</Filter>
     </ClInclude>
+    <ClInclude Include="src\Overlay\Panels\CoverPicker.h">
+      <Filter>Overlay\Panels</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Panels\JukeboxView.h">
+      <Filter>Overlay\Panels</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Panels\MusicPanel.h">
+      <Filter>Overlay\Panels</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Panels\StageTuning.h">
+      <Filter>Overlay\Panels</Filter>
+    </ClInclude>
     <ClInclude Include="src\Overlay\Panels\TrainingPanel.h">
       <Filter>Overlay\Panels</Filter>
     </ClInclude>
@@ -1281,6 +1689,15 @@
       <Filter>Overlay\Widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Widgets\Cards.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\CoverArt.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\ImageCache.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\ListRow.h">
       <Filter>Overlay\Widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Widgets\ModStyle.h">
@@ -1325,9 +1742,6 @@
     <ClInclude Include="src\Overlay\Window\ModsWindow.h">
       <Filter>Overlay\Window</Filter>
     </ClInclude>
-    <ClInclude Include="src\Overlay\Window\MusicPanel.h">
-      <Filter>Overlay\Window</Filter>
-    </ClInclude>
     <ClInclude Include="src\Overlay\Window\MusicWindow.h">
       <Filter>Overlay\Window</Filter>
     </ClInclude>
@@ -1338,6 +1752,9 @@
       <Filter>Overlay\Window</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Window\PlayerControlWindow.h">
+      <Filter>Overlay\Window</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Window\StageFieldsWindow.h">
       <Filter>Overlay\Window</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Window\StagesPanel.h">
@@ -1439,6 +1856,42 @@
     <ClInclude Include="src\Performance\StageColor.h">
       <Filter>Performance</Filter>
     </ClInclude>
+    <ClInclude Include="src\Replay\InputTake.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\ReplayDebugSection.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\ReplayMap.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\ReplayMemory.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\ReplayModule.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\ReplayPlayback.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\ReplaySnapshot.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\ReplayTakeover.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\TakeoverMenu.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\TakeoverPads.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\TakeoverPauseMenu.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\TakeoverSession.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
     <ClInclude Include="src\Stages\BgListText.h">
       <Filter>Stages</Filter>
     </ClInclude>
@@ -1446,6 +1899,9 @@
       <Filter>Stages</Filter>
     </ClInclude>
     <ClInclude Include="src\Stages\CharacterLight.h">
+      <Filter>Stages</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Stages\CurrentStage.h">
       <Filter>Stages</Filter>
     </ClInclude>
     <ClInclude Include="src\Stages\FbGameFolder.h">
@@ -1485,6 +1941,21 @@
       <Filter>Stages</Filter>
     </ClInclude>
     <ClInclude Include="src\Stages\StageCardArt.h">
+      <Filter>Stages</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Stages\StageCardCells.h">
+      <Filter>Stages</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Stages\StageCardPictures.h">
+      <Filter>Stages</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Stages\StageColour.h">
+      <Filter>Stages</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Stages\StageEffects.h">
+      <Filter>Stages</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Stages\StageFields.h">
       <Filter>Stages</Filter>
     </ClInclude>
     <ClInclude Include="src\Stages\StageIcons.h">
@@ -1527,6 +1998,12 @@
       <Filter>Stages</Filter>
     </ClInclude>
     <ClInclude Include="src\Stages\StagesDebugSection.h">
+      <Filter>Stages</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Stages\StageSettings.h">
+      <Filter>Stages</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Stages\StageShaderText.h">
       <Filter>Stages</Filter>
     </ClInclude>
     <ClInclude Include="src\Stages\StagesModule.h">

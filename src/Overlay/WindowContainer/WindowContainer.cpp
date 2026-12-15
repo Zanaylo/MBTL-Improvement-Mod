@@ -13,6 +13,7 @@
 #include "Overlay/Window/PaletteWindow.h"
 #include "Overlay/Window/PerformanceWindow.h"
 #include "Overlay/Window/PlayerControlWindow.h"
+#include "Overlay/Window/StageFieldsWindow.h"
 #include "Overlay/Window/StagesWindow.h"
 #include "Overlay/Window/UpdateNotifierWindow.h"
 
@@ -31,6 +32,7 @@ WindowContainer::WindowContainer()
 	m_windows[WindowType_HitboxOverlay] = std::make_unique<HitboxOverlay>("##hitboxoverlay", false, kOverlayFlags);
 	m_windows[WindowType_Mods] = std::make_unique<ModsWindow>("Mods", true);
 	m_windows[WindowType_Stages] = std::make_unique<StagesWindow>("Stages", true);
+	m_windows[WindowType_StageFields] = std::make_unique<StageFieldsWindow>("Advanced###stagefields", true);
 	m_windows[WindowType_Music] = std::make_unique<MusicWindow>("Music", true);
 	m_windows[WindowType_Performance] = std::make_unique<PerformanceWindow>("Performance", true);
 	m_windows[WindowType_Debug] = std::make_unique<DebugWindow>("Debug", true);

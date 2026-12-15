@@ -1,75 +1,214 @@
 #include "Music/BgmCatalog.h"
 
-#include "Music/BgmNames.h"
+#include "Core/IniStore.h"
+#include "Core/logger.h"
+#include "Core/utils.h"
+#include "Music/BgmLibrary.h"
 #include "Music/BgmTable.h"
 
-#include <windows.h>
+#include <Windows.h>
 
+#include <cctype>
+#include <cstdio>
 #include <cstring>
+#include <set>
+#include <string>
+#include <vector>
 
 namespace {
 
-namespace Music = GameOffsets::Music;
+constexpr int kMaxRefused = 512;
 
-constexpr DWORD kRefreshMs = 1000;
+std::set<std::string> g_refused;
+bool g_shuffle = false;
+uint32_t g_seed = 0;
 
-BgmCatalog::Track g_tracks[Music::kSlotCount] = {};
-int g_count = 0;
-DWORD g_refreshedAt = 0;
-bool g_stale = true;
-
+std::string IniPath()
+{
+	return GetModRootPath("bgm.ini");
 }
 
-void BgmCatalog::Refresh()
+uint32_t NextRandom()
 {
-	const DWORD now = GetTickCount();
+	if (g_seed == 0)
+		g_seed = GetTickCount() | 1u;
 
-	if (!g_stale && now - g_refreshedAt < kRefreshMs)
-		return;
+	g_seed ^= g_seed << 13;
+	g_seed ^= g_seed >> 17;
+	g_seed ^= g_seed << 5;
 
-	g_stale = false;
-	g_refreshedAt = now;
-	g_count = 0;
-
-	for (int id = 0; id < Music::kSlotCount; ++id)
-	{
-		BgmTable::Slot slot = {};
-
-		if (!BgmTable::Read(id, slot) || !slot.present)
-			continue;
-
-		Track& track = g_tracks[g_count++];
-
-		track.id = id;
-		track.loop = slot.loop;
-		track.loopPosition = slot.loopPosition;
-		strncpy_s(track.file, slot.file, _TRUNCATE);
-		BgmNames::Label(id, slot.file, track.name, sizeof(track.name));
-	}
+	return g_seed;
 }
 
-void BgmCatalog::Invalidate()
-{
-	g_stale = true;
 }
 
 int BgmCatalog::Count()
 {
-	return g_count;
+	return BgmTable::SlotCount() + BgmLibrary::Count();
 }
 
-const BgmCatalog::Track& BgmCatalog::At(int index)
+int BgmCatalog::IdAt(int index)
 {
-	return g_tracks[index];
+	if (index < 0 || index >= Count())
+		return -1;
+
+	if (index < BgmTable::SlotCount())
+		return index;
+
+	return BgmLibrary::IdAt(index - BgmTable::SlotCount());
 }
 
-const BgmCatalog::Track* BgmCatalog::Find(int id)
+bool BgmCatalog::IsListed(int id)
 {
-	for (int i = 0; i < g_count; ++i)
+	if (!BgmLibrary::IsPlayable(id))
+		return false;
+
+	if (BgmLibrary::IsLibraryId(id))
+		return true;
+
+	return !BgmLibrary::IsMirroredSlot(id) && id != BgmLibrary::WindowSlot();
+}
+
+bool BgmCatalog::IsAllowed(int id)
+{
+	return g_refused.empty() || g_refused.find(BgmLibrary::RefKey(id)) == g_refused.end();
+}
+
+void BgmCatalog::SetAllowed(int id, bool allowed)
+{
+	if (allowed)
+		g_refused.erase(BgmLibrary::RefKey(id));
+	else if (static_cast<int>(g_refused.size()) < kMaxRefused)
+		g_refused.insert(BgmLibrary::RefKey(id));
+
+	Save();
+}
+
+void BgmCatalog::SetAllAllowed(bool allowed)
+{
+	g_refused.clear();
+
+	if (!allowed)
 	{
-		if (g_tracks[i].id == id)
-			return &g_tracks[i];
+		for (int index = 0; index < Count() && static_cast<int>(g_refused.size()) < kMaxRefused;
+			++index)
+		{
+			const int id = IdAt(index);
+
+			if (IsListed(id))
+				g_refused.insert(BgmLibrary::RefKey(id));
+		}
 	}
 
-	return nullptr;
+	Save();
+}
+
+int BgmCatalog::AllowedCount()
+{
+	int allowed = 0;
+
+	for (int index = 0; index < Count(); ++index)
+	{
+		const int id = IdAt(index);
+
+		if (IsListed(id) && IsAllowed(id))
+			++allowed;
+	}
+
+	return allowed;
+}
+
+bool BgmCatalog::ShuffleEnabled()
+{
+	return g_shuffle;
+}
+
+void BgmCatalog::SetShuffleEnabled(bool enabled)
+{
+	g_shuffle = enabled;
+	Save();
+}
+
+int BgmCatalog::Pick(int avoid)
+{
+	std::vector<int> pool;
+
+	for (int index = 0; index < Count(); ++index)
+	{
+		const int id = IdAt(index);
+
+		if (IsListed(id) && IsAllowed(id))
+			pool.push_back(id);
+	}
+
+	if (pool.empty())
+		return -1;
+
+	if (pool.size() == 1)
+		return pool[0];
+
+	for (int attempt = 0; attempt < 8; ++attempt)
+	{
+		const int pick = pool[NextRandom() % pool.size()];
+
+		if (pick != avoid)
+			return pick;
+	}
+
+	return pool[NextRandom() % pool.size()];
+}
+
+void BgmCatalog::Load()
+{
+	const std::string path = IniPath();
+
+	g_refused.clear();
+	g_shuffle = Ini::GetInt("Shuffle", "Enabled", 0, path.c_str()) != 0;
+
+	const int count = static_cast<int>(Ini::GetInt("Shuffle", "Refused", 0,
+		path.c_str()));
+
+	for (int i = 0; i < count && i < kMaxRefused; ++i)
+	{
+		char key[24] = {};
+		sprintf_s(key, "Off%d", i);
+
+		char value[64] = {};
+		Ini::GetString("Shuffle", key, "", value, sizeof(value), path.c_str());
+
+		if (value[0] == 0)
+			continue;
+
+		std::string ref = value;
+
+		for (char& c : ref)
+			c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+
+		g_refused.insert(ref);
+	}
+
+	LOG("BgmCatalog: shuffle is %s, %d track(s) held back",
+		g_shuffle ? "on" : "off", static_cast<int>(g_refused.size()));
+}
+
+void BgmCatalog::Save()
+{
+	const std::string path = IniPath();
+
+	Ini::Write("Shuffle", nullptr, nullptr, path.c_str());
+	Ini::Write("Shuffle", "Enabled", g_shuffle ? "1" : "0", path.c_str());
+
+	char count[24] = {};
+	sprintf_s(count, "%d", static_cast<int>(g_refused.size()));
+	Ini::Write("Shuffle", "Refused", count, path.c_str());
+
+	int index = 0;
+
+	for (const std::string& ref : g_refused)
+	{
+		char key[24] = {};
+		sprintf_s(key, "Off%d", index);
+		Ini::Write("Shuffle", key, ref.c_str(), path.c_str());
+		++index;
+	}
 }

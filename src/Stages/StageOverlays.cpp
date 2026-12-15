@@ -153,6 +153,13 @@ const Span& TemplateOf(const std::vector<Span>& spans)
 	return found == spans.end() ? spans.front() : *found;
 }
 
+int CardIn(const std::string& body)
+{
+	std::string card;
+
+	return StageArchive::Field(body, "StageSelTex", card) ? atoi(card.c_str()) : StageLibrary::kTemplateCard;
+}
+
 void Learn(const std::string& list, const std::vector<Span>& spans, const std::vector<int>& listed,
 	const Span& templateSpan)
 {
@@ -161,14 +168,13 @@ void Learn(const std::string& list, const std::vector<Span>& spans, const std::v
 	for (const Span& span : spans)
 	{
 		const std::string body = BodyOf(list, span);
-		own.push_back({ span.number, Holds(listed, span.number), Flag(body, "SelectDisable"), OwnName(span.number, body) });
+		own.push_back({ span.number, Holds(listed, span.number), Flag(body, "SelectDisable"), OwnName(span.number, body),
+			CardIn(body) });
 	}
 
-	std::string card;
-	const int templateCard = StageArchive::Field(BodyOf(list, templateSpan), "StageSelTex", card)
-		? atoi(card.c_str()) : kFallbackCard;
+	const int templateCard = CardIn(BodyOf(list, templateSpan));
 
-	GameStages::Learn(own, static_cast<int>(listed.size()), templateCard);
+	GameStages::Learn(own, static_cast<int>(listed.size()), templateCard >= 0 ? templateCard : kFallbackCard);
 }
 
 void List(std::vector<int>& order, int number)

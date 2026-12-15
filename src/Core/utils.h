@@ -11,6 +11,8 @@ HMODULE GetModModuleHandle();
 
 std::string GetGameDirectory();
 std::string GetModRootPath(const char* relative = "");
+std::string GetModRootPath(const std::string& relative);
+std::string Formatted(const char* format, ...);
 std::string GetSystemDirectoryPath();
 void CreateModDirectories();
 
@@ -18,6 +20,8 @@ bool CreateDirectoryTree(const std::string& folder);
 bool ReadWholeFile(const std::string& path, std::vector<uint8_t>& out, size_t minimumSize = 0);
 bool WriteWholeFile(const std::string& path, const uint8_t* data, size_t size);
 bool WriteWholeFile(const std::string& path, const std::string& text);
+bool WriteWholeFile(const std::string& path, const std::vector<uint8_t>& data);
+bool MoveToRecycleBin(const std::string& path);
 uint32_t ReadLittle32(const std::vector<uint8_t>& blob, size_t at);
 std::string ResourceFileName(const char* name);
 

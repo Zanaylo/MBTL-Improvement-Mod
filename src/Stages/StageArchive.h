@@ -43,6 +43,7 @@ namespace StageArchive
 
 	bool Block(const std::string& bgList, const std::string& stage, std::string& out);
 	bool Field(const std::string& block, const char* key, std::string& out);
+	std::string WithField(const std::string& block, const char* key, const std::string& value);
 	void Pairs(const std::string& block, std::vector<Pair>& out);
 
 	std::string Unquoted(const std::string& value);

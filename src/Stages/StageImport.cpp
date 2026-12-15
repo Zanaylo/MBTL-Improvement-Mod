@@ -657,6 +657,39 @@ bool StageImport::SetInGame(int number, bool inGame)
 	return true;
 }
 
+bool StageImport::Rename(int number, const char* name)
+{
+	const std::string cleaned = CleanName(name);
+
+	if (IsBusy() || cleaned.empty() || number == StageLibrary::kRandomStage)
+		return false;
+
+	const bool added = StageLibrary::Installed(number);
+
+	if (!added && !GameStages::Owns(number))
+		return false;
+
+	std::vector<uint8_t> blob;
+	ReadWholeFile(StageLibrary::NoteOf(number), blob);
+
+	CreateDirectoryTree(StageLibrary::FolderOf(number));
+
+	if (!WriteWholeFile(StageLibrary::NoteOf(number), StageArchive::WithField(std::string(blob.begin(), blob.end()), "Name",
+		cleaned)))
+	{
+		SetStatus("Could not write %s.", StageLibrary::NoteOf(number).c_str());
+		return false;
+	}
+
+	if (added)
+		StageLibrary::Rename(number, cleaned);
+
+	StageRevision::Bump();
+	SetStatus("Stage %d is now called %s. Restart the game to see it.", number, cleaned.c_str());
+	LOG("StageImport: stage %d renamed to '%s'", number, cleaned.c_str());
+	return true;
+}
+
 bool StageImport::Unlock(int number, bool unlocked)
 {
 	if (unlocked && Unlisted(number) && PickerFull())

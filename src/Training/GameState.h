@@ -15,6 +15,7 @@ namespace GameState
 
 	int Mode();
 	int SubMode();
+	int LoadedCharacter(int side);
 	uint32_t FrameCounter();
 
 	bool AllowsTrainingTools();

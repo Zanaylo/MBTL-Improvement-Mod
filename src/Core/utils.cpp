@@ -2,6 +2,9 @@
 
 #include "Core/info.h"
 
+#include <cstdarg>
+#include <shellapi.h>
+
 #include <cstdio>
 #include <cstring>
 
@@ -55,6 +58,31 @@ std::string GetModRootPath(const char* relative)
 		path += std::string("\\") + relative;
 
 	return path;
+}
+
+std::string GetModRootPath(const std::string& relative)
+{
+	return GetModRootPath(relative.c_str());
+}
+
+std::string Formatted(const char* format, ...)
+{
+	va_list arguments;
+	va_start(arguments, format);
+	const int length = _vscprintf(format, arguments);
+	va_end(arguments);
+
+	if (length <= 0)
+		return std::string();
+
+	std::string text(static_cast<size_t>(length) + 1, '\0');
+
+	va_start(arguments, format);
+	vsnprintf(&text[0], text.size(), format, arguments);
+	va_end(arguments);
+
+	text.resize(static_cast<size_t>(length));
+	return text;
 }
 
 std::string GetSystemDirectoryPath()
@@ -137,6 +165,25 @@ bool WriteWholeFile(const std::string& path, const uint8_t* data, size_t size)
 bool WriteWholeFile(const std::string& path, const std::string& text)
 {
 	return WriteWholeFile(path, reinterpret_cast<const uint8_t*>(text.data()), text.size());
+}
+
+bool WriteWholeFile(const std::string& path, const std::vector<uint8_t>& data)
+{
+	return WriteWholeFile(path, data.data(), data.size());
+}
+
+bool MoveToRecycleBin(const std::string& path)
+{
+	std::vector<char> from(path.begin(), path.end());
+	from.push_back('\0');
+	from.push_back('\0');
+
+	SHFILEOPSTRUCTA operation = {};
+	operation.wFunc = FO_DELETE;
+	operation.pFrom = from.data();
+	operation.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI;
+
+	return SHFileOperationA(&operation) == 0 && operation.fAnyOperationsAborted == FALSE;
 }
 
 uint32_t ReadLittle32(const std::vector<uint8_t>& blob, size_t at)

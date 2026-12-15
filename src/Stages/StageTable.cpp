@@ -9,8 +9,10 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <set>
 #include <vector>
 
@@ -42,6 +44,7 @@ constexpr uint8_t kLoadAddress = 0x8D;
 constexpr uint8_t kStoreImmediate = 0xC7;
 constexpr uint8_t kCompareGroup = 0x83;
 constexpr uint8_t kCompareImmediate32 = 0x81;
+constexpr uint8_t kCompareScaled = 0x3C;
 constexpr uint8_t kFramedByte = 0x7D;
 constexpr uint8_t kFramedLong = 0xBD;
 constexpr uint8_t kFramedImmediate = 0x85;
@@ -132,6 +135,7 @@ private:
 };
 
 bool g_lifted = false;
+uint8_t* g_reader = nullptr;
 uintptr_t g_table = 0;
 uintptr_t g_empty = 0;
 char g_status[224] = "The game's normal 100 stage numbers.";
@@ -181,6 +185,38 @@ bool FindTables(const uint8_t* parser, Plan& plan)
 
 	plan.table = *stores.begin();
 	return true;
+}
+
+uintptr_t FindRecordTable(const uint8_t* parser)
+{
+	const size_t length = ImageScanner::FunctionLength(parser);
+	std::set<uintptr_t> stores;
+	std::set<uintptr_t> tested;
+
+	for (size_t i = 0; i + 8 <= length; ++i)
+	{
+		const uint8_t* const at = parser + i;
+
+		if ((at[2] & kModMask) != kNoBaseScaled)
+			continue;
+
+		if (at[0] == kStore && (at[1] & kModMask) == kSibOperand)
+			stores.insert(ImageScanner::ReadDword(at + 3));
+
+		if (at[0] == kCompareGroup && at[1] == kCompareScaled && at[7] == 0)
+			tested.insert(ImageScanner::ReadDword(at + 3));
+	}
+
+	std::vector<uintptr_t> both;
+	std::set_intersection(stores.begin(), stores.end(), tested.begin(), tested.end(), std::back_inserter(both));
+
+	return both.size() == 1 && ImageScanner::InData(both.front()) ? both.front() : 0;
+}
+
+bool KeepsRecordLayout(const uint8_t* parser)
+{
+	return ImageScanner::Contains(parser, ImageScanner::FunctionLength(parser), Stages::kPushRecordBytes,
+		sizeof(Stages::kPushRecordBytes));
 }
 
 bool IsSignedJump(const uint8_t* at)
@@ -571,16 +607,22 @@ bool StageTable::Initialize()
 	if (!ImageScanner::Initialize())
 		return Refuse("could not read MBTL.exe");
 
-	const uint8_t* const parser = Only(ImageScanner::FunctionsReferencing(ImageScanner::FindString(Stages::kListAnchor)));
+	uint8_t* const parser = Only(ImageScanner::FunctionsReferencing(ImageScanner::FindString(Stages::kListAnchor)));
+
+	if (parser && KeepsRecordLayout(parser))
+	{
+		g_table = FindRecordTable(parser);
+		g_reader = g_table != 0 ? parser : nullptr;
+	}
+
+	Anchors::Record("Stage table", g_table, "stage values, holding added stages back online");
+	Anchors::Record("Stage list reader", reinterpret_cast<uintptr_t>(g_reader), "stage values");
 
 	Plan plan;
 
 	if (!parser || !FindTables(parser, plan))
-		return Refuse("the stage list reader was not found in this game version");
+		return Refuse("the code to widen was not found in this game version");
 
-	g_table = plan.table;
-
-	Anchors::Record("Stage table", plan.table);
 	Anchors::Record("Stage select list", plan.list);
 
 	plan.tableSites = ImageScanner::FindReferencesTo(AsPointer(plan.table));
@@ -631,6 +673,11 @@ uintptr_t StageTable::RecordAt(int number)
 		return 0;
 
 	return record;
+}
+
+uint8_t* StageTable::ListReader()
+{
+	return g_reader;
 }
 
 const char* StageTable::StatusText()

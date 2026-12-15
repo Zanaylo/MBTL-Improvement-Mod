@@ -17,6 +17,7 @@ private:
 	void DrawMenuOptions();
 	void DrawPageOrder();
 	void DrawScreenShakeOptions();
+	void DrawStageOptions();
 	void DrawStepOptions();
 	void DrawRosterOptions();
 	void DrawColourSlotOptions();

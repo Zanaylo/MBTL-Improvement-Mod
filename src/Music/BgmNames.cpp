@@ -1,76 +1,172 @@
 #include "Music/BgmNames.h"
 
+#include "Core/IniStore.h"
+#include "Core/utils.h"
+#include "Music/BgmLibrary.h"
 #include "Music/BgmTable.h"
 
+#include <Windows.h>
+
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <unordered_map>
 
 namespace {
 
-constexpr int kFirstStage = 1;
-constexpr int kLastStage = 35;
-
-struct Scene
+struct BgmTitleEntry
 {
-	int id;
-	const char* name;
+	const char* file;
+	const char* title;
 };
 
-constexpr Scene kScenes[] = {
-	{ 40, "Main menu" },
-	{ 41, "Map / replay" },
-	{ 45, "Customize" },
-	{ 46, "Options / gallery" },
-	{ 82, "Continue" },
-	{ 83, "Game over" },
-	{ 84, "VS demo" },
-	{ 90, "Training stage" },
-	{ 91, "Training stage outside training" },
-	{ 98, "Win demo" },
-	{ 99, "Character select" },
-};
+#include "Music/BgmTitles.inc"
+
+constexpr size_t kSectionBytes = 8192;
+
+std::unordered_map<std::string, std::string> g_titleOverrides;
+std::unordered_map<int, std::string> g_slotOverrides;
+bool g_loaded = false;
+
+std::string IniPath()
+{
+	return GetModRootPath("bgm_names.ini");
+}
+
+bool ReadSection(const char* section, const std::string& path, std::string& out)
+{
+	out.assign(kSectionBytes, '\0');
+
+	const DWORD written = Ini::GetSection(section, &out[0], static_cast<DWORD>(out.size()), path.c_str());
+
+	if (written == 0)
+		return false;
+
+	out.resize(written);
+	return true;
+}
+
+void ForEachPair(const std::string& section, void (*visit)(const char*, const char*))
+{
+	const char* cursor = section.c_str();
+	const char* const end = cursor + section.size();
+
+	while (cursor < end && *cursor != '\0')
+	{
+		const char* const separator = strchr(cursor, '=');
+
+		if (separator != nullptr)
+		{
+			const std::string key(cursor, separator - cursor);
+			visit(key.c_str(), separator + 1);
+		}
+
+		cursor += strlen(cursor) + 1;
+	}
+}
+
+void AddTitleOverride(const char* key, const char* value)
+{
+	g_titleOverrides[key] = value;
+}
+
+void AddSlotOverride(const char* key, const char* value)
+{
+	g_slotOverrides[atoi(key)] = value;
+}
+
+const char* LookupGenerated(const char* file)
+{
+	for (const BgmTitleEntry& entry : kBgmTitles)
+	{
+		if (_stricmp(entry.file, file) == 0)
+			return entry.title;
+	}
+
+	return "";
+}
+
+bool DescribeLibraryTrack(int id, char* out, int size)
+{
+	const BgmLibrary::Track* const track = BgmLibrary::Get(id);
+
+	if (track == nullptr)
+	{
+		out[0] = '\0';
+		return false;
+	}
+
+	if (track->tag[0] != '\0')
+		sprintf_s(out, size, "%s (%s)", track->title, track->tag);
+	else
+		strncpy_s(out, size, track->title, _TRUNCATE);
+
+	return true;
+}
 
 }
 
-const char* BgmNames::SceneOf(int id)
+void BgmNames::Load()
 {
-	for (const Scene& scene : kScenes)
-	{
-		if (scene.id == id)
-			return scene.name;
-	}
+	g_titleOverrides.clear();
+	g_slotOverrides.clear();
+	g_loaded = true;
 
-	return nullptr;
+	const std::string path = IniPath();
+	std::string section;
+
+	if (ReadSection("Titles", path, section))
+		ForEachPair(section, &AddTitleOverride);
+
+	if (ReadSection("Slots", path, section))
+		ForEachPair(section, &AddSlotOverride);
 }
 
-void BgmNames::Label(int id, const char* file, char* out, size_t size)
+const char* BgmNames::Title(const char* file)
 {
-	const char* const scene = SceneOf(id);
+	if (file == nullptr || file[0] == '\0')
+		return "";
 
-	if (scene != nullptr)
-	{
-		sprintf_s(out, size, "%s", scene);
-		return;
-	}
+	if (!g_loaded)
+		Load();
 
-	if (id >= kFirstStage && id <= kLastStage)
-	{
-		sprintf_s(out, size, "Stage %d theme", id);
-		return;
-	}
+	const auto found = g_titleOverrides.find(file);
 
-	if (file != nullptr && file[0] != '\0')
-	{
-		sprintf_s(out, size, "%s", file);
-		return;
-	}
+	if (found != g_titleOverrides.end())
+		return found->second.c_str();
 
-	sprintf_s(out, size, "Track %03d", id);
+	return LookupGenerated(file);
 }
 
-void BgmNames::Describe(int id, char* out, size_t size)
+bool BgmNames::Describe(int id, char* out, int size)
 {
-	BgmTable::Slot slot = {};
-	const bool known = BgmTable::Read(id, slot) && slot.present;
+	if (out == nullptr || size <= 0)
+		return false;
 
-	Label(id, known ? slot.file : nullptr, out, size);
+	if (!g_loaded)
+		Load();
+
+	if (BgmLibrary::IsLibraryId(id))
+		return DescribeLibraryTrack(id, out, size);
+
+	const auto slot = g_slotOverrides.find(id);
+
+	if (slot != g_slotOverrides.end())
+	{
+		strncpy_s(out, size, slot->second.c_str(), _TRUNCATE);
+		return true;
+	}
+
+	BgmTable::Entry entry = {};
+
+	if (!BgmTable::Read(id, entry) || !entry.present)
+	{
+		out[0] = '\0';
+		return false;
+	}
+
+	const char* const title = Title(entry.file);
+	strncpy_s(out, size, title[0] != '\0' ? title : entry.file, _TRUNCATE);
+	return true;
 }

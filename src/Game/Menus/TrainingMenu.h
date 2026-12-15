@@ -1,11 +1,12 @@
 #pragma once
 
+#include "Game/Menus/MenuItems.h"
+
 #include <cstdint>
 
 namespace TrainingMenu
 {
-	constexpr int kNoValue = -1;
-	constexpr int kMaxChoices = 16;
+	constexpr int kNoValue = MenuItems::kNoId;
 	constexpr int kMaxItems = 24;
 
 	struct PageSpec
@@ -14,16 +15,7 @@ namespace TrainingMenu
 		const char* info;
 	};
 
-	struct ItemSpec
-	{
-		int id;
-		const char* word;
-		const char* info;
-		const char* const* choices;
-		int choiceCount;
-		int value;
-		bool action;
-	};
+	using ItemSpec = MenuItems::Spec;
 
 	class IClient
 	{

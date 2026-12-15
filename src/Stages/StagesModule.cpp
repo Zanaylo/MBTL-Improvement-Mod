@@ -7,13 +7,18 @@
 #include "Stages/HiddenStages.h"
 #include "Stages/StageBloom.h"
 #include "Stages/StageCards.h"
+#include "Stages/StageColour.h"
+#include "Stages/StageEffects.h"
+#include "Stages/StageFields.h"
 #include "Stages/StageIcons.h"
 #include "Stages/StageImport.h"
 #include "Stages/StageLibrary.h"
 #include "Stages/StageOnline.h"
 #include "Stages/StageOverlays.h"
 #include "Stages/StagePictures.h"
+#include "Stages/StageSettings.h"
 #include "Stages/StageThumbs.h"
+#include "Stages/CurrentStage.h"
 #include "Stages/StageTint.h"
 #include "Stages/StagesDebugSection.h"
 #include "Training/FrameStepper.h"
@@ -27,6 +32,8 @@ public:
 	{
 		StageImport::Update();
 		StageOnline::OnFrame();
+		StageColour::Update();
+		StageSettings::Update();
 	}
 };
 
@@ -46,7 +53,10 @@ void StagesModule::Install()
 	StagePictures::Register();
 	StageBloom::Install();
 	CharacterLight::Install();
+	CurrentStage::Install();
 	StageTint::Install();
+	StageFields::Install();
+	StageEffects::Install();
 
 	FrameStepper::AddTickListener(StageTint::Listener());
 	DeviceHooks::AddListener(&g_listener);

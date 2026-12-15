@@ -2,27 +2,36 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 namespace BgmControl
 {
 	bool Install(uint8_t* play, uint8_t* stop, uint8_t* start);
 	bool IsHooked();
 	const char* StatusText();
+	const char* GetStatusText();
 	bool RunsOnPresent();
 
-	void Play(int id);
+	bool Play(int id);
 	void Stop();
 	void Release();
-	void Redraw();
+	void Reshuffle();
 	void RefreshVolume();
 
 	void OnPresent();
+	void Remap(const std::vector<std::string>& before, const std::vector<std::string>& after);
 
-	int HeldId();
-	int LastAsked();
-	int LastPlayed();
+	bool IsPinned();
+	int PinnedId();
+	int Current();
+	bool IsSuppressed();
+	int GetCharacter(int side);
+
+	int GetLastRequested();
+	int GetLastPlayed();
 	long CallCount();
-	void ReasonText(char* out, size_t size);
+	const char* ReasonText();
 
 	bool HasPending();
 	void PendingText(char* out, size_t size);

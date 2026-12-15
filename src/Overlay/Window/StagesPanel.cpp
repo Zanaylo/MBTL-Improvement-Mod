@@ -4,12 +4,21 @@
 #include "Core/interfaces.h"
 #include "Game/GameRestart.h"
 #include "Overlay/ComboNav.h"
+#include "Overlay/Panels/StageTuning.h"
 #include "Overlay/UiScale.h"
 #include "Overlay/UiText.h"
+#include "Overlay/Widgets/BoldText.h"
+#include "Overlay/Widgets/ListRow.h"
+#include "Overlay/Widgets/ModStyle.h"
+#include "Overlay/Window/StageFieldsWindow.h"
+#include "Overlay/WindowManager.h"
 #include "Stages/CharacterLight.h"
 #include "Stages/HiddenStages.h"
 #include "Stages/StageBloom.h"
+#include "Stages/CurrentStage.h"
+#include "Stages/StageCardPictures.h"
 #include "Stages/StageCards.h"
+#include "Stages/StageImage.h"
 #include "Stages/StageImport.h"
 #include "Stages/StagePicker.h"
 #include "Stages/StageRevision.h"
@@ -17,6 +26,8 @@
 #include "Stages/StageThumbs.h"
 
 #include <imgui.h>
+
+#include <windows.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -51,12 +62,8 @@ void StrengthSlider(const char* label, int* value, int most, const char* key, bo
 }
 
 constexpr float kListHeight = 260.0f;
-constexpr float kNumberColumn = 44.0f;
 constexpr float kFolderColumn = 90.0f;
 constexpr float kSizeColumn = 80.0f;
-constexpr float kPickerColumn = 64.0f;
-constexpr float kCardColumn = 130.0f;
-constexpr float kMusicColumn = 190.0f;
 constexpr float kActionColumn = 70.0f;
 constexpr float kCheckboxGap = 24.0f;
 constexpr float kProgressWidth = 260.0f;
@@ -67,6 +74,55 @@ constexpr int kFirstSheetLast = 20;
 
 constexpr ImGuiTableFlags kTableFlags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
 	ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_ScrollY;
+
+constexpr float kSidebarWidth = 340.0f;
+constexpr float kThumbWidth = 28.0f;
+constexpr float kThumbHeight = 74.0f;
+constexpr float kPreviewWidth = 70.0f;
+constexpr float kPreviewHeight = 220.0f;
+constexpr float kRounding = 4.0f;
+constexpr float kSearchWidth = 200.0f;
+constexpr float kLeastBody = 240.0f;
+constexpr float kRestartReserve = 52.0f;
+constexpr float kLeastWrap = 100.0f;
+constexpr float kRowPadding = 20.0f;
+constexpr float kDetailGap = 14.0f;
+constexpr float kDetailComboWidth = 240.0f;
+constexpr const char* kPictures[] = { "thumbnail", "vs_background", "menu_background" };
+constexpr const char* kModel = "\\bg.fbx.bin";
+
+bool ContainsNoCase(const std::string& haystack, const char* needle)
+{
+	if (needle == nullptr || needle[0] == '\0')
+		return true;
+
+	const size_t length = strlen(needle);
+
+	for (size_t at = 0; at + length <= haystack.size(); ++at)
+	{
+		if (_strnicmp(haystack.c_str() + at, needle, length) == 0)
+			return true;
+	}
+
+	return false;
+}
+
+bool DrawFilterPill(const char* label, bool active)
+{
+	ImGui::PushStyleColor(ImGuiCol_Button, active ? ModStyle::kAccent : ModStyle::kCard);
+	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, active ? ModStyle::kAccentBright : ModStyle::kCardEdge);
+	ImGui::PushStyleColor(ImGuiCol_ButtonActive, active ? ModStyle::kAccent : ModStyle::kCardEdge);
+	ImGui::PushStyleColor(ImGuiCol_Text, active ? ModStyle::kAccentText : ModStyle::kText);
+
+	const bool clicked = ImGui::Button(label);
+	ImGui::PopStyleColor(4);
+	return clicked;
+}
+
+bool HasModel(int number)
+{
+	return GetFileAttributesA((StageLibrary::FolderOf(number) + kModel).c_str()) != INVALID_FILE_ATTRIBUTES;
+}
 
 void CardLabel(int card, int templateCard, char* out, size_t size)
 {
@@ -91,6 +147,16 @@ void TrackLabel(int id, const std::vector<GameStages::Track>& tracks, char* out,
 	sprintf_s(out, size, "%03d  %s", id, found == tracks.end() ? "not in bgm.txt" : found->file.c_str());
 }
 
+void ShowFields(int number, const std::string& name)
+{
+	const WindowContainer* const container = WindowManager::GetInstance().GetContainer();
+	StageFieldsWindow* const window = container != nullptr ?
+		container->GetWindow<StageFieldsWindow>(WindowType_StageFields) : nullptr;
+
+	if (window != nullptr)
+		window->Show(number, name);
+}
+
 void Megabytes(uint32_t bytes, char* out, size_t size)
 {
 	sprintf_s(out, size, "%.1f MB", static_cast<double>(bytes) / (1024.0 * 1024.0));
@@ -98,8 +164,14 @@ void Megabytes(uint32_t bytes, char* out, size_t size)
 
 }
 
+void StagesPanel::OnClosed()
+{
+	m_art.Release();
+}
+
 void StagesPanel::Draw()
 {
+	m_art.BeginFrame();
 	TakeDialogs();
 	PumpQueue();
 	Refresh();
@@ -163,6 +235,8 @@ void StagesPanel::Refresh()
 	m_pickerUsed = StagePicker::Used();
 	m_pickerCapacity = StagePicker::Capacity();
 	m_templateCard = GameStages::TemplateCard();
+
+	Gather();
 }
 
 void StagesPanel::TakeDialogs()
@@ -234,139 +308,408 @@ bool StagesPanel::Unlocked(int number) const
 	return std::find(m_unlocked.begin(), m_unlocked.end(), number) != m_unlocked.end();
 }
 
-void StagesPanel::DrawInstalled()
+std::string StagesPanel::PictureOf(int number, int card) const
 {
-	DrawStageTable();
-	DrawLighting();
-	DrawHidden();
-	DrawReplaced();
-	DrawMenuStage();
-	DrawLibrary();
+	for (const char* name : kPictures)
+	{
+		const std::string path = StageImage::Find(number, name);
+
+		if (!path.empty())
+			return path;
+	}
+
+	return StageCardPictures::PathOf(card == StageLibrary::kTemplateCard ? m_templateCard : card);
 }
 
-void StagesPanel::DrawMenuStage()
+void StagesPanel::Gather()
 {
-	ImGui::SeparatorText("Main menu");
-
-	const int chosen = g_settings.menuBackgroundStage;
-	char preview[96] = "Game default (random)";
-
-	if (chosen > 0)
-		sprintf_s(preview, "Stage %03d", chosen);
+	m_listed.clear();
 
 	for (const GameStages::Own& own : m_own)
 	{
-		if (own.number == chosen)
-			OwnLabel(own, preview, sizeof(preview));
+		const auto replaced = std::find_if(m_replaced.begin(), m_replaced.end(),
+			[&own](const StageReplacements::Replacement& replacement) { return replacement.number == own.number; });
+		const bool isReplaced = replaced != m_replaced.end();
+		const bool remodelled = isReplaced && HasModel(own.number);
+
+		Listed row = { own.number, false, own.listed, isReplaced, remodelled, own.name, "MBTL",
+			PictureOf(own.number, own.card) };
+
+		if (isReplaced)
+		{
+			row.from = (remodelled ? "in place of " + own.name + ", " : std::string("MBTL, changed by ")) +
+				StageLibrary::FolderOf(own.number);
+			row.name = replaced->renamed && !replaced->name.empty() ? replaced->name : own.name;
+		}
+
+		m_listed.push_back(row);
 	}
 
 	for (const Entry& entry : m_entries)
 	{
-		if (entry.number == chosen)
-			sprintf_s(preview, "%03d  %s", entry.number, entry.name.c_str());
+		if (entry.removed)
+			continue;
+
+		Listed row = { entry.number, true, entry.shown, false, false, entry.name, entry.game + ", " + entry.folder,
+			PictureOf(entry.number, entry.card) };
+		m_listed.push_back(row);
 	}
 
-	Ui::SetItemWidth(kReplaceWidth);
-
-	if (ImGui::BeginCombo("Main menu background", preview))
-	{
-		DrawMenuChoice(0, "Game default (random)");
-
-		for (const GameStages::Own& own : m_own)
-		{
-			char label[96] = {};
-			OwnLabel(own, label, sizeof(label));
-			DrawMenuChoice(own.number, label);
-		}
-
-		for (const Entry& entry : m_entries)
-		{
-			char label[96] = {};
-			sprintf_s(label, "%03d  %s", entry.number, entry.name.c_str());
-			DrawMenuChoice(entry.number, label);
-		}
-
-		ImGui::EndCombo();
-	}
-
-	UiText::Help("For testing. The main menu always shows this stage's background instead of a random one. It "
-		"applies the next time the main menu opens. Game default goes back to a random stage.");
+	std::sort(m_listed.begin(), m_listed.end(), [](const Listed& a, const Listed& b) { return a.number < b.number; });
 }
 
-void StagesPanel::DrawMenuChoice(int number, const char* label)
+void StagesPanel::DrawInstalled()
 {
-	const bool selected = number == g_settings.menuBackgroundStage;
+	DrawHidden();
+	ImGui::Separator();
 
-	ImGui::PushID(number);
-
-	if (ImGui::Selectable(label, selected))
+	if (m_listed.empty())
 	{
-		g_settings.menuBackgroundStage = number;
-		Settings::SaveInt("Stages", "MenuBackgroundStage", number);
+		UiText::Muted("The game's stage list is not read yet. It is read when the game starts.");
+		return;
 	}
 
-	ComboNav::KeepSelectedInView(selected);
+	int gameCount = 0;
+	int addedCount = 0;
+
+	for (const Listed& row : m_listed)
+	{
+		addedCount += row.yours ? 1 : 0;
+		gameCount += row.yours ? 0 : 1;
+	}
+
+	m_live = CurrentStage::InBattle();
+	StageTuning::DrawPlacement(m_live);
+	DrawListHeader(gameCount, addedCount);
+
+	std::vector<const Listed*> rows;
+	Filter(rows);
+
+	const Listed* selected = nullptr;
+
+	for (const Listed* row : rows)
+		selected = row->number == m_selected ? row : selected;
+
+	if (selected == nullptr && !rows.empty())
+	{
+		selected = rows.front();
+		m_selected = selected->number;
+	}
+
+	ImGui::Spacing();
+
+	const float reserve = StageImport::NeedsRestart() ? Ui::Scaled(kRestartReserve) : 0.0f;
+	const float height = (std::max)(Ui::Scaled(kLeastBody), ImGui::GetContentRegionAvail().y - reserve);
+
+	DrawList(rows, height);
+	ImGui::SameLine();
+	DrawDetail(selected, height);
+}
+
+void StagesPanel::DrawListHeader(int gameCount, int addedCount)
+{
+	ImGui::SetNextItemWidth(Ui::Scaled(kSearchWidth));
+	ImGui::InputTextWithHint("##stagesearch", "Search stages", m_search, sizeof(m_search));
+
+	char all[48] = {};
+	char game[48] = {};
+	char added[48] = {};
+	sprintf_s(all, "All (%d)###stAll", static_cast<int>(m_listed.size()));
+	sprintf_s(game, "MBTL (%d)###stGame", gameCount);
+	sprintf_s(added, "Added (%d)###stAdded", addedCount);
+
+	ImGui::SameLine();
+
+	if (DrawFilterPill(all, m_filterMode == FilterMode::All))
+		m_filterMode = FilterMode::All;
+
+	ImGui::SameLine();
+
+	if (DrawFilterPill(game, m_filterMode == FilterMode::Game))
+		m_filterMode = FilterMode::Game;
+
+	ImGui::SameLine();
+
+	if (DrawFilterPill(added, m_filterMode == FilterMode::Added))
+		m_filterMode = FilterMode::Added;
+
+	ImGui::SameLine();
+	UiText::Muted("%d/%d stages. Picker: %d of %d slots, %d free stage number(s).", static_cast<int>(m_listed.size()),
+		StageTable::Numbers(), m_pickerUsed, m_pickerCapacity, m_freeNumbers);
+
+	if (ImGui::IsItemHovered())
+		ImGui::SetTooltip("%s", StageTable::StatusText());
+
+	if (m_pickerCapacity > 0 && m_pickerUsed >= m_pickerCapacity)
+		UiText::Warn("The picker is full at %d stage(s). Untick one to make room.", m_pickerCapacity);
+}
+
+void StagesPanel::Filter(std::vector<const Listed*>& out) const
+{
+	out.clear();
+
+	for (const Listed& row : m_listed)
+	{
+		if (m_filterMode == FilterMode::Game && row.yours)
+			continue;
+
+		if (m_filterMode == FilterMode::Added && !row.yours)
+			continue;
+
+		if (!ContainsNoCase(row.name, m_search) && !ContainsNoCase(row.from, m_search))
+			continue;
+
+		out.push_back(&row);
+	}
+}
+
+void StagesPanel::DrawList(const std::vector<const Listed*>& rows, float height)
+{
+	if (ImGui::BeginChild("##stagelist", ImVec2(Ui::Scaled(kSidebarWidth), height), ImGuiChildFlags_Borders))
+	{
+		if (rows.empty())
+			UiText::Muted("No stages match the current filter.");
+
+		for (const Listed* row : rows)
+			DrawListRow(*row);
+	}
+
+	ImGui::EndChild();
+}
+
+void StagesPanel::DrawThumb(const Listed& row, const ImVec2& box)
+{
+	const ImVec2 corner = ImGui::GetCursorScreenPos();
+	ImDrawList* const draw = ImGui::GetWindowDrawList();
+
+	char badge[16] = {};
+	sprintf_s(badge, "#%d", row.number);
+
+	m_art.DrawFile(row.picture, row.picture.empty() ? badge : row.name, box);
+	draw->AddRect(corner, ImVec2(corner.x + box.x, corner.y + box.y), ImGui::GetColorU32(ModStyle::kCardEdge),
+		Ui::Scaled(kRounding));
+}
+
+void StagesPanel::DrawListRow(const Listed& row)
+{
+	const ImVec2 thumb = Ui::Scaled(kThumbWidth, kThumbHeight);
+	const float wrap = (std::max)(Ui::Scaled(kLeastWrap), ImGui::GetContentRegionAvail().x - thumb.x -
+		Ui::Scaled(kRowPadding));
+
+	ImGui::PushID(row.number);
+
+	if (ListRow::Begin(row.number == m_selected, thumb.y))
+		m_selected = row.number;
+
+	DrawThumb(row, thumb);
+	ImGui::SameLine();
+
+	char detail[96] = {};
+	sprintf_s(detail, "#%d  %s%s", row.number,
+		row.yours ? (row.shown ? "added" : "off - added") : (row.remodelled ? "replaced - MBTL" : row.replaced ?
+			"changed - MBTL" : "MBTL"), row.number == m_live ? "  [Live]" : "");
+
+	const bool live = row.number == m_live;
+
+	if (live)
+		ImGui::PushStyleColor(ImGuiCol_Text, UiText::GoodColour());
+
+	ListRow::Texts(row.name.c_str(), detail, wrap);
+
+	if (live)
+		ImGui::PopStyleColor();
+	DrawRowMenu(row);
 	ImGui::PopID();
 }
 
-void StagesPanel::DrawReplaced()
+void StagesPanel::DrawRowMenu(const Listed& row)
 {
-	if (m_replaced.empty())
+	if (!ImGui::BeginPopup(ListRow::kMenu))
 		return;
 
-	ImGui::SeparatorText("Replaced game stages");
+	m_selected = row.number;
 
-	for (const StageReplacements::Replacement& replacement : m_replaced)
+	const bool idle = !StageImport::IsBusy();
+
+	if (row.yours && ImGui::MenuItem("Enabled", nullptr, row.shown, idle))
+		StageImport::SetInGame(row.number, !row.shown);
+
+	if (ImGui::MenuItem("Rename", nullptr, false, idle))
 	{
-		ImGui::PushID(replacement.number);
-		ImGui::BeginDisabled(StageImport::IsBusy());
-
-		if (ImGui::SmallButton("Restore"))
-			StageImport::Restore(replacement.number);
-
-		ImGui::EndDisabled();
-
-		if (ImGui::IsItemHovered())
-			ImGui::SetTooltip("Deletes the files in %s. The game's own stage comes back after a restart.",
-				StageLibrary::FolderOf(replacement.number).c_str());
-
-		ImGui::SameLine();
-		ImGui::Text("%03d  %s", replacement.number, replacement.name.c_str());
-		ImGui::PopID();
+		m_renaming = -1;
+		m_focusRename = true;
 	}
+
+	if (ImGui::MenuItem("Advanced"))
+		ShowFields(row.number, row.name);
+
+	if (row.replaced && ImGui::MenuItem("Restore", nullptr, false, idle))
+		StageImport::Restore(row.number);
+
+	if (row.yours && ImGui::MenuItem("Remove", nullptr, false, idle))
+		StageImport::Remove(row.number);
+
+	if (ImGui::MenuItem("Main menu background", nullptr, g_settings.menuBackgroundStage == row.number))
+	{
+		g_settings.menuBackgroundStage = g_settings.menuBackgroundStage == row.number ? 0 : row.number;
+		Settings::SaveInt("Stages", "MenuBackgroundStage", g_settings.menuBackgroundStage);
+	}
+
+	ImGui::EndPopup();
 }
 
-void StagesPanel::DrawLighting()
+void StagesPanel::DrawDetail(const Listed* row, float height)
 {
-	ImGui::SeparatorText("Lighting");
+	if (ImGui::BeginChild("##stagedetail", ImVec2(0.0f, height), ImGuiChildFlags_Borders))
+	{
+		if (row == nullptr)
+		{
+			UiText::Muted("Pick a stage on the left.");
+		}
+		else
+		{
+			ImGui::PushID(row->number);
+			DrawThumb(*row, Ui::Scaled(kPreviewWidth, kPreviewHeight));
 
-	if (ImGui::Checkbox("Stage lighting on characters", &g_settings.stageLighting))
-		Settings::SaveBool("Stages", "CharacterLighting", g_settings.stageLighting);
+			ImGui::SameLine(0.0f, Ui::Scaled(kDetailGap));
+			ImGui::BeginGroup();
+
+			BoldText::Draw(ImGui::GetWindowDrawList(), ImGui::GetCursorScreenPos(), ImGui::GetColorU32(ModStyle::kText),
+				row->name.c_str());
+			ImGui::Dummy(BoldText::Size(row->name.c_str()));
+
+			UiText::Muted("Stage #%d - %s", row->number, row->from.c_str());
+
+			if (row->number == m_live)
+				ImGui::TextColored(UiText::GoodColour(), "Playing on this stage right now.");
+
+			if (row->number >= StageTable::Numbers())
+				UiText::Warn("This number needs the bigger stage table.");
+
+			ImGui::Spacing();
+			DrawRename(*row);
+			DrawActions(*row);
+			DrawMenuBackground(*row);
+			DrawTuning(*row);
+
+			ImGui::EndGroup();
+			ImGui::PopID();
+		}
+
+		ImGui::Spacing();
+		ImGui::Separator();
+		DrawLighting();
+	}
+
+	ImGui::EndChild();
+}
+
+void StagesPanel::DrawActions(const Listed& row)
+{
+	ImGui::BeginDisabled(StageImport::IsBusy());
+
+	if (row.yours)
+	{
+		bool shown = row.shown;
+
+		if (ImGui::Checkbox("Enabled in stage select", &shown))
+			StageImport::SetInGame(row.number, shown);
+
+		const auto entry = std::find_if(m_entries.begin(), m_entries.end(),
+			[&row](const Entry& candidate) { return candidate.number == row.number; });
+
+		if (entry != m_entries.end())
+		{
+			ImGui::BeginGroup();
+			UiText::Muted("Card");
+			DrawCard(*entry);
+			UiText::Muted("Battle music");
+			DrawMusic(*entry);
+			ImGui::EndGroup();
+		}
+
+		if (ImGui::SmallButton("Remove"))
+			StageImport::Remove(row.number);
+
+		if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+			ImGui::SetTooltip("Deletes %s. The game keeps the stage until you restart.",
+				StageLibrary::FolderOf(row.number).c_str());
+	}
+
+	if (row.replaced)
+	{
+		if (ImGui::SmallButton("Restore"))
+			StageImport::Restore(row.number);
+
+		if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+			ImGui::SetTooltip("Deletes the files in %s. The game's own stage comes back after a restart.",
+				StageLibrary::FolderOf(row.number).c_str());
+	}
+
+	ImGui::EndDisabled();
+}
+
+void StagesPanel::DrawRename(const Listed& row)
+{
+	if (m_renaming != row.number)
+	{
+		m_renaming = row.number;
+		strncpy_s(m_rename, row.name.c_str(), _TRUNCATE);
+	}
+
+	if (m_focusRename)
+	{
+		ImGui::SetKeyboardFocusHere();
+		m_focusRename = false;
+	}
+
+	Ui::SetItemWidth(kDetailComboWidth);
+	const bool entered = ImGui::InputText("##rename", m_rename, sizeof(m_rename), ImGuiInputTextFlags_EnterReturnsTrue);
+
+	const bool changed = !StageImport::IsBusy() && m_rename[0] != '\0' && row.name != m_rename;
+
+	ImGui::SameLine();
+	ImGui::BeginDisabled(!changed);
+
+	if ((ImGui::Button("Rename") || entered) && changed)
+		StageImport::Rename(row.number, m_rename);
+
+	ImGui::EndDisabled();
+
+	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+		ImGui::SetTooltip(row.yours || row.replaced ? "Writes the name into %s\\stage.txt. It shows after a restart." :
+			"Writes the name into a new %s\\stage.txt. The model stays the game's. Restore brings the old name back. "
+			"It shows after a restart.", StageLibrary::FolderOf(row.number).c_str());
+}
+
+void StagesPanel::DrawTuning(const Listed& row)
+{
+	if (ImGui::SmallButton("Advanced"))
+		ShowFields(row.number, row.name);
 
 	if (ImGui::IsItemHovered())
-		ImGui::SetTooltip("Every stage lights the characters with its own light, imported stages too. Untick this to use "
-			"plain white light with no glow instead, like the no lighting mod. No files are changed. It takes effect "
-			"on the next stage the game loads.");
+		ImGui::SetTooltip("Camera, fog, shadows, bloom and smoothing for this stage.");
 
-	StrengthSlider("Character light", &g_settings.lightStrength, kMostLight, "LightStrength", CharacterLight::IsAvailable(),
-		CharacterLight::StatusText(), "How much stage light reaches the characters. Works during a match. 100% is normal, "
-		"0% is plain white light with no glow.");
+	ImGui::SameLine();
+	StageTuning::DrawDefault(row.number);
 
-	StrengthSlider("Stage bloom", &g_settings.bloomStrength, kMostBloom, "BloomStrength", StageBloom::IsAvailable(),
-		StageBloom::StatusText(), "How strong the stage's glow is. Works during a match. 100% is normal, 0% turns it off, "
-		"above 100% makes it brighter, up to the game's limit.");
+	ImGui::Spacing();
+	StageTuning::DrawColourAndSize(row.number);
 }
 
-void StagesPanel::DrawStageTable()
+void StagesPanel::DrawMenuBackground(const Listed& row)
 {
-	ImGui::SeparatorText("Stage table");
-	UiText::Muted("%s", StageTable::StatusText());
+	bool menu = g_settings.menuBackgroundStage == row.number;
 
-	UiText::Help("MBTL has stage numbers 0 to 99, and most numbers below 36 are its own stages. At startup the mod "
-		"makes the stage table bigger, so higher numbers work too.");
+	if (ImGui::Checkbox("Main menu background", &menu))
+	{
+		g_settings.menuBackgroundStage = menu ? row.number : 0;
+		Settings::SaveInt("Stages", "MenuBackgroundStage", g_settings.menuBackgroundStage);
+	}
 
-	UiText::Muted("Stage picker: %d of %d slots used. Free stage numbers: %d.", m_pickerUsed, m_pickerCapacity,
-		m_freeNumbers);
+	if (ImGui::IsItemHovered())
+		ImGui::SetTooltip("For testing. The main menu always shows this stage's background instead of a random one. It "
+			"applies the next time the main menu opens. Untick it to go back to a random stage.");
 }
 
 void StagesPanel::DrawHidden()
@@ -401,81 +744,25 @@ void StagesPanel::DrawHidden()
 	}
 }
 
-void StagesPanel::DrawLibrary()
+void StagesPanel::DrawLighting()
 {
-	ImGui::SeparatorText("Installed stages");
+	ImGui::SeparatorText("Lighting");
 
-	if (m_entries.empty())
-	{
-		UiText::Muted("No stages installed yet. Add one on the Add stages tab.");
-		return;
-	}
-
-	if (!ImGui::BeginTable("##stages", 7, kTableFlags, ImVec2(0.0f, Ui::Scaled(kListHeight))))
-		return;
-
-	ImGui::TableSetupColumn("No.", ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(kNumberColumn));
-	ImGui::TableSetupColumn("Name");
-	ImGui::TableSetupColumn("Source");
-	ImGui::TableSetupColumn("In picker", ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(kPickerColumn));
-	ImGui::TableSetupColumn("Card", ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(kCardColumn));
-	ImGui::TableSetupColumn("Music", ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(kMusicColumn));
-	ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(kActionColumn));
-	ImGui::TableSetupScrollFreeze(0, 1);
-	ImGui::TableHeadersRow();
-
-	for (const Entry& entry : m_entries)
-		DrawEntry(entry);
-
-	ImGui::EndTable();
-}
-
-void StagesPanel::DrawEntry(const Entry& entry)
-{
-	const bool locked = StageImport::IsBusy();
-
-	ImGui::PushID(entry.number);
-	ImGui::TableNextRow();
-
-	ImGui::TableNextColumn();
-	ImGui::Text("%d", entry.number);
-
-	ImGui::TableNextColumn();
-	ImGui::TextUnformatted(entry.name.c_str());
+	if (ImGui::Checkbox("Stage lighting on characters", &g_settings.stageLighting))
+		Settings::SaveBool("Stages", "CharacterLighting", g_settings.stageLighting);
 
 	if (ImGui::IsItemHovered())
-		ImGui::SetTooltip("%s", StageLibrary::FolderOf(entry.number).c_str());
+		ImGui::SetTooltip("Every stage lights the characters with its own light, imported stages too. Untick this to use "
+			"plain white light with no glow instead, like the no lighting mod. No files are changed. It takes effect "
+			"on the next stage the game loads.");
 
-	if (entry.number >= StageTable::Numbers())
-		UiText::Warn("needs the extension table");
+	StrengthSlider("Character light", &g_settings.lightStrength, kMostLight, "LightStrength", CharacterLight::IsAvailable(),
+		CharacterLight::StatusText(), "How much stage light reaches the characters. Works during a match. 100% is normal, "
+		"0% is plain white light with no glow.");
 
-	ImGui::TableNextColumn();
-	ImGui::TextWrapped("%s, %s", entry.game.c_str(), entry.folder.c_str());
-
-	ImGui::TableNextColumn();
-	ImGui::BeginDisabled(locked);
-
-	bool shown = entry.shown;
-
-	if (ImGui::Checkbox("##picker", &shown))
-		StageImport::SetInGame(entry.number, shown);
-
-	ImGui::EndDisabled();
-
-	ImGui::TableNextColumn();
-	DrawCard(entry);
-
-	ImGui::TableNextColumn();
-	DrawMusic(entry);
-
-	ImGui::TableNextColumn();
-	ImGui::BeginDisabled(locked);
-
-	if (ImGui::SmallButton("Remove"))
-		StageImport::Remove(entry.number);
-
-	ImGui::EndDisabled();
-	ImGui::PopID();
+	StrengthSlider("Stage bloom", &g_settings.bloomStrength, kMostBloom, "BloomStrength", StageBloom::IsAvailable(),
+		StageBloom::StatusText(), "How strong the stage's glow is. Works during a match. 100% is normal, 0% turns it off, "
+		"above 100% makes it brighter, up to the game's limit.");
 }
 
 void StagesPanel::DrawCard(const Entry& entry)
@@ -496,7 +783,7 @@ void StagesPanel::DrawCard(const Entry& entry)
 	char preview[40] = {};
 	CardLabel(entry.card, m_templateCard, preview, sizeof(preview));
 
-	ImGui::SetNextItemWidth(-1.0f);
+	Ui::SetItemWidth(kDetailComboWidth);
 	ImGui::BeginDisabled(StageImport::IsBusy());
 
 	if (ImGui::BeginCombo("##card", preview))
@@ -531,7 +818,7 @@ void StagesPanel::DrawMusic(const Entry& entry)
 	char preview[64] = {};
 	TrackLabel(entry.music, m_tracks, preview, sizeof(preview));
 
-	ImGui::SetNextItemWidth(-1.0f);
+	Ui::SetItemWidth(kDetailComboWidth);
 	ImGui::BeginDisabled(StageImport::IsBusy());
 
 	if (ImGui::BeginCombo("##music", preview))
@@ -745,11 +1032,29 @@ void StagesPanel::DrawHelp()
 	ImGui::TextWrapped("Stages the game has but leaves out of the picker. Tick one to add it.");
 
 	ImGui::SeparatorText("The picker");
-	ImGui::TextWrapped("The picker has a fixed number of slots, shared by the game's stages and yours. In picker sets "
-		"which installed stages use a slot. Card is the picture it shows. Music is the battle music.");
+	ImGui::TextWrapped("The picker has a fixed number of slots, shared by the game's stages and yours. Enabled in stage "
+		"select sets which installed stages use a slot. Card is the picture it shows. Battle music is the music it "
+		"plays.");
+
+	ImGui::SeparatorText("The list");
+	ImGui::TextWrapped("MBTL's own stages and the ones you added, with a search box and filters. Right-click a stage "
+		"for its menu. MBTL's stages can be replaced and restored but not removed.");
+
+	ImGui::SeparatorText("Brightness, Glow and Size");
+	ImGui::TextWrapped("%s", "Each one is a percentage of that stage's default, so 100% is always the stage as it comes. "
+		"Brightness lights the whole stage. Glow changes only the glowing parts: lamps, flares and light beams. Size is how "
+		"big the scenery is around the fight. Drag a value, use - and +, or double click it to type any number. Default puts "
+		"one stage back.");
+
+	ImGui::SeparatorText("Advanced");
+	ImGui::TextWrapped("Camera, fog, shadows, bloom and smoothing of one stage, the game's stages included. Tick Advanced "
+		"stage options in the mod window under Config to also move the stage you are playing on. Changes are kept in the "
+		"stage's settings.ini: next to an added stage's files, or in Mods\\bg\\base for MBTL's own stages. They only change "
+		"how the stage looks on your side.");
 
 	ImGui::SeparatorText("Restarting");
-	ImGui::TextWrapped("The game reads its stage list only at startup, so changes here show after a restart. Remove "
+	ImGui::TextWrapped("The game reads its stage list only at startup, so added, removed and renamed stages show after a "
+		"restart. Colour, size and Advanced changes do not need one. Remove "
 		"deletes the stage folder at once, but the game keeps the stage until you restart. Do not pick it before "
 		"then.");
 

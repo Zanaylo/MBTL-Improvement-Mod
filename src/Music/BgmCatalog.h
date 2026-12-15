@@ -1,22 +1,21 @@
 #pragma once
 
-#include "Game/GameOffsets.h"
-
 namespace BgmCatalog
 {
-	struct Track
-	{
-		int id;
-		bool loop;
-		double loopPosition;
-		char file[GameOffsets::Music::kSlotFileBytes + 1];
-		char name[64];
-	};
-
-	void Refresh();
-	void Invalidate();
+	void Load();
+	void Save();
 
 	int Count();
-	const Track& At(int index);
-	const Track* Find(int id);
+	int IdAt(int index);
+	bool IsListed(int id);
+
+	bool IsAllowed(int id);
+	void SetAllowed(int id, bool allowed);
+	void SetAllAllowed(bool allowed);
+	int AllowedCount();
+
+	bool ShuffleEnabled();
+	void SetShuffleEnabled(bool enabled);
+
+	int Pick(int avoid);
 }

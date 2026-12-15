@@ -1,13 +1,19 @@
 #include "Music/BgmVolume.h"
 
+#include "Core/IniStore.h"
 #include "Core/logger.h"
+#include "Core/utils.h"
 #include "Hooks/HookManager.h"
+#include "Music/BgmLibrary.h"
 #include "Music/BgmTable.h"
-#include "Music/MusicIni.h"
 
+#include <Windows.h>
+
+#include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <map>
 #include <string>
-#include <vector>
 
 namespace {
 
@@ -16,14 +22,22 @@ namespace Music = GameOffsets::Music;
 using SetBgmVolume_t = void(__fastcall*)(int, int);
 
 constexpr const char* kSection = "Volume";
-constexpr int kEngineStep = Music::kFullVolume / BgmVolume::kFullPercent;
+constexpr size_t kSectionBytes = 8192;
 
 SetBgmVolume_t oSetBgmVolume = nullptr;
 bool g_hooked = false;
 
-volatile long g_percent[Music::kSlotCount] = {};
-int g_original[Music::kSlotCount] = {};
-bool g_written[Music::kSlotCount] = {};
+std::map<std::string, int> g_picks;
+SRWLOCK g_picksLock = SRWLOCK_INIT;
+int g_original[BgmTable::kMaxSlotCount] = {};
+bool g_written[BgmTable::kMaxSlotCount] = {};
+volatile long g_currentSlot = BgmTable::kNoTrack;
+volatile long g_currentId = BgmTable::kNoTrack;
+
+std::string IniPath()
+{
+	return GetModRootPath("bgm.ini");
+}
 
 int Clamp(int percent)
 {
@@ -36,29 +50,51 @@ int Clamp(int percent)
 	return percent;
 }
 
-int SlotVolume(int id)
+bool FindPick(int id, int& out)
 {
-	int value = Music::kFullVolume;
+	const std::string key = BgmLibrary::RefKey(id);
 
-	if (!BgmTable::ReadVolume(id, value))
-		return Music::kFullVolume;
+	AcquireSRWLockShared(&g_picksLock);
+	const std::map<std::string, int>::const_iterator found = g_picks.find(key);
+	const bool known = found != g_picks.end();
 
-	return value;
+	if (known)
+		out = found->second;
+
+	ReleaseSRWLockShared(&g_picksLock);
+	return known;
+}
+
+int IdPlayingIn(int slot)
+{
+	return slot == static_cast<int>(g_currentSlot) ? static_cast<int>(g_currentId) : slot;
+}
+
+bool Wanted(int slot, int& out)
+{
+	if (!BgmTable::IsValidId(slot))
+		return false;
+
+	int percent = BgmVolume::kFullPercent;
+
+	if (FindPick(IdPlayingIn(slot), percent))
+	{
+		out = BgmVolume::EngineValue(percent);
+		return true;
+	}
+
+	if (!g_written[slot])
+		return false;
+
+	out = g_original[slot];
+	return true;
 }
 
 void __fastcall HookedSetBgmVolume(int base, int track)
 {
-	const int id = BgmTable::CurrentId();
+	int wanted = Music::kFullVolume;
 
-	if (track != Music::kFullVolume || !BgmTable::IsValidId(id))
-	{
-		oSetBgmVolume(base, track);
-		return;
-	}
-
-	const int wanted = SlotVolume(id);
-
-	if (wanted == Music::kFullVolume)
+	if (track != Music::kFullVolume || !Wanted(BgmTable::CurrentId(), wanted))
 	{
 		oSetBgmVolume(base, track);
 		return;
@@ -68,24 +104,6 @@ void __fastcall HookedSetBgmVolume(int base, int track)
 	oSetBgmVolume(base, wanted);
 }
 
-}
-
-void BgmVolume::Load()
-{
-	for (int id = 0; id < Music::kSlotCount; ++id)
-		g_percent[id] = kFullPercent;
-
-	for (const MusicIni::Entry& entry : MusicIni::ReadSection(kSection))
-	{
-		const int id = atoi(entry.first.c_str());
-
-		if (!BgmTable::IsValidId(id))
-			continue;
-
-		g_percent[id] = Clamp(atoi(entry.second.c_str()));
-	}
-
-	LOG("BgmVolume: %d track(s) with a volume of their own", CustomCount());
 }
 
 void BgmVolume::Install(uint8_t* setVolume)
@@ -112,91 +130,156 @@ bool BgmVolume::IsHooked()
 	return g_hooked;
 }
 
-int BgmVolume::Percent(int id)
+void BgmVolume::Load()
 {
-	if (!BgmTable::IsValidId(id))
-		return kFullPercent;
+	std::map<std::string, int> picks;
 
-	return static_cast<int>(g_percent[id]);
-}
+	for (int slot = 0; slot < BgmTable::kMaxSlotCount; ++slot)
+	{
+		g_original[slot] = Music::kFullVolume;
+		g_written[slot] = false;
+	}
 
-void BgmVolume::SetPercent(int id, int percent)
-{
-	if (!BgmTable::IsValidId(id))
-		return;
+	char section[kSectionBytes] = {};
+	const DWORD read = Ini::GetSection(kSection, section, sizeof(section), IniPath().c_str());
 
-	g_percent[id] = Clamp(percent);
-}
+	for (const char* entry = section; read != 0 && *entry != '\0'; entry += strlen(entry) + 1)
+	{
+		const char* const separator = strchr(entry, '=');
 
-void BgmVolume::ResetAll()
-{
-	for (int id = 0; id < Music::kSlotCount; ++id)
-		g_percent[id] = kFullPercent;
+		if (separator == nullptr || separator == entry)
+			continue;
 
-	Save();
+		picks[std::string(entry, separator)] = Clamp(atoi(separator + 1));
+	}
+
+	AcquireSRWLockExclusive(&g_picksLock);
+	g_picks.swap(picks);
+	ReleaseSRWLockExclusive(&g_picksLock);
+
+	LOG("BgmVolume: %d track(s) with a custom volume", CustomCount());
 }
 
 void BgmVolume::Save()
 {
-	std::vector<MusicIni::Entry> entries;
+	const std::string path = IniPath();
+	Ini::Write(kSection, nullptr, nullptr, path.c_str());
 
-	for (int id = 0; id < Music::kSlotCount; ++id)
+	AcquireSRWLockShared(&g_picksLock);
+	const std::map<std::string, int> picks = g_picks;
+	ReleaseSRWLockShared(&g_picksLock);
+
+	for (const std::pair<const std::string, int>& pick : picks)
 	{
-		if (g_percent[id] == kFullPercent)
-			continue;
-
-		entries.emplace_back(MusicIni::IdKey(id), std::to_string(g_percent[id]));
+		char value[16] = {};
+		sprintf_s(value, "%d", pick.second);
+		Ini::Write(kSection, pick.first.c_str(), value, path.c_str());
 	}
+}
 
-	MusicIni::WriteSection(kSection, entries);
+int BgmVolume::Get(int id)
+{
+	int percent = kFullPercent;
+	FindPick(id, percent);
+	return percent;
+}
+
+void BgmVolume::Set(int id, int percent)
+{
+	const std::string key = BgmLibrary::RefKey(id);
+
+	if (key.empty())
+		return;
+
+	const int wanted = Clamp(percent);
+
+	AcquireSRWLockExclusive(&g_picksLock);
+
+	if (wanted == kFullPercent)
+		g_picks.erase(key);
+	else
+		g_picks[key] = wanted;
+
+	ReleaseSRWLockExclusive(&g_picksLock);
+}
+
+bool BgmVolume::IsCustom(int id)
+{
+	int percent = kFullPercent;
+	return FindPick(id, percent);
 }
 
 int BgmVolume::CustomCount()
 {
-	int custom = 0;
-
-	for (int id = 0; id < Music::kSlotCount; ++id)
-		custom += g_percent[id] == kFullPercent ? 0 : 1;
-
-	return custom;
+	AcquireSRWLockShared(&g_picksLock);
+	const int count = static_cast<int>(g_picks.size());
+	ReleaseSRWLockShared(&g_picksLock);
+	return count;
 }
 
-void BgmVolume::ApplyToSlot(int id)
+void BgmVolume::ResetAll()
 {
-	if (!BgmTable::IsValidId(id))
+	AcquireSRWLockExclusive(&g_picksLock);
+	g_picks.clear();
+	ReleaseSRWLockExclusive(&g_picksLock);
+
+	Save();
+}
+
+int BgmVolume::EngineValue(int percent)
+{
+	return Clamp(percent) * (Music::kFullVolume / kFullPercent);
+}
+
+void BgmVolume::ApplyToSlot(int slot, int id)
+{
+	if (!BgmTable::IsValidId(slot))
 		return;
 
-	const int percent = static_cast<int>(g_percent[id]);
+	const bool custom = IsCustom(id);
 
-	if (percent == kFullPercent && !g_written[id])
+	if (!custom && !g_written[slot])
 		return;
 
-	if (percent == kFullPercent)
+	if (!custom)
 	{
-		BgmTable::WriteVolume(id, g_original[id]);
-		g_written[id] = false;
+		BgmTable::SetVolume(slot, g_original[slot]);
+		g_written[slot] = false;
 		return;
 	}
 
-	if (!g_written[id])
+	if (!g_written[slot])
 	{
-		g_original[id] = SlotVolume(id);
-		g_written[id] = true;
+		int current = Music::kFullVolume;
+
+		if (BgmTable::GetVolume(slot, current))
+			g_original[slot] = current;
+
+		g_written[slot] = true;
 	}
 
-	BgmTable::WriteVolume(id, percent * kEngineStep);
+	BgmTable::SetVolume(slot, EngineValue(Get(id)));
+}
+
+void BgmVolume::SetCurrent(int slot, int id)
+{
+	InterlockedExchange(&g_currentSlot, slot);
+	InterlockedExchange(&g_currentId, id);
 }
 
 void BgmVolume::ApplyNow()
 {
-	const int id = BgmTable::CurrentId();
+	const int slot = BgmTable::CurrentId();
 
-	if (!BgmTable::IsValidId(id) || oSetBgmVolume == nullptr)
+	if (!BgmTable::IsValidId(slot) || oSetBgmVolume == nullptr)
 		return;
 
-	ApplyToSlot(id);
+	ApplyToSlot(slot, IdPlayingIn(slot));
 
-	const int wanted = SlotVolume(id);
+	int wanted = Music::kFullVolume;
+
+	if (!BgmTable::GetVolume(slot, wanted))
+		return;
 
 	BgmTable::SetTrackVolume(wanted);
 	oSetBgmVolume(BgmTable::BaseVolume(), wanted);

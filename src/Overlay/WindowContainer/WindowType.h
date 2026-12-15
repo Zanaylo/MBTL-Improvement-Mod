@@ -6,6 +6,7 @@ enum WindowType
 	WindowType_HitboxOverlay,
 	WindowType_Mods,
 	WindowType_Stages,
+	WindowType_StageFields,
 	WindowType_Music,
 	WindowType_Performance,
 	WindowType_Debug,

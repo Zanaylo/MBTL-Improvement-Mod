@@ -1,23 +1,45 @@
 #pragma once
 
 #include "Core/AsyncFileDialog.h"
+#include "Overlay/Widgets/CoverArt.h"
 #include "Stages/GameStages.h"
 #include "Stages/StageLibrary.h"
 #include "Stages/StageReplacements.h"
 #include "Stages/StageThumbs.h"
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 class StagesPanel
 {
 public:
 	void Draw();
+	void OnClosed();
 
 private:
+	enum class FilterMode
+	{
+		All,
+		Game,
+		Added,
+	};
+
 	struct Row
 	{
 		char name[96];
+	};
+
+	struct Listed
+	{
+		int number;
+		bool yours;
+		bool shown;
+		bool replaced;
+		bool remodelled;
+		std::string name;
+		std::string from;
+		std::string picture;
 	};
 
 	void Refresh();
@@ -28,15 +50,22 @@ private:
 	bool Queued(int index) const;
 	bool Unlocked(int number) const;
 
+	void Gather();
 	void DrawInstalled();
-	void DrawStageTable();
+	void DrawListHeader(int gameCount, int addedCount);
+	void Filter(std::vector<const Listed*>& out) const;
+	void DrawList(const std::vector<const Listed*>& rows, float height);
+	void DrawListRow(const Listed& row);
+	void DrawRowMenu(const Listed& row);
+	void DrawThumb(const Listed& row, const ImVec2& box);
+	void DrawDetail(const Listed* row, float height);
+	void DrawActions(const Listed& row);
+	void DrawMenuBackground(const Listed& row);
+	void DrawTuning(const Listed& row);
+	void DrawRename(const Listed& row);
+	std::string PictureOf(int number, int card) const;
 	void DrawLighting();
 	void DrawHidden();
-	void DrawReplaced();
-	void DrawMenuStage();
-	void DrawMenuChoice(int number, const char* label);
-	void DrawLibrary();
-	void DrawEntry(const StageLibrary::Entry& entry);
 	void DrawCard(const StageLibrary::Entry& entry);
 	void DrawMusic(const StageLibrary::Entry& entry);
 
@@ -60,6 +89,15 @@ private:
 	std::vector<GameStages::Own> m_hidden;
 	std::vector<GameStages::Track> m_tracks;
 	std::vector<StageReplacements::Replacement> m_replaced;
+	std::vector<Listed> m_listed;
+	CoverArt m_art;
+	FilterMode m_filterMode = FilterMode::All;
+	char m_search[64] = {};
+	int m_selected = -1;
+	int m_renaming = -1;
+	int m_live = -1;
+	bool m_focusRename = false;
+	char m_rename[96] = {};
 	std::vector<StageThumbs::Card> m_thumbs;
 	std::vector<int> m_unlocked;
 	uint32_t m_revision = 0;

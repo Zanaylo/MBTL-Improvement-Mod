@@ -18,7 +18,6 @@
 
 namespace {
 
-namespace Chara = GameOffsets::Meter::Chara;
 namespace Dummy = GameOffsets::Dummy;
 
 struct LibraryEntry
@@ -238,13 +237,8 @@ uint32_t GetRecorderField(uintptr_t offset)
 
 void ClearAiFlags()
 {
-	const uint8_t off = 0;
-	for (int i = 0; i < 2; ++i)
-	{
-		const uintptr_t chara = Players::Chara(i);
-		if (chara != 0)
-			TryWrite(chara + Chara::kAiControlled, off);
-	}
+	for (int team = 0; team < Players::kTeams; ++team)
+		Players::TakeFromAi(team);
 }
 
 std::string ScriptsRoot()

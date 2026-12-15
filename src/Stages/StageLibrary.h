@@ -43,6 +43,7 @@ namespace StageLibrary
 	bool Show(int number, bool shown);
 	bool SetCard(int number, int card);
 	bool SetMusic(int number, int music);
+	bool Rename(int number, const std::string& name);
 
 	void DeleteFiles(int number);
 

@@ -14,6 +14,7 @@ namespace StageTable
 	int ListEntries();
 
 	uintptr_t RecordAt(int number);
+	uint8_t* ListReader();
 
 	const char* StatusText();
 }

@@ -7,8 +7,11 @@ A mod for MELTY BLOOD: TYPE LUMINA with an in-game window, built on the same des
 - **Hitbox viewer**, **Pause** and **Next frame** in offline matches.
 - **Stages** - install stages from UNDER NIGHT IN-BIRTH II, UNI[st], UNI[cl-r], UNI Exe:Late and DENGEKI BUNKO
   FIGHTING CLIMAX IGNITION, or a stage folder of your own, unhide the stages the game hides, and an optional
-  extension table of 127 stage numbers.
+  extension table of 127 stage numbers. Each stage, the game's included, has its own brightness, glow, size, camera,
+  fog, shadows and bloom.
 - **Music** - every track, your own OGG music, and rules that swap one track for another.
+- **Replay Assist** - take over either side of an offline replay from its pause menu, retry from the same moment,
+  and then play the other side against your own inputs (Plus), as in UNDER NIGHT IN-BIRTH II.
 - **Online** - your palette reaches an opponent who also runs the mod, added stages are held back unless both
   sides have the same ones, and a connection log you can send with a netplay report.
 - **Performance** - frame pacing fixes and frame time metrics.

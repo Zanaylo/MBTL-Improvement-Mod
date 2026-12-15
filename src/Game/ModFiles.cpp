@@ -49,6 +49,7 @@ SRWLOCK g_filesLock = SRWLOCK_INIT;
 std::string g_root;
 FileCache g_cache;
 std::vector<IFileOverlay*> g_overlays;
+std::vector<IFileSource*> g_sources;
 
 SRWLOCK g_missedLock = SRWLOCK_INIT;
 std::unordered_set<std::string> g_missed;
@@ -314,6 +315,9 @@ void Rebuild()
 	for (const FileIndex::Map::value_type& entry : own.Entries())
 		built.Add(entry.first, entry.second);
 
+	for (const IFileSource* source : g_sources)
+		source->Contribute(built);
+
 	InterlockedExchange(&g_own, own.Count());
 
 	AcquireSRWLockExclusive(&g_filesLock);
@@ -407,6 +411,14 @@ void ModFiles::AddOverlay(IFileOverlay* overlay)
 	g_overlays.push_back(overlay);
 }
 
+void ModFiles::AddSource(IFileSource* source)
+{
+	if (source == nullptr)
+		return;
+
+	g_sources.push_back(source);
+}
+
 bool ModFiles::Find(const char* gamePath, std::string& out)
 {
 	return gamePath != nullptr && FindOnDisk(Normalise(gamePath), out);
@@ -414,6 +426,9 @@ bool ModFiles::Find(const char* gamePath, std::string& out)
 
 void ModFiles::Rescan()
 {
+	if (g_root.empty())
+		return;
+
 	g_stirred = false;
 
 	if (g_packsStirred)

@@ -11,6 +11,7 @@ public:
 protected:
 	void BeforeDraw() override;
 	void Draw() override;
+	void OnClosed() override;
 
 private:
 	StagesPanel m_panel;

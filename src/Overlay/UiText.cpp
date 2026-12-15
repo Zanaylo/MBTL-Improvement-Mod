@@ -60,3 +60,8 @@ void UiText::Good(const char* format, ...)
 	Wrapped(kGoodColour, format, arguments);
 	va_end(arguments);
 }
+
+ImVec4 UiText::GoodColour()
+{
+	return kGoodColour;
+}

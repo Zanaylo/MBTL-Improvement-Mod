@@ -110,6 +110,7 @@ void ConfigPanel::DrawMenusTab()
 void ConfigPanel::DrawGameplayTab()
 {
 	DrawScreenShakeOptions();
+	DrawStageOptions();
 	DrawStepOptions();
 	DrawRosterOptions();
 }
@@ -260,6 +261,17 @@ void ConfigPanel::DrawScreenShakeOptions()
 
 	if (!ScreenShake::IsAvailable())
 		UiText::Warn("%s", ScreenShake::StatusText());
+}
+
+void ConfigPanel::DrawStageOptions()
+{
+	ImGui::SeparatorText("Stages");
+
+	if (ImGui::Checkbox("Advanced stage options", &g_settings.advancedStages))
+		Settings::SaveBool("Stages", "AdvancedOptions", g_settings.advancedStages);
+
+	if (ImGui::IsItemHovered())
+		ImGui::SetTooltip("Shows \"Stage position and camera\" in the Stages window during a match.");
 }
 
 void ConfigPanel::DrawStepOptions()

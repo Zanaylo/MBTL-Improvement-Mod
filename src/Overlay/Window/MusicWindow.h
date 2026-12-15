@@ -1,7 +1,7 @@
 #pragma once
 
+#include "Overlay/Panels/MusicPanel.h"
 #include "Overlay/Window/IWindow.h"
-#include "Overlay/Window/MusicPanel.h"
 
 class MusicWindow : public IWindow
 {
@@ -11,6 +11,7 @@ public:
 protected:
 	void BeforeDraw() override;
 	void Draw() override;
+	void OnClosed() override;
 
 private:
 	MusicPanel m_panel;

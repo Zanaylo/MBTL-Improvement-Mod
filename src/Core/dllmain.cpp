@@ -26,9 +26,11 @@
 #include "Overlay/FrameMeterHud.h"
 #include "Overlay/Hud/HealthReadout.h"
 #include "Overlay/Hud/ProrationHud.h"
+#include "Overlay/Hud/TakeoverHud.h"
 #include "Overlay/WindowManager.h"
 #include "Palette/PaletteModule.h"
 #include "Performance/PerformanceModule.h"
+#include "Replay/ReplayModule.h"
 #include "Stages/StageTable.h"
 #include "Stages/StagesModule.h"
 #include "Training/TrainingModule.h"
@@ -169,6 +171,7 @@ void Stage_Overlay()
 	DeviceHooks::AddListener(FrameMeterHud::Listener());
 	DeviceHooks::AddListener(HealthReadout::Listener());
 	DeviceHooks::AddListener(ProrationHud::Listener());
+	DeviceHooks::AddListener(TakeoverHud::Listener());
 	DeviceHooks::AddListener(&WindowManager::GetInstance());
 	D3D9Hooks::Install();
 }
@@ -195,6 +198,7 @@ void Install()
 	RunStage("stages", StagesModule::Install);
 	RunStage("music", MusicModule::Install);
 	RunStage("training", TrainingModule::Install);
+	RunStage("replay", ReplayModule::Install);
 	RunStage("network", NetworkModule::Install);
 	RunStage("performance", PerformanceModule::Install);
 	RunStage("palettes", PaletteModule::Install);

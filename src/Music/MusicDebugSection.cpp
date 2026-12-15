@@ -2,6 +2,7 @@
 
 #include "Core/utils.h"
 #include "Music/BgmControl.h"
+#include "Music/BgmLibrary.h"
 #include "Music/BgmTable.h"
 #include "Music/BgmVolume.h"
 #include "Music/MusicAnchors.h"
@@ -59,8 +60,10 @@ void MusicDebugSection::Draw()
 		BgmTable::BaseVolume(), BgmVolume::IsHooked() ? "on" : "off");
 
 	ImGui::SeparatorText("Hook");
-	ImGui::Text("PlayBgm calls %ld, last asked %d, last played %d, held %d", BgmControl::CallCount(),
-		BgmControl::LastAsked(), BgmControl::LastPlayed(), BgmControl::HeldId());
+	ImGui::Text("PlayBgm calls %ld, last asked %d, last played %d, pinned %d", BgmControl::CallCount(),
+		BgmControl::GetLastRequested(), BgmControl::GetLastPlayed(), BgmControl::PinnedId());
+	ImGui::Text("Library: %s, window slot %d, bound %d", BgmLibrary::StatusText(), BgmLibrary::WindowSlot(),
+		BgmLibrary::BoundId());
 	ImGui::Text("Game thread %lu, Present thread %lu, UI requests run on %s", BgmControl::GameThread(),
 		BgmControl::PresentThread(), BgmControl::RunsOnPresent() ? "Present" : "the next PlayBgm");
 
@@ -68,9 +71,7 @@ void MusicDebugSection::Draw()
 	BgmControl::PendingText(pending, sizeof(pending));
 	ImGui::Text("Queue: %s", BgmControl::HasPending() ? pending : "empty");
 
-	char reason[192] = {};
-	BgmControl::ReasonText(reason, sizeof(reason));
-	ImGui::TextWrapped("Reason: %s", reason);
+	ImGui::TextWrapped("Reason: %s", BgmControl::ReasonText());
 
 	ImGui::SeparatorText("Resolved addresses");
 	DrawAnchors();

@@ -7,7 +7,10 @@
 #include "Core/interfaces.h"
 #include "Core/logger.h"
 #include "D3D9/DeviceHooks.h"
+#include "D3D9/TextureGraveyard.h"
 #include "Game/Menus/ButtonPrompts.h"
+#include "Overlay/Framework/DropRouter.h"
+#include "Overlay/Framework/FileDrop.h"
 #include "Overlay/HotkeyActions.h"
 #include "Overlay/Hud/Toast.h"
 #include "Overlay/NotificationBar.h"
@@ -199,6 +202,7 @@ bool WindowManager::Initialize(HWND window, IDirect3DDevice9* device)
 	m_container = std::make_unique<WindowContainer>();
 
 	InstallWindowProc(window);
+	FileDrop::Attach(window);
 	ProcessTuning::SetWindow(window);
 
 	m_hasFocus = GetForegroundWindow() == window;
@@ -266,6 +270,12 @@ LRESULT WindowManager::HandleWindowMessage(HWND window, UINT message, WPARAM wPa
 
 	if (!m_initialized)
 		return 0;
+
+	if (FileDrop::Handle(message, wParam))
+	{
+		outHandled = true;
+		return 0;
+	}
 
 	if (m_interactive)
 		ImGui_ImplWin32_WndProcHandler(window, message, wParam,
@@ -447,6 +457,7 @@ void WindowManager::Render()
 	ImGui::NewFrame();
 
 	KeyboardCapture::DecayKeyCapture();
+	DropRouter::Dispatch();
 
 	if (horizontalTraining)
 		TrainingMenu::DrawHorizontalOverlay();
@@ -461,11 +472,13 @@ void WindowManager::Render()
 
 	ImGui::Render();
 
-	if (FAILED(m_device->BeginScene()))
-		return;
+	if (SUCCEEDED(m_device->BeginScene()))
+	{
+		ImGui_ImplDX9_RenderDrawData(ImGui::GetDrawData());
+		m_device->EndScene();
+	}
 
-	ImGui_ImplDX9_RenderDrawData(ImGui::GetDrawData());
-	m_device->EndScene();
+	TextureGraveyard::AfterRender();
 }
 
 void WindowManager::OpenUpdateNotifier()

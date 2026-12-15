@@ -48,3 +48,14 @@ uintptr_t Players::Chara(int team)
 
 	return TryRead(chara + Meter::Chara::kSide, side) && side == team ? chara : 0;
 }
+
+bool Players::TakeFromAi(int team)
+{
+	const uintptr_t chara = Chara(team);
+	uint8_t ai = 0;
+
+	if (chara == 0 || !TryRead(chara + Meter::Chara::kAiControlled, ai) || ai == 0)
+		return false;
+
+	return TryWrite<uint8_t>(chara + Meter::Chara::kAiControlled, 0);
+}

@@ -25,6 +25,7 @@ namespace StageImport
 	bool Restore(int number);
 
 	bool SetInGame(int number, bool inGame);
+	bool Rename(int number, const char* name);
 	bool Unlock(int number, bool unlocked);
 
 	void Update();

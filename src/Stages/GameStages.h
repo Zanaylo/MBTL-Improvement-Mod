@@ -11,6 +11,7 @@ namespace GameStages
 		bool listed;
 		bool selectDisabled;
 		std::string name;
+		int card;
 	};
 
 	struct Track

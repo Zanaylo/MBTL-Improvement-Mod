@@ -85,6 +85,9 @@ int Simulate(uint8_t* flags)
 {
 	int result = 0;
 
+	for (ITickListener* listener : g_tickListeners)
+		listener->BeforeBattleTick();
+
 	{
 		Profiler::Scope scope(Profiler::Section_TickGame);
 		result = oBattleUpdate(flags);

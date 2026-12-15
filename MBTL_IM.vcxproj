@@ -46,7 +46,7 @@
     <TargetName>dinput8</TargetName>
     <OutDir>$(SolutionDir)bin\$(Configuration)\</OutDir>
     <IntDir>$(SolutionDir)build\$(Configuration)\</IntDir>
-    <IncludePath>$(ProjectDir)src;$(ProjectDir)depends\imgui;$(ProjectDir)depends\imgui\backends;$(ProjectDir)depends\minhook\include;$(IncludePath)</IncludePath>
+    <IncludePath>$(ProjectDir)src;$(ProjectDir)depends\imgui;$(ProjectDir)depends\imgui\backends;$(ProjectDir)depends\minhook\include;$(ProjectDir)depends\minimp3;$(ProjectDir)depends\stb_image;$(ProjectDir)depends\vorbis\include;$(ProjectDir)depends\vorbis\vorbis;$(IncludePath)</IncludePath>
   </PropertyGroup>
 
   <PropertyGroup Label="Debugging">
@@ -124,7 +124,74 @@
     <ClCompile Include="depends\minhook\src\hde\hde64.c" />
     <ClCompile Include="depends\minhook\src\hook.c" />
     <ClCompile Include="depends\minhook\src\trampoline.c" />
+    <ClCompile Include="depends\vorbis\ogg\bitwise.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\ogg\framing.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\analysis.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\bitrate.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\block.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\codebook.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\envelope.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\floor0.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\floor1.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\info.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\lpc.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\lsp.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\mapping0.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\mdct.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\psy.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\registry.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\res0.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\sharedbook.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\smallft.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\synthesis.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\vorbisenc.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="depends\vorbis\vorbis\window.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
     <ClCompile Include="src\Core\AsyncFileDialog.cpp" />
+    <ClCompile Include="src\Core\BackgroundJob.cpp" />
     <ClCompile Include="src\Core\Compat.cpp" />
     <ClCompile Include="src\Core\crashdump.cpp" />
     <ClCompile Include="src\Core\DdsImage.cpp" />
@@ -132,6 +199,9 @@
     <ClCompile Include="src\Core\dllmain.cpp" />
     <ClCompile Include="src\Core\FileIndex.cpp" />
     <ClCompile Include="src\Core\Hotkeys.cpp" />
+    <ClCompile Include="src\Core\ImageDecode.cpp" />
+    <ClCompile Include="src\Core\ImageOps.cpp" />
+    <ClCompile Include="src\Core\IniStore.cpp" />
     <ClCompile Include="src\Core\interfaces.cpp" />
     <ClCompile Include="src\Core\Json.cpp" />
     <ClCompile Include="src\Core\KeyBind.cpp" />
@@ -145,7 +215,9 @@
     <ClCompile Include="src\Core\Profiler.cpp" />
     <ClCompile Include="src\Core\Settings.cpp" />
     <ClCompile Include="src\Core\TextEncoding.cpp" />
+    <ClCompile Include="src\Core\TextFile.cpp" />
     <ClCompile Include="src\Core\utils.cpp" />
+    <ClCompile Include="src\Core\WidePath.cpp" />
     <ClCompile Include="src\Core\ZipArchive.cpp" />
     <ClCompile Include="src\D3D9\D3D9Hooks.cpp" />
     <ClCompile Include="src\D3D9\D3D9Proxy.cpp" />
@@ -166,6 +238,7 @@
     <ClCompile Include="src\D3D9\Post\UpscaleFilter.cpp" />
     <ClCompile Include="src\D3D9\PresentTuning.cpp" />
     <ClCompile Include="src\D3D9\QuadRenderer.cpp" />
+    <ClCompile Include="src\D3D9\TextureGraveyard.cpp" />
     <ClCompile Include="src\Game\Anchors.cpp" />
     <ClCompile Include="src\Game\AssertSites.cpp" />
     <ClCompile Include="src\Game\CharacterIndexGuard.cpp" />
@@ -179,6 +252,7 @@
     <ClCompile Include="src\Game\GameText.cpp" />
     <ClCompile Include="src\Game\GameSound.cpp" />
     <ClCompile Include="src\Core\XInputPads.cpp" />
+    <ClCompile Include="src\Game\Menus\MenuItems.cpp" />
     <ClCompile Include="src\Game\Menus\TrainingPageOrder.cpp" />
     <ClCompile Include="src\Game\Menus\ButtonPrompts.cpp" />
     <ClCompile Include="src\Game\Menus\TrainingMenu.cpp" />
@@ -192,19 +266,39 @@
     <ClCompile Include="src\Hooks\CodePatch.cpp" />
     <ClCompile Include="src\Hooks\HookManager.cpp" />
     <ClCompile Include="src\Hooks\ImageScanner.cpp" />
+    <ClCompile Include="src\Music\AudioFile.cpp" />
     <ClCompile Include="src\Music\BgmCatalog.cpp" />
     <ClCompile Include="src\Music\BgmControl.cpp" />
+    <ClCompile Include="src\Music\BgmLibrary.cpp" />
     <ClCompile Include="src\Music\BgmNames.cpp" />
     <ClCompile Include="src\Music\BgmRules.cpp" />
-    <ClCompile Include="src\Music\BgmShuffle.cpp" />
     <ClCompile Include="src\Music\BgmTable.cpp" />
-    <ClCompile Include="src\Music\BgmTextOverlay.cpp" />
+    <ClCompile Include="src\Music\BgmThemes.cpp" />
     <ClCompile Include="src\Music\BgmVolume.cpp" />
+    <ClCompile Include="src\Music\CoverPaths.cpp" />
+    <ClCompile Include="src\Music\LegacyTracks.cpp" />
+    <ClCompile Include="src\Music\LibraryRemap.cpp" />
+    <ClCompile Include="src\Music\MusicAlbums.cpp" />
     <ClCompile Include="src\Music\MusicAnchors.cpp" />
+    <ClCompile Include="src\Music\MusicCovers.cpp" />
     <ClCompile Include="src\Music\MusicDebugSection.cpp" />
     <ClCompile Include="src\Music\MusicIni.cpp" />
     <ClCompile Include="src\Music\MusicModule.cpp" />
-    <ClCompile Include="src\Music\UserTracks.cpp" />
+    <ClCompile Include="src\Music\MusicRefresh.cpp" />
+    <ClCompile Include="src\Music\OggReader.cpp" />
+    <ClCompile Include="src\Music\OggWriter.cpp" />
+    <ClCompile Include="src\Music\OstCoverFetch.cpp" />
+    <ClCompile Include="src\Music\OstCovers.cpp" />
+    <ClCompile Include="src\Music\OstImport.cpp" />
+    <ClCompile Include="src\Music\OstPac.cpp" />
+    <ClCompile Include="src\Music\OstSources.cpp" />
+    <ClCompile Include="src\Music\OstUniNames.cpp" />
+    <ClCompile Include="src\Music\SoundpackEdit.cpp" />
+    <ClCompile Include="src\Music\SoundpackPack.cpp" />
+    <ClCompile Include="src\Music\SoundpackTransfer.cpp" />
+    <ClCompile Include="src\Music\ThemeFile.cpp" />
+    <ClCompile Include="src\Music\UserMusic.cpp" />
+    <ClCompile Include="src\Music\UserMusicFiles.cpp" />
     <ClCompile Include="src\Network\GgpoLayout.cpp" />
     <ClCompile Include="src\Network\LobbyWatch.cpp" />
     <ClCompile Include="src\Network\ModChannel.cpp" />
@@ -225,22 +319,33 @@
     <ClCompile Include="src\Overlay\Debug\CoreDebugSections.cpp" />
     <ClCompile Include="src\Overlay\Debug\DebugSection.cpp" />
     <ClCompile Include="src\Overlay\FrameMeterHud.cpp" />
+    <ClCompile Include="src\Overlay\Framework\DropRouter.cpp" />
+    <ClCompile Include="src\Overlay\Framework\DropRouting.cpp" />
+    <ClCompile Include="src\Overlay\Framework\FileDrop.cpp" />
     <ClCompile Include="src\Overlay\Guides\GuideImGui.cpp" />
     <ClCompile Include="src\Overlay\Guides\HitboxLegend.cpp" />
     <ClCompile Include="src\Overlay\HotkeyActions.cpp" />
     <ClCompile Include="src\Overlay\Hud\HealthReadout.cpp" />
     <ClCompile Include="src\Overlay\Hud\ProrationHud.cpp" />
+    <ClCompile Include="src\Overlay\Hud\TakeoverHud.cpp" />
     <ClCompile Include="src\Overlay\Hud\Toast.cpp" />
     <ClCompile Include="src\Overlay\Hud\ToastQueue.cpp" />
     <ClCompile Include="src\Overlay\Native\SaveStateMenuItems.cpp" />
     <ClCompile Include="src\Overlay\Native\TrainingMenuItems.cpp" />
     <ClCompile Include="src\Overlay\NotificationBar.cpp" />
     <ClCompile Include="src\Overlay\OverlayFont.cpp" />
+    <ClCompile Include="src\Overlay\Panels\CoverPicker.cpp" />
+    <ClCompile Include="src\Overlay\Panels\JukeboxView.cpp" />
+    <ClCompile Include="src\Overlay\Panels\MusicPanel.cpp" />
+    <ClCompile Include="src\Overlay\Panels\StageTuning.cpp" />
     <ClCompile Include="src\Overlay\Panels\TrainingPanel.cpp" />
     <ClCompile Include="src\Overlay\UiScale.cpp" />
     <ClCompile Include="src\Overlay\UiText.cpp" />
     <ClCompile Include="src\Overlay\Widgets\BoldText.cpp" />
     <ClCompile Include="src\Overlay\Widgets\Cards.cpp" />
+    <ClCompile Include="src\Overlay\Widgets\CoverArt.cpp" />
+    <ClCompile Include="src\Overlay\Widgets\ImageCache.cpp" />
+    <ClCompile Include="src\Overlay\Widgets\ListRow.cpp" />
     <ClCompile Include="src\Overlay\Widgets\ModStyle.cpp" />
     <ClCompile Include="src\Overlay\Window\ConfigPanel.cpp" />
     <ClCompile Include="src\Overlay\Window\DebugWindow.cpp" />
@@ -255,11 +360,11 @@
     <ClCompile Include="src\Overlay\Window\MainWindow.cpp" />
     <ClCompile Include="src\Overlay\Window\ModsPanel.cpp" />
     <ClCompile Include="src\Overlay\Window\ModsWindow.cpp" />
-    <ClCompile Include="src\Overlay\Window\MusicPanel.cpp" />
     <ClCompile Include="src\Overlay\Window\MusicWindow.cpp" />
     <ClCompile Include="src\Overlay\Window\PaletteWindow.cpp" />
     <ClCompile Include="src\Overlay\Window\PerformanceWindow.cpp" />
     <ClCompile Include="src\Overlay\Window\PlayerControlWindow.cpp" />
+    <ClCompile Include="src\Overlay\Window\StageFieldsWindow.cpp" />
     <ClCompile Include="src\Overlay\Window\StagesPanel.cpp" />
     <ClCompile Include="src\Overlay\Window\StagesWindow.cpp" />
     <ClCompile Include="src\Overlay\Window\UpdateNotifierWindow.cpp" />
@@ -292,9 +397,21 @@
     <ClCompile Include="src\Performance\PumpWait.cpp" />
     <ClCompile Include="src\Performance\RenderMap.cpp" />
     <ClCompile Include="src\Performance\StageColor.cpp" />
+    <ClCompile Include="src\Replay\InputTake.cpp" />
+    <ClCompile Include="src\Replay\ReplayDebugSection.cpp" />
+    <ClCompile Include="src\Replay\ReplayMap.cpp" />
+    <ClCompile Include="src\Replay\ReplayModule.cpp" />
+    <ClCompile Include="src\Replay\ReplayPlayback.cpp" />
+    <ClCompile Include="src\Replay\ReplaySnapshot.cpp" />
+    <ClCompile Include="src\Replay\ReplayTakeover.cpp" />
+    <ClCompile Include="src\Replay\TakeoverMenu.cpp" />
+    <ClCompile Include="src\Replay\TakeoverPads.cpp" />
+    <ClCompile Include="src\Replay\TakeoverPauseMenu.cpp" />
+    <ClCompile Include="src\Replay\TakeoverSession.cpp" />
     <ClCompile Include="src\Stages\BgListText.cpp" />
     <ClCompile Include="src\Stages\BgObjectFix.cpp" />
     <ClCompile Include="src\Stages\CharacterLight.cpp" />
+    <ClCompile Include="src\Stages\CurrentStage.cpp" />
     <ClCompile Include="src\Stages\FbGameFolder.cpp" />
     <ClCompile Include="src\Stages\FbxAscii.cpp" />
     <ClCompile Include="src\Stages\FbxExLocal.cpp" />
@@ -307,6 +424,11 @@
     <ClCompile Include="src\Stages\StageArchive.cpp" />
     <ClCompile Include="src\Stages\StageBloom.cpp" />
     <ClCompile Include="src\Stages\StageCardArt.cpp" />
+    <ClCompile Include="src\Stages\StageCardCells.cpp" />
+    <ClCompile Include="src\Stages\StageCardPictures.cpp" />
+    <ClCompile Include="src\Stages\StageColour.cpp" />
+    <ClCompile Include="src\Stages\StageEffects.cpp" />
+    <ClCompile Include="src\Stages\StageFields.cpp" />
     <ClCompile Include="src\Stages\StageIcons.cpp" />
     <ClCompile Include="src\Stages\StageCards.cpp" />
     <ClCompile Include="src\Stages\StageEntry.cpp" />
@@ -321,6 +443,8 @@
     <ClCompile Include="src\Stages\StageReplacements.cpp" />
     <ClCompile Include="src\Stages\StageRevision.cpp" />
     <ClCompile Include="src\Stages\StagesDebugSection.cpp" />
+    <ClCompile Include="src\Stages\StageSettings.cpp" />
+    <ClCompile Include="src\Stages\StageShaderText.cpp" />
     <ClCompile Include="src\Stages\StagesModule.cpp" />
     <ClCompile Include="src\Stages\StageTable.cpp" />
     <ClCompile Include="src\Stages\StageThumbs.cpp" />
@@ -373,14 +497,21 @@
     <ClInclude Include="depends\minhook\src\hde\table32.h" />
     <ClInclude Include="depends\minhook\src\hde\table64.h" />
     <ClInclude Include="depends\minhook\src\trampoline.h" />
+    <ClInclude Include="depends\minimp3\minimp3.h" />
+    <ClInclude Include="depends\minimp3\minimp3_ex.h" />
     <ClInclude Include="src\Core\AsyncFileDialog.h" />
+    <ClInclude Include="src\Core\BackgroundJob.h" />
+    <ClInclude Include="src\Core\BgraImage.h" />
     <ClInclude Include="src\Core\Compat.h" />
     <ClInclude Include="src\Core\crashdump.h" />
     <ClInclude Include="src\Core\DdsImage.h" />
     <ClInclude Include="src\Core\Deflate.h" />
     <ClInclude Include="src\Core\FileIndex.h" />
     <ClInclude Include="src\Core\Hotkeys.h" />
+    <ClInclude Include="src\Core\ImageDecode.h" />
+    <ClInclude Include="src\Core\ImageOps.h" />
     <ClInclude Include="src\Core\info.h" />
+    <ClInclude Include="src\Core\IniStore.h" />
     <ClInclude Include="src\Core\interfaces.h" />
     <ClInclude Include="src\Core\Json.h" />
     <ClInclude Include="src\Core\KeyBind.h" />
@@ -395,7 +526,9 @@
     <ClInclude Include="src\Core\settings.def" />
     <ClInclude Include="src\Core\Settings.h" />
     <ClInclude Include="src\Core\TextEncoding.h" />
+    <ClInclude Include="src\Core\TextFile.h" />
     <ClInclude Include="src\Core\utils.h" />
+    <ClInclude Include="src\Core\WidePath.h" />
     <ClInclude Include="src\Core\ZipArchive.h" />
     <ClInclude Include="src\D3D9\D3D9Hooks.h" />
     <ClInclude Include="src\D3D9\D3D9Proxy.h" />
@@ -428,11 +561,13 @@
     <ClInclude Include="src\D3D9\Post\UpscaleFilter.h" />
     <ClInclude Include="src\D3D9\PresentTuning.h" />
     <ClInclude Include="src\D3D9\QuadRenderer.h" />
+    <ClInclude Include="src\D3D9\TextureGraveyard.h" />
     <ClInclude Include="src\Game\Anchors.h" />
     <ClInclude Include="src\Game\AssertSites.h" />
     <ClInclude Include="src\Game\CharacterIndexGuard.h" />
     <ClInclude Include="src\Game\FileCache.h" />
     <ClInclude Include="src\Game\FileOverlay.h" />
+    <ClInclude Include="src\Game\FileSource.h" />
     <ClInclude Include="src\Game\GameAssets.h" />
     <ClInclude Include="src\Game\GameAsserts.h" />
     <ClInclude Include="src\Game\GameOffsets.h" />
@@ -443,6 +578,7 @@
     <ClInclude Include="src\Game\GameText.h" />
     <ClInclude Include="src\Game\GameSound.h" />
     <ClInclude Include="src\Core\XInputPads.h" />
+    <ClInclude Include="src\Game\Menus\MenuItems.h" />
     <ClInclude Include="src\Game\Menus\TrainingPageOrder.h" />
     <ClInclude Include="src\Game\Menus\ButtonPrompts.h" />
     <ClInclude Include="src\Game\Menus\TrainingMenu.h" />
@@ -456,19 +592,48 @@
     <ClInclude Include="src\Hooks\CodePatch.h" />
     <ClInclude Include="src\Hooks\HookManager.h" />
     <ClInclude Include="src\Hooks\ImageScanner.h" />
+    <ClInclude Include="src\Music\AudioFile.h" />
     <ClInclude Include="src\Music\BgmCatalog.h" />
     <ClInclude Include="src\Music\BgmControl.h" />
+    <ClInclude Include="src\Music\BgmLibrary.h" />
     <ClInclude Include="src\Music\BgmNames.h" />
     <ClInclude Include="src\Music\BgmRules.h" />
-    <ClInclude Include="src\Music\BgmShuffle.h" />
     <ClInclude Include="src\Music\BgmTable.h" />
-    <ClInclude Include="src\Music\BgmTextOverlay.h" />
+    <ClInclude Include="src\Music\BgmThemes.h" />
+    <ClInclude Include="src\Music\BgmTitles.inc" />
     <ClInclude Include="src\Music\BgmVolume.h" />
+    <ClInclude Include="src\Music\CoverPaths.h" />
+    <ClInclude Include="src\Music\LegacyTracks.h" />
+    <ClInclude Include="src\Music\LibraryRemap.h" />
+    <ClInclude Include="src\Music\MusicAlbums.h" />
     <ClInclude Include="src\Music\MusicAnchors.h" />
+    <ClInclude Include="src\Music\MusicCovers.h" />
     <ClInclude Include="src\Music\MusicDebugSection.h" />
     <ClInclude Include="src\Music\MusicIni.h" />
     <ClInclude Include="src\Music\MusicModule.h" />
-    <ClInclude Include="src\Music\UserTracks.h" />
+    <ClInclude Include="src\Music\MusicRefresh.h" />
+    <ClInclude Include="src\Music\OggReader.h" />
+    <ClInclude Include="src\Music\OggWriter.h" />
+    <ClInclude Include="src\Music\OstCoverFetch.h" />
+    <ClInclude Include="src\Music\OstCovers.h" />
+    <ClInclude Include="src\Music\OstDfciScenes.inc" />
+    <ClInclude Include="src\Music\OstDfciTracks.inc" />
+    <ClInclude Include="src\Music\OstImport.h" />
+    <ClInclude Include="src\Music\OstMbaaScenes.inc" />
+    <ClInclude Include="src\Music\OstMbaaTracks.inc" />
+    <ClInclude Include="src\Music\OstPac.h" />
+    <ClInclude Include="src\Music\OstSources.h" />
+    <ClInclude Include="src\Music\OstUni2Titles.inc" />
+    <ClInclude Include="src\Music\OstUniNames.h" />
+    <ClInclude Include="src\Music\OstUniScenes.inc" />
+    <ClInclude Include="src\Music\OstUniTracks.inc" />
+    <ClInclude Include="src\Music\PcmSink.h" />
+    <ClInclude Include="src\Music\SoundpackEdit.h" />
+    <ClInclude Include="src\Music\SoundpackPack.h" />
+    <ClInclude Include="src\Music\SoundpackTransfer.h" />
+    <ClInclude Include="src\Music\ThemeFile.h" />
+    <ClInclude Include="src\Music\UserMusic.h" />
+    <ClInclude Include="src\Music\UserMusicFiles.h" />
     <ClInclude Include="src\Network\GgpoLayout.h" />
     <ClInclude Include="src\Network\LobbyWatch.h" />
     <ClInclude Include="src\Network\ModChannel.h" />
@@ -489,23 +654,34 @@
     <ClInclude Include="src\Overlay\Debug\CoreDebugSections.h" />
     <ClInclude Include="src\Overlay\Debug\DebugSection.h" />
     <ClInclude Include="src\Overlay\FrameMeterHud.h" />
+    <ClInclude Include="src\Overlay\Framework\DropRouter.h" />
+    <ClInclude Include="src\Overlay\Framework\DropRouting.h" />
+    <ClInclude Include="src\Overlay\Framework\FileDrop.h" />
     <ClInclude Include="src\Overlay\Guides\GuideContent.h" />
     <ClInclude Include="src\Overlay\Guides\GuideImGui.h" />
     <ClInclude Include="src\Overlay\Guides\HitboxLegend.h" />
     <ClInclude Include="src\Overlay\HotkeyActions.h" />
     <ClInclude Include="src\Overlay\Hud\HealthReadout.h" />
     <ClInclude Include="src\Overlay\Hud\ProrationHud.h" />
+    <ClInclude Include="src\Overlay\Hud\TakeoverHud.h" />
     <ClInclude Include="src\Overlay\Hud\Toast.h" />
     <ClInclude Include="src\Overlay\Hud\ToastQueue.h" />
     <ClInclude Include="src\Overlay\Native\SaveStateMenuItems.h" />
     <ClInclude Include="src\Overlay\Native\TrainingMenuItems.h" />
     <ClInclude Include="src\Overlay\NotificationBar.h" />
     <ClInclude Include="src\Overlay\OverlayFont.h" />
+    <ClInclude Include="src\Overlay\Panels\CoverPicker.h" />
+    <ClInclude Include="src\Overlay\Panels\JukeboxView.h" />
+    <ClInclude Include="src\Overlay\Panels\MusicPanel.h" />
+    <ClInclude Include="src\Overlay\Panels\StageTuning.h" />
     <ClInclude Include="src\Overlay\Panels\TrainingPanel.h" />
     <ClInclude Include="src\Overlay\UiScale.h" />
     <ClInclude Include="src\Overlay\UiText.h" />
     <ClInclude Include="src\Overlay\Widgets\BoldText.h" />
     <ClInclude Include="src\Overlay\Widgets\Cards.h" />
+    <ClInclude Include="src\Overlay\Widgets\CoverArt.h" />
+    <ClInclude Include="src\Overlay\Widgets\ImageCache.h" />
+    <ClInclude Include="src\Overlay\Widgets\ListRow.h" />
     <ClInclude Include="src\Overlay\Widgets\ModStyle.h" />
     <ClInclude Include="src\Overlay\Window\ConfigPanel.h" />
     <ClInclude Include="src\Overlay\Window\DebugWindow.h" />
@@ -520,11 +696,11 @@
     <ClInclude Include="src\Overlay\Window\MainWindow.h" />
     <ClInclude Include="src\Overlay\Window\ModsPanel.h" />
     <ClInclude Include="src\Overlay\Window\ModsWindow.h" />
-    <ClInclude Include="src\Overlay\Window\MusicPanel.h" />
     <ClInclude Include="src\Overlay\Window\MusicWindow.h" />
     <ClInclude Include="src\Overlay\Window\PaletteWindow.h" />
     <ClInclude Include="src\Overlay\Window\PerformanceWindow.h" />
     <ClInclude Include="src\Overlay\Window\PlayerControlWindow.h" />
+    <ClInclude Include="src\Overlay\Window\StageFieldsWindow.h" />
     <ClInclude Include="src\Overlay\Window\StagesPanel.h" />
     <ClInclude Include="src\Overlay\Window\StagesWindow.h" />
     <ClInclude Include="src\Overlay\Window\UpdateNotifierWindow.h" />
@@ -558,9 +734,22 @@
     <ClInclude Include="src\Performance\PumpWait.h" />
     <ClInclude Include="src\Performance\RenderMap.h" />
     <ClInclude Include="src\Performance\StageColor.h" />
+    <ClInclude Include="src\Replay\InputTake.h" />
+    <ClInclude Include="src\Replay\ReplayDebugSection.h" />
+    <ClInclude Include="src\Replay\ReplayMap.h" />
+    <ClInclude Include="src\Replay\ReplayMemory.h" />
+    <ClInclude Include="src\Replay\ReplayModule.h" />
+    <ClInclude Include="src\Replay\ReplayPlayback.h" />
+    <ClInclude Include="src\Replay\ReplaySnapshot.h" />
+    <ClInclude Include="src\Replay\ReplayTakeover.h" />
+    <ClInclude Include="src\Replay\TakeoverMenu.h" />
+    <ClInclude Include="src\Replay\TakeoverPads.h" />
+    <ClInclude Include="src\Replay\TakeoverPauseMenu.h" />
+    <ClInclude Include="src\Replay\TakeoverSession.h" />
     <ClInclude Include="src\Stages\BgListText.h" />
     <ClInclude Include="src\Stages\BgObjectFix.h" />
     <ClInclude Include="src\Stages\CharacterLight.h" />
+    <ClInclude Include="src\Stages\CurrentStage.h" />
     <ClInclude Include="src\Stages\FbGameFolder.h" />
     <ClInclude Include="src\Stages\FbxAscii.h" />
     <ClInclude Include="src\Stages\FbxExLocal.h" />
@@ -574,6 +763,11 @@
     <ClInclude Include="src\Stages\StageArchive.h" />
     <ClInclude Include="src\Stages\StageBloom.h" />
     <ClInclude Include="src\Stages\StageCardArt.h" />
+    <ClInclude Include="src\Stages\StageCardCells.h" />
+    <ClInclude Include="src\Stages\StageCardPictures.h" />
+    <ClInclude Include="src\Stages\StageColour.h" />
+    <ClInclude Include="src\Stages\StageEffects.h" />
+    <ClInclude Include="src\Stages\StageFields.h" />
     <ClInclude Include="src\Stages\StageIcons.h" />
     <ClInclude Include="src\Stages\StageCards.h" />
     <ClInclude Include="src\Stages\StageEntry.h" />
@@ -588,6 +782,8 @@
     <ClInclude Include="src\Stages\StageReplacements.h" />
     <ClInclude Include="src\Stages\StageRevision.h" />
     <ClInclude Include="src\Stages\StagesDebugSection.h" />
+    <ClInclude Include="src\Stages\StageSettings.h" />
+    <ClInclude Include="src\Stages\StageShaderText.h" />
     <ClInclude Include="src\Stages\StagesModule.h" />
     <ClInclude Include="src\Stages\StageTable.h" />
     <ClInclude Include="src\Stages\StageThumbs.h" />

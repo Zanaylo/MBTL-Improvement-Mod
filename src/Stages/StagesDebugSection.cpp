@@ -3,6 +3,8 @@
 #include "Overlay/UiText.h"
 #include "Stages/GameStages.h"
 #include "Stages/HiddenStages.h"
+#include "Stages/StageEffects.h"
+#include "Stages/StageFields.h"
 #include "Stages/StageLibrary.h"
 #include "Stages/StageOverlays.h"
 #include "Stages/StagePictures.h"
@@ -105,6 +107,9 @@ void StagesDebugSection::DrawNumbers()
 	ImGui::Text("Unlocked hidden stages: %s", Joined(unlocked).c_str());
 	ImGui::Text("Stage table: %d numbers, %d list entries, %s", StageTable::Numbers(), StageTable::ListEntries(),
 		StageTable::Lifted() ? "extended" : "normal");
+	ImGui::Text("Stage values: %s", StageFields::IsAvailable() ? "ready" : StageFields::StatusText());
+	ImGui::Text("Stage colour: %s, glow %s, %lu additive model(s) drawn", StageEffects::IsAvailable() ? "ready" :
+		StageEffects::StatusText(), StageEffects::GlowAvailable() ? "ready" : "not available", StageEffects::AdditiveDraws());
 	ImGui::Text("Picker: %d of %d slots used, %d by the game", StagePicker::Used(), StagePicker::Capacity(),
 		StagePicker::GameEntries());
 }

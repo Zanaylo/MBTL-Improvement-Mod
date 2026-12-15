@@ -1,12 +1,15 @@
 #include "Music/BgmControl.h"
 
 #include "Core/logger.h"
+#include "Game/SceneWatch.h"
 #include "Hooks/HookManager.h"
-#include "Music/BgmNames.h"
+#include "Music/BgmCatalog.h"
+#include "Music/BgmLibrary.h"
 #include "Music/BgmRules.h"
-#include "Music/BgmShuffle.h"
 #include "Music/BgmTable.h"
 #include "Music/BgmVolume.h"
+#include "Music/LibraryRemap.h"
+#include "Training/GameState.h"
 
 #include <windows.h>
 
@@ -26,6 +29,7 @@ enum Playback
 	Playback_Play,
 	Playback_Stop,
 	Playback_Release,
+	Playback_Reshuffle,
 };
 
 struct Pending
@@ -37,7 +41,8 @@ struct Pending
 
 constexpr long kUnknownThread = 0;
 constexpr int kNoTrack = BgmTable::kNoTrack;
-constexpr const char* kPlaybackNames[] = { "do nothing", "play", "stop", "let the game choose" };
+constexpr int kNothingPlayed = 0;
+constexpr const char* kPlaybackNames[] = { "do nothing", "play", "stop", "let the game choose", "draw again" };
 
 constexpr const char* kNotInstalled = "not started";
 constexpr const char* kNoPlay = "the music player was not found on this game version";
@@ -54,10 +59,15 @@ BgmCommand_t g_start = nullptr;
 bool g_hooked = false;
 std::atomic<const char*> g_status{ kNotInstalled };
 
-volatile long g_held = kNoTrack;
+volatile long g_pinned = kNoTrack;
+volatile long g_pinnedScene = static_cast<long>(SceneWatch::kNone);
+volatile long g_playing = kNoTrack;
+volatile long g_shuffleAsked = kNoTrack;
+volatile long g_shufflePick = kNoTrack;
 volatile long g_lastAsked = kNoTrack;
 volatile long g_lastPlayed = kNoTrack;
 volatile long g_calls = 0;
+bool g_inBattle = false;
 
 volatile long g_gameThread = kUnknownThread;
 volatile long g_presentThread = kUnknownThread;
@@ -150,6 +160,21 @@ void Explain(const char* format, ...)
 	ReleaseSRWLockExclusive(&g_reasonLock);
 }
 
+const char* SlotName(int id)
+{
+	const char* const name = BgmTable::DescribeSlot(id);
+	return name != nullptr && name[0] != '\0' ? name : "track";
+}
+
+int SlotOf(int id)
+{
+	if (!BgmLibrary::IsLibraryId(id))
+		return id;
+
+	const int slot = BgmLibrary::SlotOf(id);
+	return slot >= 0 ? slot : BgmLibrary::WindowSlot();
+}
+
 void Queue(Playback playback, int id)
 {
 	AcquireSRWLockExclusive(&g_pendingLock);
@@ -170,71 +195,120 @@ Pending TakePending()
 	return taken;
 }
 
+void Unpin()
+{
+	InterlockedExchange(&g_pinned, kNoTrack);
+}
+
+void Pin(int id)
+{
+	InterlockedExchange(&g_pinned, id);
+	InterlockedExchange(&g_pinnedScene, static_cast<long>(SceneWatch::Current()));
+}
+
+void ForgetDraw()
+{
+	InterlockedExchange(&g_shuffleAsked, kNoTrack);
+	InterlockedExchange(&g_shufflePick, kNoTrack);
+}
+
+int Shuffled(int asked)
+{
+	if (asked == g_shuffleAsked && g_shufflePick != kNoTrack)
+		return static_cast<int>(g_shufflePick);
+
+	const int picked = BgmCatalog::Pick(static_cast<int>(g_lastPlayed));
+
+	if (picked < 0)
+		return asked;
+
+	InterlockedExchange(&g_shuffleAsked, asked);
+	InterlockedExchange(&g_shufflePick, picked);
+	LOG("BgmControl: the randomizer drew %d for scene %d", picked, asked);
+	return picked;
+}
+
 int Choose(int asked)
 {
-	char askedName[64] = {};
-	BgmNames::Describe(asked, askedName, sizeof(askedName));
+	const int pinned = static_cast<int>(g_pinned);
 
-	const int held = static_cast<int>(g_held);
-
-	if (held != kNoTrack && BgmTable::IsPresent(held))
+	if (pinned != kNoTrack && !BgmCatalog::ShuffleEnabled())
 	{
-		Explain("your pick, played instead of %s", askedName);
-		return held;
+		Explain("your pick, held over the %s the game asked for", SlotName(asked));
+		return pinned;
 	}
 
-	const int ruled = BgmRules::Resolve(asked);
-
-	if (ruled != kNoTrack)
+	if (pinned != kNoTrack)
 	{
-		Explain("your rule, played instead of %s", askedName);
-		return ruled;
+		LOG("BgmControl: the randomizer is on, so your pick of %d is let go", pinned);
+		Unpin();
 	}
 
-	const int drawn = BgmShuffle::Pick(asked);
-
-	if (drawn != kNoTrack)
+	if (BgmCatalog::ShuffleEnabled())
 	{
-		Explain("the randomizer, played instead of %s", askedName);
-		return drawn;
+		Explain("the randomizer, over the %s the game asked for", SlotName(asked));
+		return Shuffled(asked);
 	}
 
-	Explain("the game's choice: %s", askedName);
-	return asked;
+	const int resolved = BgmRules::Resolve(asked, GameState::LoadedCharacter(0), GameState::LoadedCharacter(1));
+
+	if (resolved < 0)
+	{
+		Explain("MBTL's %s", SlotName(asked));
+		return asked;
+	}
+
+	Explain("a rule of yours on the %s", SlotName(asked));
+	return resolved;
+}
+
+int StartTrack(int id, int fallback)
+{
+	int slot = id;
+
+	if (BgmLibrary::IsLibraryId(id))
+		slot = BgmLibrary::Bind(id);
+
+	if (slot < 0)
+	{
+		LOG("BgmControl: %d could not be put in a slot, so %d plays instead", id, fallback);
+		return BgmTable::IsValidId(fallback) ? StartTrack(fallback, kNoTrack) : kNothingPlayed;
+	}
+
+	BgmVolume::ApplyToSlot(slot, id);
+	InterlockedExchange(&g_playing, id);
+	InterlockedExchange(&g_lastPlayed, id);
+	BgmVolume::SetCurrent(slot, id);
+
+	return oPlayBgm(slot);
 }
 
 void Restart(int id)
 {
 	g_stop();
-	BgmVolume::ApplyToSlot(id);
-	oPlayBgm(id);
-	InterlockedExchange(&g_lastPlayed, id);
+	StartTrack(id, static_cast<int>(g_lastAsked));
 	g_start();
 }
 
-void PlayHeld(int id)
+void PlayPinned(int id)
 {
-	if (!BgmTable::IsPresent(id))
-	{
-		LOG("BgmControl: %d has no track, so it is not played", id);
-		return;
-	}
-
-	InterlockedExchange(&g_held, id);
-	Explain("your pick, kept until you press Stop or Let the game choose");
+	Pin(id);
+	Explain("your pick, held until the screen changes or you let the game choose");
 	Restart(id);
 }
 
 void StopNow()
 {
-	InterlockedExchange(&g_held, kNoTrack);
+	Unpin();
+	InterlockedExchange(&g_playing, kNoTrack);
+	BgmVolume::SetCurrent(kNoTrack, kNoTrack);
 	g_stop();
 	Explain("you pressed Stop. Music comes back on the next screen");
 }
 
 void GiveBack()
 {
-	InterlockedExchange(&g_held, kNoTrack);
+	Unpin();
 
 	const int asked = static_cast<int>(g_lastAsked);
 
@@ -247,12 +321,32 @@ void GiveBack()
 	Restart(Choose(asked));
 }
 
+void DrawAgain()
+{
+	ForgetDraw();
+	GiveBack();
+}
+
+void ApplyVolume()
+{
+	const int id = BgmControl::Current();
+
+	if (id < 0)
+		return;
+
+	const int slot = SlotOf(id);
+
+	BgmVolume::ApplyToSlot(slot, id);
+	BgmVolume::SetCurrent(slot, id);
+	BgmVolume::ApplyNow();
+}
+
 void Execute(const Pending& pending)
 {
 	switch (pending.playback)
 	{
 	case Playback_Play:
-		PlayHeld(pending.id);
+		PlayPinned(pending.id);
 		break;
 	case Playback_Stop:
 		StopNow();
@@ -260,26 +354,35 @@ void Execute(const Pending& pending)
 	case Playback_Release:
 		GiveBack();
 		break;
+	case Playback_Reshuffle:
+		DrawAgain();
+		break;
 	default:
 		break;
 	}
 
 	if (pending.volume)
-		BgmVolume::ApplyNow();
+		ApplyVolume();
 }
 
 void Adopt(const Pending& pending)
 {
-	if (pending.playback == Playback_Play)
+	switch (pending.playback)
 	{
-		InterlockedExchange(&g_held, pending.id);
-		return;
+	case Playback_Play:
+		Pin(pending.id);
+		break;
+	case Playback_Reshuffle:
+		Unpin();
+		ForgetDraw();
+		break;
+	case Playback_Stop:
+	case Playback_Release:
+		Unpin();
+		break;
+	default:
+		break;
 	}
-
-	if (pending.playback == Playback_None)
-		return;
-
-	InterlockedExchange(&g_held, kNoTrack);
 }
 
 void AdoptQueued()
@@ -288,6 +391,35 @@ void AdoptQueued()
 		return;
 
 	Adopt(TakePending());
+}
+
+void ForgetDrawAfterBattle()
+{
+	const bool inBattle = GameState::IsBattleRunning();
+	const bool left = g_inBattle && !inBattle;
+
+	g_inBattle = inBattle;
+
+	if (!left || g_shufflePick == kNoTrack)
+		return;
+
+	LOG("BgmControl: the battle is over, so the next match draws a new track instead of %ld", g_shufflePick);
+	ForgetDraw();
+}
+
+void ReleaseOnSceneChange()
+{
+	if (g_pinned == kNoTrack)
+		return;
+
+	const uint32_t scene = SceneWatch::Current();
+
+	if (scene == SceneWatch::kNone || scene == static_cast<uint32_t>(g_pinnedScene))
+		return;
+
+	LOG("BgmControl: the screen changed, so your pick of %ld is let go", g_pinned);
+	Unpin();
+	BgmControl::Release();
 }
 
 int __fastcall HookedPlayBgm(int id)
@@ -302,11 +434,10 @@ int __fastcall HookedPlayBgm(int id)
 
 	const int chosen = Choose(id);
 
-	BgmVolume::ApplyToSlot(chosen);
-	InterlockedExchange(&g_lastPlayed, chosen);
-
-	LOG("BgmControl: the game asked for %d, playing %d", id, chosen);
-	return oPlayBgm(chosen);
+	LOG("BgmControl: the game asked for %d, playing %d (scene %u, mode %d/%d, teams %d vs %d)", id, chosen,
+		SceneWatch::Current(), GameState::Mode(), GameState::SubMode(), GameState::LoadedCharacter(0),
+		GameState::LoadedCharacter(1));
+	return StartTrack(chosen, id);
 }
 
 }
@@ -347,17 +478,32 @@ const char* BgmControl::StatusText()
 	return g_status;
 }
 
+const char* BgmControl::GetStatusText()
+{
+	return StatusText();
+}
+
 bool BgmControl::RunsOnPresent()
 {
 	return g_status == kOnPresent;
 }
 
-void BgmControl::Play(int id)
+bool BgmControl::Play(int id)
 {
-	if (!g_hooked || !BgmTable::IsPresent(id))
-		return;
+	if (!g_hooked || !BgmLibrary::IsPlayable(id))
+	{
+		LOG("BgmControl: Play(%d) refused, %s", id, g_hooked ? "there is no track behind that id" : "not hooked");
+		return false;
+	}
+
+	if (IsSuppressed())
+	{
+		LOG("BgmControl: Play(%d) refused, the game has BGM switched off", id);
+		return false;
+	}
 
 	Queue(Playback_Play, id);
+	return true;
 }
 
 void BgmControl::Stop()
@@ -376,14 +522,12 @@ void BgmControl::Release()
 	Queue(Playback_Release, kNoTrack);
 }
 
-void BgmControl::Redraw()
+void BgmControl::Reshuffle()
 {
-	BgmShuffle::Redraw();
-
-	if (g_held != kNoTrack)
+	if (!g_hooked)
 		return;
 
-	Release();
+	Queue(Playback_Reshuffle, kNoTrack);
 }
 
 void BgmControl::RefreshVolume()
@@ -406,23 +550,68 @@ void BgmControl::OnPresent()
 	if (g_presentThread == kUnknownThread)
 		NotePresentThread();
 
+	ForgetDrawAfterBattle();
+	ReleaseOnSceneChange();
+
 	if (!RunsOnPresent() || InterlockedExchange(&g_queued, 0) == 0)
 		return;
 
 	Execute(TakePending());
 }
 
-int BgmControl::HeldId()
+void BgmControl::Remap(const std::vector<std::string>& before, const std::vector<std::string>& after)
 {
-	return static_cast<int>(g_held);
+	const int first = BgmLibrary::kFirstId;
+
+	InterlockedExchange(&g_pinned, LibraryRemap::Id(static_cast<int>(g_pinned), before, after, first));
+	InterlockedExchange(&g_playing, LibraryRemap::Id(static_cast<int>(g_playing), before, after, first));
+	InterlockedExchange(&g_shufflePick, LibraryRemap::Id(static_cast<int>(g_shufflePick), before, after, first));
 }
 
-int BgmControl::LastAsked()
+bool BgmControl::IsPinned()
+{
+	return g_pinned != kNoTrack;
+}
+
+int BgmControl::PinnedId()
+{
+	return static_cast<int>(g_pinned);
+}
+
+int BgmControl::Current()
+{
+	const int loaded = BgmTable::Playing();
+
+	if (loaded == kNoTrack)
+		return kNoTrack;
+
+	const int playing = static_cast<int>(g_playing);
+
+	if (playing == kNoTrack || SlotOf(playing) != loaded)
+		return loaded;
+
+	if (BgmLibrary::IsLibraryId(playing) && BgmLibrary::BoundId() != playing)
+		return loaded;
+
+	return playing;
+}
+
+bool BgmControl::IsSuppressed()
+{
+	return BgmTable::IsMuted();
+}
+
+int BgmControl::GetCharacter(int side)
+{
+	return GameState::LoadedCharacter(side);
+}
+
+int BgmControl::GetLastRequested()
 {
 	return static_cast<int>(g_lastAsked);
 }
 
-int BgmControl::LastPlayed()
+int BgmControl::GetLastPlayed()
 {
 	return static_cast<int>(g_lastPlayed);
 }
@@ -432,11 +621,15 @@ long BgmControl::CallCount()
 	return static_cast<long>(g_calls);
 }
 
-void BgmControl::ReasonText(char* out, size_t size)
+const char* BgmControl::ReasonText()
 {
+	static char copy[sizeof(g_reason)] = {};
+
 	AcquireSRWLockShared(&g_reasonLock);
-	strncpy_s(out, size, g_reason, _TRUNCATE);
+	strncpy_s(copy, g_reason, _TRUNCATE);
 	ReleaseSRWLockShared(&g_reasonLock);
+
+	return copy;
 }
 
 bool BgmControl::HasPending()
@@ -454,7 +647,7 @@ void BgmControl::PendingText(char* out, size_t size)
 
 	if (pending.playback == Playback_Play)
 	{
-		sprintf_s(out, size, "Waiting to play %03d%s", pending.id, volume);
+		sprintf_s(out, size, "Waiting to play %d%s", pending.id, volume);
 		return;
 	}
 

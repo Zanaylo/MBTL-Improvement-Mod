@@ -433,6 +433,18 @@ bool StageLibrary::SetMusic(int number, int music)
 	});
 }
 
+bool StageLibrary::Rename(int number, const std::string& name)
+{
+	return Change(number, [&name](Entry& entry)
+	{
+		if (name.empty() || entry.name == name)
+			return false;
+
+		entry.name = name;
+		return true;
+	});
+}
+
 void StageLibrary::DeleteFiles(int number)
 {
 	const std::string folder = FolderOf(number);

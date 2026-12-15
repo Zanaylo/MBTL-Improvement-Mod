@@ -711,6 +711,19 @@ bool StageArchive::FieldSpan(const std::string& block, const char* key, size_t& 
 	return false;
 }
 
+std::string StageArchive::WithField(const std::string& block, const char* key, const std::string& value)
+{
+	const std::string quoted = "\"" + value + "\"";
+	size_t keyAt = 0;
+	size_t valueAt = 0;
+	size_t valueEnd = 0;
+
+	if (!FieldSpan(block, key, keyAt, valueAt, valueEnd))
+		return std::string(key) + " = " + quoted + "\r\n" + block;
+
+	return block.substr(0, valueAt) + quoted + block.substr(valueEnd);
+}
+
 bool StageArchive::Block(const std::string& bgList, const std::string& stage, std::string& out)
 {
 	const std::string named = "\"" + stage + "\"";

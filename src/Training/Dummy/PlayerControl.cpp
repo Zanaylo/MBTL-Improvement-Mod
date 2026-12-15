@@ -16,7 +16,6 @@
 namespace {
 
 namespace Battle = GameOffsets::Battle;
-namespace Chara = GameOffsets::Meter::Chara;
 namespace Dummy = GameOffsets::Dummy;
 namespace InputOff = GameOffsets::Input;
 
@@ -77,16 +76,6 @@ void SetEnemyStatus(uint32_t value)
 	const uintptr_t at = TrainingInputMap::Addresses().enemyStatus;
 	if (at != 0)
 		TryWrite(at, value);
-}
-
-void ClearAiFlag(int player)
-{
-	const uintptr_t chara = Players::Chara(player);
-	if (chara == 0)
-		return;
-
-	const uint8_t off = 0;
-	TryWrite(chara + Chara::kAiControlled, off);
 }
 
 bool AnythingDriving()
@@ -418,7 +407,7 @@ void PlayerControl::OnFrameUpdate()
 	if (g_mode != Mode_Mine || g_heldLever != 0 || g_heldButtons != 0 || g_tapFrames > 0 || IsScriptRunning(away))
 	{
 		SetEnemyStatus(Dummy::kEnemyStatusController);
-		ClearAiFlag(away);
+		Players::TakeFromAi(away);
 	}
 }
 

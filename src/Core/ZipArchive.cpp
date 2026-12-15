@@ -17,39 +17,6 @@ constexpr uint32_t kEndSignature = 0x06054b50;
 constexpr uint16_t kStored = 0;
 constexpr uint16_t kDeflated = 8;
 
-uint32_t g_crcTable[256];
-bool g_crcReady = false;
-
-void BuildCrcTable()
-{
-	if (g_crcReady)
-		return;
-
-	for (uint32_t i = 0; i < 256; ++i)
-	{
-		uint32_t value = i;
-
-		for (int bit = 0; bit < 8; ++bit)
-			value = (value & 1) != 0 ? 0xedb88320u ^ (value >> 1) : value >> 1;
-
-		g_crcTable[i] = value;
-	}
-
-	g_crcReady = true;
-}
-
-uint32_t Crc32(const uint8_t* data, size_t size)
-{
-	BuildCrcTable();
-
-	uint32_t crc = 0xffffffffu;
-
-	for (size_t i = 0; i < size; ++i)
-		crc = g_crcTable[(crc ^ data[i]) & 0xff] ^ (crc >> 8);
-
-	return crc ^ 0xffffffffu;
-}
-
 void Put16(std::vector<uint8_t>& out, uint16_t value)
 {
 	out.push_back(static_cast<uint8_t>(value & 0xff));
@@ -161,7 +128,7 @@ bool ZipArchive::Writer::Add(const std::string& name, const uint8_t* data, size_
 
 	Record record = {};
 	record.name = name;
-	record.crc = Crc32(data, size);
+	record.crc = Deflate::Crc32(data, size);
 	record.stored = static_cast<uint32_t>(packed.size());
 	record.plain = static_cast<uint32_t>(size);
 	record.offset = static_cast<uint32_t>(ftell(handle));

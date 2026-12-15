@@ -4,18 +4,23 @@
 
 namespace BgmVolume
 {
-	inline constexpr int kFullPercent = 100;
+	constexpr int kFullPercent = 100;
 
-	void Load();
 	void Install(uint8_t* setVolume);
 	bool IsHooked();
 
-	int Percent(int id);
-	void SetPercent(int id, int percent);
-	void ResetAll();
+	void Load();
 	void Save();
-	int CustomCount();
 
-	void ApplyToSlot(int id);
+	int Get(int id);
+	void Set(int id, int percent);
+	bool IsCustom(int id);
+	int CustomCount();
+	void ResetAll();
+
+	int EngineValue(int percent);
+
+	void ApplyToSlot(int slot, int id);
+	void SetCurrent(int slot, int id);
 	void ApplyNow();
 }

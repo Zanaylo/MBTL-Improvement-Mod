@@ -7,6 +7,7 @@
 #include "Game/GameOffsets.h"
 #include "Game/GameText.h"
 #include "Game/Menus/ButtonPrompts.h"
+#include "Game/Menus/MenuItems.h"
 #include "Game/Menus/TrainingPageOrder.h"
 #include "Hooks/HookManager.h"
 #include "Hooks/ImageScanner.h"
@@ -39,38 +40,7 @@ constexpr const char* kFooterPrompt =
 	"%DPAD_V%<kg_select> %DPAD_H%<kg_change> %L1%or%R1%<kg_move_category> %OK%<kg_confirm> "
 	"%CANCEL%or%START%<kg_return_to_battle>";
 
-struct MenuItem
-{
-	uint32_t head;
-	const char* word;
-	const char* info;
-	int id;
-	int type;
-	uint32_t colour;
-	int shown;
-	int maximum;
-	int gauge;
-	int current;
-	MenuItem** choicesBegin;
-	MenuItem** choicesEnd;
-	MenuItem** choicesCapacity;
-};
-
-static_assert(sizeof(MenuItem) == 0x34, "MBTL CTrainingMenu item is 0x34 bytes");
-
-struct GameVector
-{
-	void** begin;
-	void** end;
-	void** capacity;
-
-	int Count() const
-	{
-		return begin == nullptr || end < begin ? 0 : static_cast<int>(end - begin);
-	}
-};
-
-static_assert(sizeof(GameVector) == MenuOff::kVectorStride, "GameVector is 12 bytes");
+static_assert(sizeof(GameVector) == MenuOff::kVectorStride, "the menu vectors are 12 bytes apart");
 
 struct RowSnapshot
 {
@@ -104,7 +74,6 @@ using CloseFn = int(__fastcall*)(void* self, void* unused, int actionId);
 using MoveCursorFn = int(__fastcall*)(void* self, void* unused, int delta);
 using JumpCategoryFn = int(__fastcall*)(void* self, void* unused, int delta);
 using DrawFn = void(__cdecl*)();
-using PushItemFn = void(__fastcall*)(void* vec, void* unused, const MenuItem* item);
 using ReallocateFn = void*(__fastcall*)(void* vec, void* unused, void* where, const void* value);
 
 struct MenuAnchors
@@ -117,7 +86,7 @@ struct MenuAnchors
 	uint8_t* jumpCategoryFn = nullptr;
 	uint8_t* footerPromptFn = nullptr;
 	CloseFn closeFn = nullptr;
-	PushItemFn pushItemFn = nullptr;
+	MenuItems::Push_t pushItemFn = nullptr;
 	ReallocateFn reallocFn = nullptr;
 	uintptr_t instanceGlobal = 0;
 };
@@ -235,23 +204,9 @@ MenuItem* FindList(void* menu, int id)
 	return item;
 }
 
-MenuItem Blank()
-{
-	MenuItem item = {};
-	item.id = TrainingMenu::kNoValue;
-	item.colour = MenuOff::kDefaultColour;
-	item.shown = 1;
-	return item;
-}
-
 bool PushItem(GameVector& items, const MenuItem& item)
 {
-	if (g_anchors.pushItemFn == nullptr)
-		return false;
-
-	const int before = items.Count();
-	g_anchors.pushItemFn(&items, nullptr, &item);
-	return items.Count() == before + 1;
+	return MenuItems::Push(g_anchors.pushItemFn, items, item);
 }
 
 bool PushIndex(GameVector& vec, int index)
@@ -272,36 +227,12 @@ bool PushIndex(GameVector& vec, int index)
 
 bool AppendItem(GameVector& items, const TrainingMenu::ItemSpec& spec)
 {
-	const int wanted = spec.action ? 0 : spec.choiceCount;
-	const int count = wanted < TrainingMenu::kMaxChoices ? wanted : TrainingMenu::kMaxChoices;
-
-	MenuItem choices[TrainingMenu::kMaxChoices] = {};
-	MenuItem* pointers[TrainingMenu::kMaxChoices] = {};
-
-	for (int i = 0; i < count; ++i)
-	{
-		choices[i] = Blank();
-		choices[i].word = spec.choices[i];
-		choices[i].id = i;
-		pointers[i] = &choices[i];
-	}
-
-	MenuItem item = Blank();
-	item.word = spec.word;
-	item.info = spec.info;
-	item.id = spec.id;
-	item.type = spec.action ? MenuOff::kItemTypeAction : MenuOff::kItemTypeList;
-	item.current = spec.value >= 0 && spec.value < count ? spec.value : 0;
-	item.choicesBegin = count > 0 ? pointers : nullptr;
-	item.choicesEnd = count > 0 ? pointers + count : nullptr;
-	item.choicesCapacity = count > 0 ? pointers + count : nullptr;
-
-	return PushItem(items, item);
+	return MenuItems::Append(g_anchors.pushItemFn, items, spec);
 }
 
 bool AppendTitle(GameVector& items, const TrainingMenu::PageSpec& spec, int titleId)
 {
-	MenuItem title = Blank();
+	MenuItem title = MenuItems::Blank();
 	title.word = spec.title;
 	title.info = spec.info;
 	title.id = titleId;
@@ -993,7 +924,7 @@ bool ResolveAnchors()
 			if (pushFn != nullptr && reallocFn != nullptr)
 			{
 				g_anchors.buildFn = caller;
-				g_anchors.pushItemFn = reinterpret_cast<PushItemFn>(pushFn);
+				g_anchors.pushItemFn = reinterpret_cast<MenuItems::Push_t>(pushFn);
 				g_anchors.reallocFn = reinterpret_cast<ReallocateFn>(reallocFn);
 				break;
 			}
