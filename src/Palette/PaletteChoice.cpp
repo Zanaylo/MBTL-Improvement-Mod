@@ -8,6 +8,7 @@
 #include "Palette/PaletteFile.h"
 #include "Palette/PaletteLibrary.h"
 #include "Palette/PaletteOwner.h"
+#include "Palette/PalettePair.h"
 #include "Palette/PalettePaint.h"
 
 #include <windows.h>
@@ -18,7 +19,7 @@
 namespace {
 
 constexpr const char* kSection = "PaletteChoice";
-constexpr size_t kFileLength = PaletteFile::kNameLength + 8;
+constexpr size_t kFileLength = 128;
 
 char g_remembered[kFileLength] = {};
 
@@ -54,13 +55,56 @@ int WornIndex(int seat, int chara)
 	return -1;
 }
 
+void Strip(int seat)
+{
+	PalettePaint::Clear(seat);
+	EffectPaint::Clear(seat);
+	PaletteChoice::NoteBare(seat);
+
+	++g_seats[seat].generation;
+}
+
+bool FollowMain(int partnerSeat)
+{
+	const int partner = PaletteOwner::CharaNumber(partnerSeat);
+
+	if (PalettePair::IsCompanion(partner, PaletteChoice::WornFile(partnerSeat)))
+		Strip(partnerSeat);
+
+	if (PaletteChoice::Remembered(partner)[0] != '\0')
+		return false;
+
+	const int mainSeat = PaletteOwner::SeatOf(PaletteOwner::SideOf(partnerSeat), 0);
+	const char* const worn = PaletteChoice::WornFile(mainSeat);
+
+	if (!PalettePair::HasCompanion(PaletteOwner::CharaNumber(mainSeat), worn))
+		return false;
+
+	if (!PaletteChoice::Apply(partnerSeat, partner, PaletteFile::CompanionOf(worn).c_str()))
+		return false;
+
+	++g_seats[partnerSeat].generation;
+	return true;
+}
+
+void DressFromMain(int seat)
+{
+	if (FollowMain(seat))
+		g_seats[seat].dressedHere = true;
+}
+
 void Dress(int seat, int chara)
 {
 	char file[kFileLength] = {};
 	strncpy_s(file, PaletteChoice::Remembered(chara), _TRUNCATE);
 
 	if (file[0] == '\0')
+	{
+		if (PaletteOwner::MemberOf(seat) > 0)
+			DressFromMain(seat);
+
 		return;
+	}
 
 	if (!PaletteChoice::Apply(seat, chara, file))
 	{
@@ -72,6 +116,11 @@ void Dress(int seat, int chara)
 	++g_seats[seat].generation;
 	g_seats[seat].dressedHere = true;
 	LOG("palettes: %s on p%d is wearing '%s' again", Characters::Name(chara), PaletteOwner::SideOf(seat) + 1, file);
+
+	const int partnerSeat = PaletteOwner::PartnerSeat(seat);
+
+	if (partnerSeat >= 0 && g_seats[partnerSeat].tried)
+		DressFromMain(partnerSeat);
 }
 
 void Undress(int seat, int chara)
@@ -82,11 +131,7 @@ void Undress(int seat, int chara)
 	entry.tried = false;
 	entry.dressedHere = false;
 
-	PalettePaint::Clear(seat);
-	EffectPaint::Clear(seat);
-	PaletteChoice::NoteBare(seat);
-
-	++entry.generation;
+	Strip(seat);
 }
 
 void Follow(int seat)
@@ -139,7 +184,7 @@ const char* PaletteChoice::Remembered(int chara)
 
 void PaletteChoice::Remember(int chara, const char* file)
 {
-	if (chara < 0 || file == nullptr || file[0] == '\0')
+	if (chara < 0 || file == nullptr || file[0] == '\0' || PalettePair::IsCompanion(chara, file))
 		return;
 
 	Settings::SaveString(kSection, Characters::Name(chara), file);
@@ -158,7 +203,7 @@ bool PaletteChoice::Apply(int seat, int chara, const char* file)
 
 	const std::unique_ptr<PaletteFile::Content> content = std::make_unique<PaletteFile::Content>();
 
-	if (!PaletteFile::Load(PaletteLibrary::FolderFor(chara) + "\\" + file, *content))
+	if (!PaletteFile::Load(PaletteLibrary::PathOf(chara, file), *content))
 		return false;
 
 	PalettePaint::Clear(seat);
@@ -191,6 +236,7 @@ bool PaletteChoice::Wear(int seat, const char* file)
 	g_seats[seat].tried = true;
 	++g_seats[seat].generation;
 
+	DressPartner(seat);
 	return true;
 }
 
@@ -199,14 +245,38 @@ void PaletteChoice::Bare(int seat)
 	if (!Valid(seat))
 		return;
 
-	PalettePaint::Clear(seat);
-	EffectPaint::Clear(seat);
-
 	Forget(PaletteOwner::CharaNumber(seat));
-	NoteBare(seat);
+	Strip(seat);
 
 	g_seats[seat].tried = true;
-	++g_seats[seat].generation;
+	DressPartner(seat);
+}
+
+void PaletteChoice::DressPartner(int seat)
+{
+	const int partnerSeat = PaletteOwner::PartnerSeat(seat);
+
+	if (partnerSeat < 0)
+		return;
+
+	if (PalettePair::HasCompanion(PaletteOwner::CharaNumber(seat), WornFile(seat)))
+		Forget(PaletteOwner::CharaNumber(partnerSeat));
+
+	FollowMain(partnerSeat);
+}
+
+void PaletteChoice::RefreshPartner(int chara, const char* file)
+{
+	for (int side = 0; side < PaletteOwner::kSides; ++side)
+	{
+		const int seat = PaletteOwner::SeatOf(side, 0);
+
+		if (PaletteOwner::CharaNumber(seat) == chara && _stricmp(WornFile(seat), file) == 0 &&
+			PaletteControl::CanEdit(seat))
+		{
+			DressPartner(seat);
+		}
+	}
 }
 
 bool PaletteChoice::Step(int seat, int steps)

@@ -13,6 +13,8 @@ namespace {
 
 constexpr const char* kMemberKey = "mbtlim";
 constexpr const char* kStagesKey = "mbtlim_stages";
+constexpr const char* kGekkoKey = "mbtl_gekkonet";
+constexpr const char* kGekkoOn = "1";
 constexpr DWORD kRetryMs = 5000;
 constexpr DWORD kScanMs = 2000;
 
@@ -21,6 +23,7 @@ ModPresence::Member g_members[ModPresence::kMaxMembers] = {};
 ModPresence::Member g_scan[ModPresence::kMaxMembers] = {};
 int g_roomSize = 0;
 int g_modCount = 0;
+int g_gekkoCount = 0;
 uint64_t g_lobby = 0;
 uint64_t g_self = 0;
 
@@ -36,6 +39,7 @@ void Forget(uint64_t lobby)
 	g_lobby = lobby;
 	g_roomSize = 0;
 	g_modCount = 0;
+	g_gekkoCount = 0;
 	ReleaseSRWLockExclusive(&g_lock);
 
 	g_published = false;
@@ -85,6 +89,7 @@ void Scan(uint64_t lobby, DWORD now)
 	const int count = SteamInterfaces::GetNumLobbyMembers(lobby);
 	const int size = count < ModPresence::kMaxMembers ? count : ModPresence::kMaxMembers;
 	int modded = 0;
+	int gekko = 0;
 
 	for (int i = 0; i < size; ++i)
 	{
@@ -103,19 +108,22 @@ void Scan(uint64_t lobby, DWORD now)
 		strncpy_s(member.version, version, _TRUNCATE);
 		strncpy_s(member.stages, SteamInterfaces::GetLobbyMemberData(lobby, member.id, kStagesKey), _TRUNCATE);
 		member.hasMod = true;
+		member.hasGekko = strcmp(SteamInterfaces::GetLobbyMemberData(lobby, member.id, kGekkoKey), kGekkoOn) == 0;
 		++modded;
+		gekko += member.hasGekko ? 1 : 0;
 	}
 
 	AcquireSRWLockExclusive(&g_lock);
-	const bool changed = modded != g_modCount || size != g_roomSize;
+	const bool changed = modded != g_modCount || gekko != g_gekkoCount || size != g_roomSize;
 	memcpy(g_members, g_scan, sizeof(g_members));
 	g_roomSize = size;
 	g_modCount = modded;
+	g_gekkoCount = gekko;
 	ReleaseSRWLockExclusive(&g_lock);
 
 	if (changed)
-		NetLog::Write("presence: %d of %d in lobby %llu run the mod", modded, size,
-			static_cast<unsigned long long>(lobby));
+		NetLog::Write("presence: %d of %d in lobby %llu run the mod, %d with GekkoNet", modded, size,
+			static_cast<unsigned long long>(lobby), gekko);
 }
 
 }
@@ -154,6 +162,11 @@ int ModPresence::RoomSize()
 int ModPresence::ModCount()
 {
 	return g_modCount;
+}
+
+int ModPresence::GekkoCount()
+{
+	return g_gekkoCount;
 }
 
 bool ModPresence::MemberAt(int index, Member& out)

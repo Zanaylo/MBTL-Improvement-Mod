@@ -24,6 +24,7 @@ SRWLOCK g_lock = SRWLOCK_INIT;
 using AddPlayer_t = int(__fastcall*)(void*, void*, const uint8_t*, void*, const uint64_t*);
 
 AddPlayer_t oAddPlayer = nullptr;
+NetLink::CustomProvider g_customProvider = nullptr;
 bool g_hooked = false;
 
 volatile LONG g_side = -1;
@@ -61,7 +62,7 @@ void NoteRemote(const uint64_t* steamId)
 	LogMatchWhenKnown();
 }
 
-void NotePlayer(const uint8_t* player, const uint64_t* steamId)
+void NoteRecord(const uint8_t* player, const uint64_t* steamId)
 {
 	const auto record = reinterpret_cast<uintptr_t>(player);
 	int32_t type = -1;
@@ -83,7 +84,7 @@ void NotePlayer(const uint8_t* player, const uint64_t* steamId)
 int __fastcall HookedAddPlayer(void* backend, void* unused, const uint8_t* player, void* handle,
 	const uint64_t* steamId)
 {
-	NotePlayer(player, steamId);
+	NoteRecord(player, steamId);
 	return oAddPlayer(backend, unused, player, handle, steamId);
 }
 
@@ -130,6 +131,26 @@ bool ReadFromGgpo(uintptr_t backend, uint64_t peer, NetLink::Snapshot& out)
 	return true;
 }
 
+bool ReadFromProvider(uintptr_t backend, NetLink::Snapshot& out)
+{
+	if (g_customProvider == nullptr || GgpoLayout::IsPlayerBackend(backend))
+		return false;
+
+	NetLink::CustomSession custom = {};
+
+	if (!g_customProvider(backend, custom))
+		return false;
+
+	out.custom = true;
+	out.ggpoRead = true;
+	out.players = custom.players;
+	out.spectators = custom.spectators;
+	out.synchronizing = custom.synchronizing;
+	out.hasPeer = custom.peer.id != 0;
+	out.peer = custom.peer;
+	return true;
+}
+
 void ReadFromSteam(uint64_t peer, NetLink::Snapshot& out)
 {
 	SteamLink::Sample sample = {};
@@ -146,9 +167,12 @@ void ReadFromSteam(uint64_t peer, NetLink::Snapshot& out)
 
 void ReadPeer(NetLink::Snapshot& out)
 {
+	if (out.session == 0 || ReadFromProvider(out.session, out))
+		return;
+
 	const uint64_t peer = static_cast<uint64_t>(g_peer);
 
-	if (peer == 0 || out.session == 0)
+	if (peer == 0)
 		return;
 
 	if (ReadFromGgpo(out.session, peer, out))
@@ -192,13 +216,24 @@ void Forget()
 	InterlockedExchange64(&g_peer, 0);
 }
 
+const char* DescribeView(const NetLink::Snapshot& snapshot)
+{
+	if (snapshot.session == 0)
+		return "gone";
+
+	if (snapshot.custom)
+		return "run by an add-on";
+
+	return snapshot.ggpoRead ? "layout read" : "layout NOT read, Steam is the only view";
+}
+
 void LogSession(const NetLink::Snapshot& before, const NetLink::Snapshot& after)
 {
 	if (before.session == after.session)
 		return;
 
 	NetLog::Write("ggpo session 0x%08x -> 0x%08x, %s, players %d, spectators %d", before.session, after.session,
-		after.session == 0 ? "gone" : (after.ggpoRead ? "layout read" : "layout NOT read, Steam is the only view"),
+		DescribeView(after),
 		after.players, after.spectators);
 }
 
@@ -263,6 +298,22 @@ bool NetLink::Install()
 bool NetLink::IsHooked()
 {
 	return g_hooked;
+}
+
+void NetLink::SetCustomProvider(CustomProvider provider)
+{
+	g_customProvider = provider;
+}
+
+void NetLink::NotePlayer(int side, bool local, uint64_t steamId)
+{
+	if (local)
+	{
+		NoteLocal(side + Netplay::kFirstNumber);
+		return;
+	}
+
+	NoteRemote(&steamId);
 }
 
 void NetLink::OnPresent()

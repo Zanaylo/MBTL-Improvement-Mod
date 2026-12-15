@@ -60,12 +60,12 @@ void HudCanvas::Outline(float x, float y, float width, float height, uint32_t co
 	Rect(x + width, y, kLine, height, colour);
 }
 
-void HudCanvas::Text(const char* text, float x, float y, uint32_t colour) const
+void HudCanvas::Text(const char* text, float x, float y, uint32_t colour, float scale) const
 {
-	GameFont::Draw(text, x * m_scaleX, y * m_scaleY, m_textScale, colour);
+	GameFont::Draw(text, x * m_scaleX, y * m_scaleY, m_textScale * scale, colour);
 }
 
-float HudCanvas::WidthOf(const char* text) const
+float HudCanvas::WidthOf(const char* text, float scale) const
 {
-	return GameFont::MeasureWidth(text, m_textScale) / m_scaleX;
+	return GameFont::MeasureWidth(text, m_textScale * scale) / m_scaleX;
 }

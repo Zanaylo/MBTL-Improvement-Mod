@@ -2,6 +2,7 @@
 
 #include "Core/utils.h"
 #include "Game/GameOffsets.h"
+#include "Palette/Characters.h"
 #include "Training/BattleMap.h"
 
 namespace {
@@ -90,4 +91,15 @@ int PaletteOwner::CharaNumber(int seat)
 bool PaletteOwner::HasPartner(int side)
 {
 	return CharaNumber(SeatOf(side, 1)) >= 0;
+}
+
+int PaletteOwner::PartnerSeat(int seat)
+{
+	if (seat < 0 || seat >= kSeats || MemberOf(seat) != 0)
+		return -1;
+
+	const int partner = Characters::PartnerOf(CharaNumber(seat));
+	const int partnerSeat = SeatOf(SideOf(seat), 1);
+
+	return partner >= 0 && CharaNumber(partnerSeat) == partner ? partnerSeat : -1;
 }

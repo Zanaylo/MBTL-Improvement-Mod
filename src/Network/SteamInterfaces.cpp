@@ -18,6 +18,8 @@ using GetNumLobbyMembers_t = int(__cdecl*)(void*, uint64_t);
 using GetLobbyMemberByIndex_t = uint64_t(__cdecl*)(void*, uint64_t, int);
 using GetLobbyMemberData_t = const char*(__cdecl*)(void*, uint64_t, uint64_t, const char*);
 using GetLobbyData_t = const char*(__cdecl*)(void*, uint64_t, const char*);
+using GetAuthSessionTicket_t = uint32_t(__cdecl*)(void*, void*, int, uint32_t*);
+using CancelAuthTicket_t = void(__cdecl*)(void*, uint32_t);
 
 constexpr const char* kUserAccessors[] = { "SteamAPI_SteamUser_v023", "SteamAPI_SteamUser_v021",
 	"SteamAPI_SteamUser_v020", "SteamAPI_SteamUser_v019" };
@@ -39,6 +41,8 @@ GetNumLobbyMembers_t g_getNumLobbyMembers = nullptr;
 GetLobbyMemberByIndex_t g_getLobbyMemberByIndex = nullptr;
 GetLobbyMemberData_t g_getLobbyMemberData = nullptr;
 GetLobbyData_t g_getLobbyData = nullptr;
+GetAuthSessionTicket_t g_getAuthSessionTicket = nullptr;
+CancelAuthTicket_t g_cancelAuthTicket = nullptr;
 
 char g_status[192] = "not started";
 
@@ -101,6 +105,8 @@ bool SteamInterfaces::Initialize()
 	g_friends = ResolveAny(kFriendsAccessors);
 
 	g_getSteamId = Resolve<GetSteamId_t>("SteamAPI_ISteamUser_GetSteamID");
+	g_getAuthSessionTicket = Resolve<GetAuthSessionTicket_t>("SteamAPI_ISteamUser_GetAuthSessionTicket");
+	g_cancelAuthTicket = Resolve<CancelAuthTicket_t>("SteamAPI_ISteamUser_CancelAuthTicket");
 	g_getPersonaName = Resolve<GetPersonaName_t>("SteamAPI_ISteamFriends_GetFriendPersonaName");
 	g_requestUserInformation = Resolve<RequestUserInformation_t>("SteamAPI_ISteamFriends_RequestUserInformation");
 	g_setLobbyMemberData = Resolve<SetLobbyMemberData_t>("SteamAPI_ISteamMatchmaking_SetLobbyMemberData");
@@ -149,6 +155,59 @@ uint64_t SteamInterfaces::GetOwnSteamId()
 	}
 
 	return id;
+}
+
+bool SteamInterfaces::GetAuthSessionTicket(std::vector<uint8_t>& out, uint32_t& outHandle)
+{
+	out.clear();
+	outHandle = kNoAuthTicket;
+
+	if (!g_ready && !Initialize())
+		return false;
+
+	void* const user = Call(g_user);
+
+	if (user == nullptr || g_getAuthSessionTicket == nullptr)
+		return false;
+
+	uint8_t ticket[kAuthTicketMaxBytes] = {};
+	uint32_t length = 0;
+	uint32_t handle = kNoAuthTicket;
+
+	__try
+	{
+		handle = g_getAuthSessionTicket(user, ticket, static_cast<int>(sizeof(ticket)), &length);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		handle = kNoAuthTicket;
+	}
+
+	if (handle == kNoAuthTicket || length == 0 || length > sizeof(ticket))
+		return false;
+
+	out.assign(ticket, ticket + length);
+	outHandle = handle;
+	return true;
+}
+
+void SteamInterfaces::CancelAuthTicket(uint32_t handle)
+{
+	if (handle == kNoAuthTicket || g_cancelAuthTicket == nullptr)
+		return;
+
+	void* const user = Call(g_user);
+
+	if (user == nullptr)
+		return;
+
+	__try
+	{
+		g_cancelAuthTicket(user, handle);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+	}
 }
 
 const char* SteamInterfaces::GetPersonaName(uint64_t steamId)

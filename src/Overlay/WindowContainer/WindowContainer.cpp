@@ -1,6 +1,7 @@
 #include "Overlay/WindowContainer/WindowContainer.h"
 
 #include "Core/info.h"
+#include "Overlay/Window/AddonsWindow.h"
 #include "Overlay/Window/DebugWindow.h"
 #include "Overlay/Window/DummyScriptGuideWindow.h"
 #include "Overlay/Window/FrameMeterLegendWindow.h"
@@ -10,6 +11,8 @@
 #include "Overlay/Window/MainWindow.h"
 #include "Overlay/Window/ModsWindow.h"
 #include "Overlay/Window/MusicWindow.h"
+#include "Overlay/Window/NetplayWindow.h"
+#include "Overlay/Window/PaletteLibraryWindow.h"
 #include "Overlay/Window/PaletteWindow.h"
 #include "Overlay/Window/PerformanceWindow.h"
 #include "Overlay/Window/PlayerControlWindow.h"
@@ -32,6 +35,8 @@ WindowContainer::WindowContainer()
 	m_windows[WindowType_Main] = std::make_unique<MainWindow>(MBTL_IM_NAME " " MBTL_IM_VERSION, true, *this);
 	m_windows[WindowType_HitboxOverlay] = std::make_unique<HitboxOverlay>("##hitboxoverlay", false, kOverlayFlags);
 	m_windows[WindowType_Mods] = std::make_unique<ModsWindow>("Mods", true);
+	m_windows[WindowType_Addons] = std::make_unique<AddonsWindow>("Add-ons", true);
+	m_windows[WindowType_Netplay] = std::make_unique<NetplayWindow>("Netplay", true);
 	m_windows[WindowType_Stages] = std::make_unique<StagesWindow>("Stages", true);
 	m_windows[WindowType_StageFields] = std::make_unique<StageFieldsWindow>("Advanced###stagefields", true);
 	m_windows[WindowType_Music] = std::make_unique<MusicWindow>("Music", true);
@@ -41,6 +46,7 @@ WindowContainer::WindowContainer()
 	m_windows[WindowType_FrameMeterLegend] = std::make_unique<FrameMeterLegendWindow>("Frame meter information", true);
 	m_windows[WindowType_HitboxLegend] = std::make_unique<HitboxLegendWindow>("Hitbox information", true);
 	m_windows[WindowType_Palette] = std::make_unique<PaletteWindow>("Palette editor", true);
+	m_windows[WindowType_PaletteLibrary] = std::make_unique<PaletteLibraryWindow>("Palette library", true);
 	m_windows[WindowType_UpdateNotifier] = std::make_unique<UpdateNotifierWindow>("Update available", true);
 	m_windows[WindowType_Log] = std::make_unique<LogWindow>("Log", true);
 	m_windows[WindowType_PlayerControl] = std::make_unique<PlayerControlWindow>("Player control", true);

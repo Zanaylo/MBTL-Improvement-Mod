@@ -1,6 +1,8 @@
 #include "D3D9/DeviceHooks.h"
 
 #include "Core/logger.h"
+#include "D3D9/Direct3D12/Presenter.h"
+#include "D3D9/PresentSkip.h"
 #include "D3D9/PresentTuning.h"
 #include "Hooks/HookManager.h"
 
@@ -30,6 +32,7 @@ SetTexture_t oSetTexture = nullptr;
 std::vector<IDeviceListener*> g_listeners;
 std::vector<IDrawFilter*> g_filters;
 IDirect3DDevice9* g_device = nullptr;
+PresentSkip g_presentSkip;
 HWND g_window = nullptr;
 D3DPRESENT_PARAMETERS g_parameters = {};
 volatile LONG g_presentCount = 0;
@@ -62,15 +65,20 @@ HRESULT STDMETHODCALLTYPE HookedReset(IDirect3DDevice9* device, D3DPRESENT_PARAM
 		return oReset(device, parameters);
 
 	const D3DPRESENT_PARAMETERS asked = *parameters;
+	D3DPRESENT_PARAMETERS plain = asked;
+	Presenter::Prepare(plain);
+
 	PresentTuning::Apply(device, *parameters);
+	Presenter::Prepare(*parameters);
 	NotifyLost();
+	Presenter::OnDeviceLost();
 
 	HRESULT result = oReset(device, parameters);
 
-	if (FAILED(result) && std::memcmp(&asked, parameters, sizeof(asked)) != 0)
+	if (FAILED(result) && std::memcmp(&plain, parameters, sizeof(plain)) != 0)
 	{
 		LOG("Reset refused the tuned parameters (0x%08lX), retrying with the game's own", static_cast<unsigned long>(result));
-		*parameters = asked;
+		*parameters = plain;
 		result = oReset(device, parameters);
 	}
 
@@ -82,6 +90,11 @@ HRESULT STDMETHODCALLTYPE HookedReset(IDirect3DDevice9* device, D3DPRESENT_PARAM
 
 	g_parameters = *parameters;
 	LOG("Reset: %ux%u windowed=%d", g_parameters.BackBufferWidth, g_parameters.BackBufferHeight, g_parameters.Windowed);
+
+	if (!asked.Windowed)
+		Presenter::CoverMonitor(g_window);
+
+	Presenter::ShowGameItsChoices(*parameters, asked);
 	NotifyReady(device);
 	return result;
 }
@@ -118,12 +131,22 @@ HRESULT STDMETHODCALLTYPE HookedPresent(IDirect3DDevice9* device, const RECT* so
 	InterlockedIncrement(&g_presentCount);
 	NotifyPresent(device);
 
+	if (g_presentSkip.Take(GetTickCount()))
+	{
+		Profiler::EndPresentFrame();
+		return D3D_OK;
+	}
+
 	HRESULT result = D3D_OK;
 
 	{
 		Profiler::Scope scope(Profiler::Section_PresentDevice);
-		result = oPresent(device, source, destination, windowOverride, dirty);
+
+		if (!Presenter::Present(device, g_parameters, g_window))
+			result = oPresent(device, source, destination, windowOverride, dirty);
 	}
+
+	g_presentSkip.Presented(GetTickCount());
 
 	Profiler::EndPresentFrame();
 	return result;
@@ -147,10 +170,17 @@ void DeviceHooks::AddFilter(IDrawFilter* filter)
 	g_filters.push_back(filter);
 }
 
+void DeviceHooks::SetPresentSkip(bool (*source)())
+{
+	g_presentSkip.SetSource(source);
+}
+
 bool DeviceHooks::Install(IDirect3DDevice9* device, const D3DPRESENT_PARAMETERS& parameters, HWND window)
 {
 	if (device == nullptr)
 		return false;
+
+	Presenter::OnDeviceLost();
 
 	g_device = device;
 	g_parameters = parameters;

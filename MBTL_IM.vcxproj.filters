@@ -1,11 +1,17 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="Addons">
+      <UniqueIdentifier>{c36a9595-a721-0aaa-4604-fe0c56414c28}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Core">
       <UniqueIdentifier>{0bf2fb91-1980-759e-0b3a-05bc77ef3cbc}</UniqueIdentifier>
     </Filter>
     <Filter Include="D3D9">
       <UniqueIdentifier>{126d8768-1125-f82f-157c-9df5afd0fa57}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="D3D9\Direct3D12">
+      <UniqueIdentifier>{6849aeeb-48e5-68c8-d041-06d6ed3eb336}</UniqueIdentifier>
     </Filter>
     <Filter Include="D3D9\Post">
       <UniqueIdentifier>{55a2e3a1-41ad-d0cb-1573-fff5b90c9d3f}</UniqueIdentifier>
@@ -60,6 +66,9 @@
     </Filter>
     <Filter Include="Network">
       <UniqueIdentifier>{1e8e57b2-909b-2a85-3983-a93f378eb6b5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Network\PaletteHub">
+      <UniqueIdentifier>{1e84380f-6e32-96c9-2bbe-962f2a53c419}</UniqueIdentifier>
     </Filter>
     <Filter Include="Overlay">
       <UniqueIdentifier>{5cb27212-0b10-9463-f43d-d2d90de1bc67}</UniqueIdentifier>
@@ -231,10 +240,31 @@
     <ClCompile Include="depends\vorbis\vorbis\window.c">
       <Filter>depends\vorbis\vorbis</Filter>
     </ClCompile>
+    <ClCompile Include="src\Addons\AddonHostTable.cpp">
+      <Filter>Addons</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Addons\AddonManager.cpp">
+      <Filter>Addons</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Addons\AddonManifest.cpp">
+      <Filter>Addons</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Addons\AddonModule.cpp">
+      <Filter>Addons</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Addons\AddonPaths.cpp">
+      <Filter>Addons</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Addons\AddonSettings.cpp">
+      <Filter>Addons</Filter>
+    </ClCompile>
     <ClCompile Include="src\Core\AsyncFileDialog.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="src\Core\BackgroundJob.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\Base64.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="src\Core\Compat.cpp">
@@ -253,6 +283,9 @@
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="src\Core\FileIndex.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\Hex.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="src\Core\Hotkeys.cpp">
@@ -309,6 +342,9 @@
     <ClCompile Include="src\Core\TextFile.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="src\Core\TextList.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="src\Core\utils.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -329,6 +365,24 @@
     </ClCompile>
     <ClCompile Include="src\D3D9\DeviceHooks.cpp">
       <Filter>D3D9</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Direct3D12\CommandRing.cpp">
+      <Filter>D3D9\Direct3D12</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Direct3D12\Direct3D12.cpp">
+      <Filter>D3D9\Direct3D12</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Direct3D12\FrameMailbox.cpp">
+      <Filter>D3D9\Direct3D12</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Direct3D12\Presenter.cpp">
+      <Filter>D3D9\Direct3D12</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Direct3D12\PresentRules.cpp">
+      <Filter>D3D9\Direct3D12</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Direct3D12\RendererChoice.cpp">
+      <Filter>D3D9\Direct3D12</Filter>
     </ClCompile>
     <ClCompile Include="src\D3D9\FrozenFrame.cpp">
       <Filter>D3D9</Filter>
@@ -368,6 +422,9 @@
     </ClCompile>
     <ClCompile Include="src\D3D9\Post\UpscaleFilter.cpp">
       <Filter>D3D9\Post</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\PresentSkip.cpp">
+      <Filter>D3D9</Filter>
     </ClCompile>
     <ClCompile Include="src\D3D9\PresentTuning.cpp">
       <Filter>D3D9</Filter>
@@ -449,6 +506,9 @@
     </ClCompile>
     <ClCompile Include="src\Game\ScreenShake.cpp">
       <Filter>Game</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Hooks\BytePattern.cpp">
+      <Filter>Hooks</Filter>
     </ClCompile>
     <ClCompile Include="src\Hooks\CodePatch.cpp">
       <Filter>Hooks</Filter>
@@ -561,7 +621,19 @@
     <ClCompile Include="src\Network\GgpoLayout.cpp">
       <Filter>Network</Filter>
     </ClCompile>
+    <ClCompile Include="src\Network\GgpoLogCapture.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\InputDelay.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\InputDelayRule.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
     <ClCompile Include="src\Network\LobbyWatch.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\MatchConnectSpeed.cpp">
       <Filter>Network</Filter>
     </ClCompile>
     <ClCompile Include="src\Network\ModChannel.cpp">
@@ -573,6 +645,12 @@
     <ClCompile Include="src\Network\ModPresence.cpp">
       <Filter>Network</Filter>
     </ClCompile>
+    <ClCompile Include="src\Network\NetcodeChoice.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\NetcodeMap.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
     <ClCompile Include="src\Network\NetGate.cpp">
       <Filter>Network</Filter>
     </ClCompile>
@@ -582,6 +660,9 @@
     <ClCompile Include="src\Network\NetLog.cpp">
       <Filter>Network</Filter>
     </ClCompile>
+    <ClCompile Include="src\Network\NetplayMap.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
     <ClCompile Include="src\Network\NetWorker.cpp">
       <Filter>Network</Filter>
     </ClCompile>
@@ -589,6 +670,48 @@
       <Filter>Network</Filter>
     </ClCompile>
     <ClCompile Include="src\Network\NetworkModule.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\OperandPatch.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\OpponentLog.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\OpponentLogText.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\PaletteHub\PaletteHubClient.cpp">
+      <Filter>Network\PaletteHub</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\PaletteHub\PaletteHubCredit.cpp">
+      <Filter>Network\PaletteHub</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\PaletteHub\PaletteHubFiles.cpp">
+      <Filter>Network\PaletteHub</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\PaletteHub\PaletteHubProtocol.cpp">
+      <Filter>Network\PaletteHub</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\PaletteHub\PaletteHubSession.cpp">
+      <Filter>Network\PaletteHub</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\PaletteHub\PaletteHubTicket.cpp">
+      <Filter>Network\PaletteHub</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\RollbackStats.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\RoundTripFilter.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\RoundTripSmoothing.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\SaveStatePatch.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\SaveStatePool.cpp">
       <Filter>Network</Filter>
     </ClCompile>
     <ClCompile Include="src\Network\SteamInterfaces.cpp">
@@ -607,6 +730,9 @@
       <Filter>Network</Filter>
     </ClCompile>
     <ClCompile Include="src\Network\SteamNetwork.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\TimeSyncPatch.cpp">
       <Filter>Network</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\ComboNav.cpp">
@@ -711,10 +837,40 @@
     <ClCompile Include="src\Overlay\Widgets\ModStyle.cpp">
       <Filter>Overlay\Widgets</Filter>
     </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\PaletteCardFace.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\PaletteCreditField.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\PalettePicks.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\PaletteThumbnails.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\PartnerPalettePicker.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\SubPaletteLabel.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\WornPaletteLabel.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Window\AddonsPanel.cpp">
+      <Filter>Overlay\Window</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Window\AddonsWindow.cpp">
+      <Filter>Overlay\Window</Filter>
+    </ClCompile>
     <ClCompile Include="src\Overlay\Window\ConfigPanel.cpp">
       <Filter>Overlay\Window</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Window\DebugWindow.cpp">
+      <Filter>Overlay\Window</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Window\Direct3D12Panel.cpp">
       <Filter>Overlay\Window</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Window\DummyScriptGuideWindow.cpp">
@@ -753,6 +909,21 @@
     <ClCompile Include="src\Overlay\Window\MusicWindow.cpp">
       <Filter>Overlay\Window</Filter>
     </ClCompile>
+    <ClCompile Include="src\Overlay\Window\NetplayWindow.cpp">
+      <Filter>Overlay\Window</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Window\OnlinePalettesView.cpp">
+      <Filter>Overlay\Window</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Window\PaletteHubMessages.cpp">
+      <Filter>Overlay\Window</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Window\PaletteLibraryWindow.cpp">
+      <Filter>Overlay\Window</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Window\PalettePackPublisher.cpp">
+      <Filter>Overlay\Window</Filter>
+    </ClCompile>
     <ClCompile Include="src\Overlay\Window\PaletteWindow.cpp">
       <Filter>Overlay\Window</Filter>
     </ClCompile>
@@ -786,7 +957,13 @@
     <ClCompile Include="src\Palette\BasePals.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
+    <ClCompile Include="src\Palette\CardCrops.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
     <ClCompile Include="src\Palette\CharacterFaces.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Palette\CharacterPortrait.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
     <ClCompile Include="src\Palette\Characters.cpp">
@@ -804,6 +981,9 @@
     <ClCompile Include="src\Palette\LivePalette.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
+    <ClCompile Include="src\Palette\PaletteCatalog.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
     <ClCompile Include="src\Palette\PaletteChoice.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
@@ -816,6 +996,9 @@
     <ClCompile Include="src\Palette\PaletteLibrary.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
+    <ClCompile Include="src\Palette\PaletteLocalPacks.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
     <ClCompile Include="src\Palette\PaletteModule.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
@@ -825,6 +1008,15 @@
     <ClCompile Include="src\Palette\PalettePaint.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
+    <ClCompile Include="src\Palette\PalettePair.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Palette\PaletteRemoval.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Palette\PaletteSearch.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
     <ClCompile Include="src\Palette\PaletteTexture.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
@@ -832,6 +1024,9 @@
       <Filter>Palette</Filter>
     </ClCompile>
     <ClCompile Include="src\Palette\PngPalette.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Palette\SheetSamples.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
     <ClCompile Include="src\Palette\StockPalettes.cpp">
@@ -1158,6 +1353,9 @@
     <ClCompile Include="src\Web\Http.cpp">
       <Filter>Web</Filter>
     </ClCompile>
+    <ClCompile Include="src\Web\HttpRequest.cpp">
+      <Filter>Web</Filter>
+    </ClCompile>
     <ClCompile Include="src\Web\Job.cpp">
       <Filter>Web</Filter>
     </ClCompile>
@@ -1214,16 +1412,43 @@
     <ClInclude Include="depends\minimp3\minimp3_ex.h">
       <Filter>depends\minimp3</Filter>
     </ClInclude>
+    <ClInclude Include="src\Addons\AddonApi.h">
+      <Filter>Addons</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Addons\AddonHostTable.h">
+      <Filter>Addons</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Addons\AddonManager.h">
+      <Filter>Addons</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Addons\AddonManifest.h">
+      <Filter>Addons</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Addons\AddonModule.h">
+      <Filter>Addons</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Addons\AddonPaths.h">
+      <Filter>Addons</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Addons\AddonSettings.h">
+      <Filter>Addons</Filter>
+    </ClInclude>
     <ClInclude Include="src\Core\AsyncFileDialog.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="src\Core\BackgroundJob.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="src\Core\Base64.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="src\Core\BgraImage.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="src\Core\Compat.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\ComRef.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="src\Core\crashdump.h">
@@ -1236,6 +1461,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="src\Core\FileIndex.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\Hex.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="src\Core\Hotkeys.h">
@@ -1298,6 +1526,9 @@
     <ClInclude Include="src\Core\TextFile.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="src\Core\TextList.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="src\Core\utils.h">
       <Filter>Core</Filter>
     </ClInclude>
@@ -1321,6 +1552,24 @@
     </ClInclude>
     <ClInclude Include="src\D3D9\DeviceListener.h">
       <Filter>D3D9</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Direct3D12\CommandRing.h">
+      <Filter>D3D9\Direct3D12</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Direct3D12\Direct3D12.h">
+      <Filter>D3D9\Direct3D12</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Direct3D12\FrameMailbox.h">
+      <Filter>D3D9\Direct3D12</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Direct3D12\Presenter.h">
+      <Filter>D3D9\Direct3D12</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Direct3D12\PresentRules.h">
+      <Filter>D3D9\Direct3D12</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Direct3D12\RendererChoice.h">
+      <Filter>D3D9\Direct3D12</Filter>
     </ClInclude>
     <ClInclude Include="src\D3D9\DrawFilter.h">
       <Filter>D3D9</Filter>
@@ -1393,6 +1642,9 @@
     </ClInclude>
     <ClInclude Include="src\D3D9\Post\UpscaleFilter.h">
       <Filter>D3D9\Post</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\PresentSkip.h">
+      <Filter>D3D9</Filter>
     </ClInclude>
     <ClInclude Include="src\D3D9\PresentTuning.h">
       <Filter>D3D9</Filter>
@@ -1483,6 +1735,9 @@
     </ClInclude>
     <ClInclude Include="src\Game\ScreenShake.h">
       <Filter>Game</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Hooks\BytePattern.h">
+      <Filter>Hooks</Filter>
     </ClInclude>
     <ClInclude Include="src\Hooks\CodePatch.h">
       <Filter>Hooks</Filter>
@@ -1622,7 +1877,19 @@
     <ClInclude Include="src\Network\GgpoLayout.h">
       <Filter>Network</Filter>
     </ClInclude>
+    <ClInclude Include="src\Network\GgpoLogCapture.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\InputDelay.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\InputDelayRule.h">
+      <Filter>Network</Filter>
+    </ClInclude>
     <ClInclude Include="src\Network\LobbyWatch.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\MatchConnectSpeed.h">
       <Filter>Network</Filter>
     </ClInclude>
     <ClInclude Include="src\Network\ModChannel.h">
@@ -1634,6 +1901,12 @@
     <ClInclude Include="src\Network\ModPresence.h">
       <Filter>Network</Filter>
     </ClInclude>
+    <ClInclude Include="src\Network\NetcodeChoice.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\NetcodeMap.h">
+      <Filter>Network</Filter>
+    </ClInclude>
     <ClInclude Include="src\Network\NetGate.h">
       <Filter>Network</Filter>
     </ClInclude>
@@ -1643,6 +1916,9 @@
     <ClInclude Include="src\Network\NetLog.h">
       <Filter>Network</Filter>
     </ClInclude>
+    <ClInclude Include="src\Network\NetplayMap.h">
+      <Filter>Network</Filter>
+    </ClInclude>
     <ClInclude Include="src\Network\NetWorker.h">
       <Filter>Network</Filter>
     </ClInclude>
@@ -1650,6 +1926,51 @@
       <Filter>Network</Filter>
     </ClInclude>
     <ClInclude Include="src\Network\NetworkModule.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\OperandPatch.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\OpponentLog.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\OpponentLogText.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubClient.h">
+      <Filter>Network\PaletteHub</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubCredit.h">
+      <Filter>Network\PaletteHub</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubFiles.h">
+      <Filter>Network\PaletteHub</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubJob.h">
+      <Filter>Network\PaletteHub</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubProtocol.h">
+      <Filter>Network\PaletteHub</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubSession.h">
+      <Filter>Network\PaletteHub</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubTicket.h">
+      <Filter>Network\PaletteHub</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\RollbackStats.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\RoundTripFilter.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\RoundTripSmoothing.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\SaveStatePatch.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\SaveStatePool.h">
       <Filter>Network</Filter>
     </ClInclude>
     <ClInclude Include="src\Network\SteamInterfaces.h">
@@ -1668,6 +1989,9 @@
       <Filter>Network</Filter>
     </ClInclude>
     <ClInclude Include="src\Network\SteamNetwork.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\TimeSyncPatch.h">
       <Filter>Network</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\ComboNav.h">
@@ -1775,10 +2099,40 @@
     <ClInclude Include="src\Overlay\Widgets\ModStyle.h">
       <Filter>Overlay\Widgets</Filter>
     </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\PaletteCardFace.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\PaletteCreditField.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\PalettePicks.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\PaletteThumbnails.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\PartnerPalettePicker.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\SubPaletteLabel.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\WornPaletteLabel.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Window\AddonsPanel.h">
+      <Filter>Overlay\Window</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Window\AddonsWindow.h">
+      <Filter>Overlay\Window</Filter>
+    </ClInclude>
     <ClInclude Include="src\Overlay\Window\ConfigPanel.h">
       <Filter>Overlay\Window</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Window\DebugWindow.h">
+      <Filter>Overlay\Window</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Window\Direct3D12Panel.h">
       <Filter>Overlay\Window</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Window\DummyScriptGuideWindow.h">
@@ -1817,6 +2171,21 @@
     <ClInclude Include="src\Overlay\Window\MusicWindow.h">
       <Filter>Overlay\Window</Filter>
     </ClInclude>
+    <ClInclude Include="src\Overlay\Window\NetplayWindow.h">
+      <Filter>Overlay\Window</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Window\OnlinePalettesView.h">
+      <Filter>Overlay\Window</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Window\PaletteHubMessages.h">
+      <Filter>Overlay\Window</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Window\PaletteLibraryWindow.h">
+      <Filter>Overlay\Window</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Window\PalettePackPublisher.h">
+      <Filter>Overlay\Window</Filter>
+    </ClInclude>
     <ClInclude Include="src\Overlay\Window\PaletteWindow.h">
       <Filter>Overlay\Window</Filter>
     </ClInclude>
@@ -1853,7 +2222,13 @@
     <ClInclude Include="src\Palette\BasePals.h">
       <Filter>Palette</Filter>
     </ClInclude>
+    <ClInclude Include="src\Palette\CardCrops.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
     <ClInclude Include="src\Palette\CharacterFaces.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Palette\CharacterPortrait.h">
       <Filter>Palette</Filter>
     </ClInclude>
     <ClInclude Include="src\Palette\Characters.h">
@@ -1871,6 +2246,9 @@
     <ClInclude Include="src\Palette\LivePalette.h">
       <Filter>Palette</Filter>
     </ClInclude>
+    <ClInclude Include="src\Palette\PaletteCatalog.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
     <ClInclude Include="src\Palette\PaletteChoice.h">
       <Filter>Palette</Filter>
     </ClInclude>
@@ -1883,6 +2261,9 @@
     <ClInclude Include="src\Palette\PaletteLibrary.h">
       <Filter>Palette</Filter>
     </ClInclude>
+    <ClInclude Include="src\Palette\PaletteLocalPacks.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
     <ClInclude Include="src\Palette\PaletteModule.h">
       <Filter>Palette</Filter>
     </ClInclude>
@@ -1892,6 +2273,15 @@
     <ClInclude Include="src\Palette\PalettePaint.h">
       <Filter>Palette</Filter>
     </ClInclude>
+    <ClInclude Include="src\Palette\PalettePair.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Palette\PaletteRemoval.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Palette\PaletteSearch.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
     <ClInclude Include="src\Palette\PaletteTexture.h">
       <Filter>Palette</Filter>
     </ClInclude>
@@ -1899,6 +2289,9 @@
       <Filter>Palette</Filter>
     </ClInclude>
     <ClInclude Include="src\Palette\PngPalette.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Palette\SheetSamples.h">
       <Filter>Palette</Filter>
     </ClInclude>
     <ClInclude Include="src\Palette\StockPalettes.h">
@@ -2235,6 +2628,9 @@
       <Filter>Web</Filter>
     </ClInclude>
     <ClInclude Include="src\Web\Http.h">
+      <Filter>Web</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Web\HttpRequest.h">
       <Filter>Web</Filter>
     </ClInclude>
     <ClInclude Include="src\Web\Job.h">

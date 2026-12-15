@@ -1,11 +1,15 @@
 #include "Palette/CharacterFaces.h"
 
 #include "Core/DdsImage.h"
+#include "Core/ImageDecode.h"
 #include "Core/PngImage.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "Game/GameAssets.h"
 #include "Game/GameOffsets.h"
+#include "Palette/BasePals.h"
+#include "Palette/CardCrops.h"
+#include "Palette/CharacterPortrait.h"
 #include "Palette/Characters.h"
 
 #include <windows.h>
@@ -14,28 +18,60 @@
 
 namespace {
 
-constexpr const char* kFolder = "Cache\\Faces";
+constexpr const char* kFolder = "Cache\\Portraits";
+constexpr int kCharacterSet = 0;
 
 bool g_tried[Characters::kCount] = {};
 std::string g_paths[Characters::kCount];
 
-bool Extract(int chara, const std::string& path)
+bool FromPlate(int chara, BgraImage& out)
 {
-	const std::string asset = Formatted(GameOffsets::ReplayList::kFaceFormat, chara);
+	const std::string asset = Formatted(GameOffsets::ReplayList::kPlateFormat,
+		GameOffsets::ReplayList::kFirstCharacterPlate + chara);
 	std::vector<uint8_t> blob;
-	std::vector<uint8_t> pixels;
-	std::vector<uint8_t> png;
+	BgraImage plate;
+
+	return GameAssets::Read(asset.c_str(), blob) && DdsImage::Decode(blob, plate.width, plate.height, plate.pixels) &&
+		CharacterPortrait::FromPlate(plate, out);
+}
+
+bool FromSheet(int chara, BgraImage& out)
+{
+	const uint8_t* data = nullptr;
+	size_t size = 0;
+
+	if (!BasePals::Get(chara, kCharacterSet, data, size))
+		return false;
+
+	const std::vector<uint8_t> blob(data, data + size);
+	std::vector<uint8_t> indices;
+	BgraImage sheet;
 	int width = 0;
 	int height = 0;
 
-	if (!GameAssets::Read(asset.c_str(), blob) || !DdsImage::Decode(blob, width, height, pixels))
+	return PngImage::DecodeIndices(blob, width, height, indices) && ImageDecode::Decode(blob, sheet) &&
+		CharacterPortrait::FromSheet(sheet, indices, CardCrops::Of(chara, width, height), out);
+}
+
+bool Save(const BgraImage& face, const std::string& path)
+{
+	std::vector<uint8_t> png;
+
+	return CreateDirectoryTree(GetModRootPath(kFolder)) &&
+		PngImage::Encode(face.width, face.height, face.pixels, png) && WriteWholeFile(path, png);
+}
+
+bool Extract(int chara, const std::string& path)
+{
+	BgraImage face;
+
+	if (!FromPlate(chara, face) && !FromSheet(chara, face))
 	{
-		LOG("CharacterFaces: %s could not be read", asset.c_str());
+		LOG("CharacterFaces: no picture for %s", Characters::Name(chara));
 		return false;
 	}
 
-	return CreateDirectoryTree(GetModRootPath(kFolder)) && PngImage::Encode(width, height, pixels, png) &&
-		WriteWholeFile(path, png);
+	return Save(face, path);
 }
 
 }

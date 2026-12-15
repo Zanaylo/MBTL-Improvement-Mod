@@ -15,6 +15,9 @@ namespace PaletteChoice
 	bool Wear(int seat, const char* file);
 	void Bare(int seat);
 
+	void DressPartner(int seat);
+	void RefreshPartner(int chara, const char* file);
+
 	bool Step(int seat, int steps);
 
 	int LocalPlayer();

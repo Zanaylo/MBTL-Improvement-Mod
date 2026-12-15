@@ -196,6 +196,32 @@ uint32_t ReadLittle32(const std::vector<uint8_t>& blob, size_t at)
 	return value;
 }
 
+std::vector<std::string> ListFileNames(const std::string& folder)
+{
+	std::vector<std::string> names;
+
+	WIN32_FIND_DATAA found = {};
+	const HANDLE search = FindFirstFileA((folder + "\\*").c_str(), &found);
+
+	if (search == INVALID_HANDLE_VALUE)
+		return names;
+
+	do
+	{
+		if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
+			names.push_back(found.cFileName);
+	}
+	while (FindNextFileA(search, &found) != 0);
+
+	FindClose(search);
+	return names;
+}
+
+void OpenInShell(const std::string& target)
+{
+	ShellExecuteA(nullptr, "open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+
 std::string ResourceFileName(const char* name)
 {
 	if (name == nullptr)

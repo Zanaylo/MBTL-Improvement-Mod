@@ -3,6 +3,8 @@
 #include "Core/logger.h"
 #include "D3D9/D3D9Proxy.h"
 #include "D3D9/DeviceHooks.h"
+#include "D3D9/Direct3D12/Direct3D12.h"
+#include "D3D9/Direct3D12/Presenter.h"
 #include "D3D9/PresentTuning.h"
 #include "Hooks/HookManager.h"
 
@@ -29,14 +31,18 @@ HRESULT STDMETHODCALLTYPE HookedCreateDevice(IDirect3D9* self, UINT adapter, D3D
 		return oCreateDevice(self, adapter, type, focus, behavior, parameters, device);
 
 	const D3DPRESENT_PARAMETERS asked = *parameters;
+	D3DPRESENT_PARAMETERS plain = asked;
+	Presenter::Prepare(plain);
+
 	PresentTuning::Apply(self, adapter, *parameters);
+	Presenter::Prepare(*parameters);
 
 	HRESULT result = oCreateDevice(self, adapter, type, focus, behavior, parameters, device);
 
-	if (FAILED(result) && std::memcmp(&asked, parameters, sizeof(asked)) != 0)
+	if (FAILED(result) && std::memcmp(&plain, parameters, sizeof(plain)) != 0)
 	{
 		LOG("CreateDevice refused the tuned parameters (0x%08lX), retrying with the game's own", static_cast<unsigned long>(result));
-		*parameters = asked;
+		*parameters = plain;
 		result = oCreateDevice(self, adapter, type, focus, behavior, parameters, device);
 	}
 
@@ -50,12 +56,21 @@ HRESULT STDMETHODCALLTYPE HookedCreateDevice(IDirect3D9* self, UINT adapter, D3D
 		parameters->BackBufferHeight, parameters->Windowed, parameters->BackBufferFormat, static_cast<void*>(focus));
 
 	DeviceHooks::Install(*device, *parameters, focus);
+
+	if (!asked.Windowed)
+		Presenter::CoverMonitor(DeviceHooks::Window());
+
+	Presenter::ShowGameItsChoices(*parameters, asked);
 	return result;
 }
 
 IDirect3D9* WINAPI HookedDirect3DCreate9(UINT sdkVersion)
 {
-	IDirect3D9* const d3d9 = oDirect3DCreate9(sdkVersion);
+	IDirect3D9* d3d9 = Direct3D12::CreateDirect3D9(sdkVersion);
+
+	if (d3d9 == nullptr)
+		d3d9 = oDirect3DCreate9(sdkVersion);
+
 	LOG("Direct3DCreate9(sdk %u) -> 0x%p", sdkVersion, static_cast<void*>(d3d9));
 
 	D3D9Hooks::OnDirect3D9Created(d3d9);

@@ -23,6 +23,8 @@ bool WriteWholeFile(const std::string& path, const std::string& text);
 bool WriteWholeFile(const std::string& path, const std::vector<uint8_t>& data);
 bool MoveToRecycleBin(const std::string& path);
 uint32_t ReadLittle32(const std::vector<uint8_t>& blob, size_t at);
+std::vector<std::string> ListFileNames(const std::string& folder);
+void OpenInShell(const std::string& target);
 std::string ResourceFileName(const char* name);
 
 uintptr_t GetGameBaseAddress();

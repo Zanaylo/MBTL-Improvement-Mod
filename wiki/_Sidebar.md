@@ -7,6 +7,10 @@
 
 [Replacing game files](Replacing-game-files)
 
+**Playing online**
+
+[Online play](Online-play)
+
 **Project**
 
 [Building](Building)

@@ -6,5 +6,6 @@ files on disk are never changed.
 * [Installing](Installing)
 * [Replacing game files](Replacing-game-files)
 * [The ini file](The-ini-file)
+* [Online play](Online-play)
 * [Building](Building)
 * [Credits](Credits)

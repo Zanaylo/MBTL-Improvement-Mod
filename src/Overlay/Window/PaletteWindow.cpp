@@ -6,6 +6,8 @@
 #include "Network/PaletteShare.h"
 #include "Overlay/ComboNav.h"
 #include "Overlay/UiScale.h"
+#include "Overlay/Widgets/SubPaletteLabel.h"
+#include "Overlay/Widgets/WornPaletteLabel.h"
 #include "Palette/BasePals.h"
 #include "Palette/Characters.h"
 #include "Palette/ColorPartTable.h"
@@ -16,6 +18,7 @@
 #include "Palette/PaletteLibrary.h"
 #include "Palette/PaletteOwner.h"
 #include "Palette/PalettePaint.h"
+#include "Palette/PalettePair.h"
 #include "Palette/PartColourTable.h"
 #include "Palette/PngPalette.h"
 #include "Palette/StockPalettes.h"
@@ -30,7 +33,6 @@
 
 namespace {
 
-constexpr const char* kDefaultPalette = "Default";
 constexpr const char* kSection = "Palette";
 
 constexpr float kSwatch = 22.0f;
@@ -137,17 +139,6 @@ void SideLabel(int side, char* out, size_t size)
 		sprintf_s(out, size, "P%d %s##%d", side + 1, name, side);
 	else
 		sprintf_s(out, size, "P%d %s & %s##%d", side + 1, name, Characters::Name(partner), side);
-}
-
-const char* SubLabel(int sub)
-{
-	static char label[24] = {};
-
-	if (sub == 0)
-		return "Main";
-
-	sprintf_s(label, "Extra %d", sub);
-	return label;
 }
 
 }
@@ -319,7 +310,7 @@ void PaletteWindow::DrawSubPalettes(int player)
 
 	Ui::SetItemWidth(140.0f);
 
-	if (ImGui::BeginCombo("##sub", SubLabel(side.sub)))
+	if (ImGui::BeginCombo("##sub", SubPaletteLabel::Of(side.sub)))
 	{
 		for (int sub = 0; sub < kSubs; ++sub)
 		{
@@ -330,7 +321,7 @@ void PaletteWindow::DrawSubPalettes(int player)
 
 			ImGui::PushID(sub);
 
-			if (ImGui::Selectable(SubLabel(sub), selected) && !selected)
+			if (ImGui::Selectable(SubPaletteLabel::Of(sub), selected) && !selected)
 			{
 				side.sub = sub;
 				side.selected = 1;
@@ -845,7 +836,8 @@ void PaletteWindow::DrawFiles(int player)
 
 	ImGui::SameLine();
 
-	const bool nameOk = IsUsableName(side.name);
+	const bool nameOk = IsUsableName(side.name) &&
+		!PalettePair::IsCompanion(side.chara, (std::string(side.name) + PaletteFile::kExtension).c_str());
 
 	ImGui::BeginDisabled(!nameOk);
 	const bool save = ImGui::Button("Save");
@@ -876,6 +868,11 @@ void PaletteWindow::DrawFiles(int player)
 	Ui::SetItemWidth(340.0f);
 	ImGui::InputText("##description", side.description, sizeof(side.description));
 
+	const int partnerSeat = PaletteOwner::PartnerSeat(player);
+
+	if (partnerSeat >= 0 && PalettePaint::IsStaged(partnerSeat))
+		ImGui::TextDisabled("Saving also keeps the %s's colours.", Characters::Name(Characters::PartnerOf(side.chara)));
+
 	DrawFileChooser(player);
 	DrawPngButtons(player);
 
@@ -885,22 +882,36 @@ void PaletteWindow::DrawFiles(int player)
 		ImGui::TextDisabled("%s", side.status);
 }
 
+void PaletteWindow::LoadChosen(int player)
+{
+	Side& side = SideOf(player);
+	const bool loaded = Load(player, side.files[side.chosen].c_str());
+
+	if (loaded)
+		PaletteChoice::DressPartner(player);
+
+	sprintf_s(side.status, loaded ? "Loaded." : "Could not read the file.");
+}
+
 void PaletteWindow::DrawFileChooser(int player)
 {
 	Side& side = SideOf(player);
 
 	ImGui::TextUnformatted("Load palette");
 
-	const char* const chosen = side.chosen >= 0 && side.chosen < side.fileCount ? side.files[side.chosen].c_str()
-		: kDefaultPalette;
+	const char* const worn = PaletteChoice::WornFile(player);
+	const bool fromMain = PalettePair::IsCompanion(side.chara, worn);
+	const bool listed = side.chosen >= 0 && side.chosen < side.fileCount;
+	const std::string chosen = WornPaletteLabel::Of(side.chara,
+		listed ? side.files[side.chosen].c_str() : fromMain ? worn : "");
 
 	Ui::SetItemWidth(170.0f);
 
-	if (ImGui::BeginCombo("##load", chosen))
+	if (ImGui::BeginCombo("##load", chosen.c_str()))
 	{
-		const bool bare = side.chosen < 0;
+		const bool bare = side.chosen < 0 && !fromMain;
 
-		if (ImGui::Selectable(kDefaultPalette, bare))
+		if (ImGui::Selectable(WornPaletteLabel::kDefault, bare))
 			Bare(player);
 
 		ComboNav::KeepSelectedInView(bare);
@@ -914,7 +925,7 @@ void PaletteWindow::DrawFileChooser(int player)
 			if (ImGui::Selectable(side.files[i].c_str(), selected))
 			{
 				side.chosen = i;
-				sprintf_s(side.status, Load(player, side.files[i].c_str()) ? "Loaded." : "Could not read the file.");
+				LoadChosen(player);
 			}
 
 			ComboNav::KeepSelectedInView(selected);
@@ -938,7 +949,7 @@ void PaletteWindow::DrawFileChooser(int player)
 		if (target != side.chosen && target >= 0)
 		{
 			side.chosen = target;
-			sprintf_s(side.status, Load(player, side.files[target].c_str()) ? "Loaded." : "Could not read the file.");
+			LoadChosen(player);
 		}
 	}
 
@@ -1070,6 +1081,7 @@ void PaletteWindow::Remove(int player)
 
 	PaletteChoice::Forget(side.chara);
 	PaletteChoice::NoteBare(player);
+	PaletteChoice::DressPartner(player);
 
 	side.applied = false;
 	side.chosen = -1;
@@ -1119,7 +1131,7 @@ bool PaletteWindow::Save(int player)
 	PaletteChoice::NoteWorn(player, file.c_str());
 
 	Apply(player);
-	return true;
+	return PalettePair::KeepWorn(player, file, content->info);
 }
 
 void PaletteWindow::ApplyImportedColours(int player, const uint8_t* colours)
@@ -1144,7 +1156,7 @@ bool PaletteWindow::Load(int player, const char* name)
 	Side& side = SideOf(player);
 	const std::unique_ptr<PaletteFile::Content> content = std::make_unique<PaletteFile::Content>();
 
-	if (!PaletteFile::Load(PaletteLibrary::FolderFor(side.chara) + "\\" + name, *content))
+	if (!PaletteFile::Load(PaletteLibrary::PathOf(side.chara, name), *content))
 		return false;
 
 	strncpy_s(side.creator, content->info.creator, _TRUNCATE);
@@ -1267,21 +1279,20 @@ void PaletteWindow::Adopt(int player, int chara)
 
 	RefreshFiles(player);
 
-	char worn[PaletteFile::kNameLength + 8] = {};
-	strncpy_s(worn, PaletteChoice::WornFile(player), _TRUNCATE);
+	const std::string worn = PaletteChoice::WornFile(player);
 
-	if (worn[0] == '\0')
+	if (worn.empty())
 		return;
 
-	SelectFile(player, worn);
+	SelectFile(player, worn.c_str());
 
-	if (Load(player, worn))
+	if (Load(player, worn.c_str()))
 	{
 		side.historyCount = 0;
 		return;
 	}
 
-	sprintf_s(side.status, "Could not read '%s'.", worn);
+	sprintf_s(side.status, "Could not read '%.100s'.", worn.c_str());
 }
 
 void PaletteWindow::PullBaseline(int player, bool force)

@@ -8,6 +8,8 @@
 
 namespace {
 
+constexpr const char* kCompanionSuffix = "_p1";
+
 constexpr uint32_t kHeader[4] = { 0x0000FFFF, 1, 0, 1 };
 constexpr size_t kHeaderBytes = sizeof(kHeader);
 constexpr size_t kCountAt = 12;
@@ -185,22 +187,33 @@ void AppendSubBlock(std::vector<uint8_t>& out, const PaletteFile::Content& conte
 
 }
 
-bool PaletteFile::Load(const std::string& path, Content& out)
+std::string PaletteFile::CompanionOf(const std::string& file)
+{
+	const size_t dot = file.find_last_of('.');
+
+	return (dot == std::string::npos ? file : file.substr(0, dot)) + kCompanionSuffix + kExtension;
+}
+
+bool PaletteFile::IsCompanion(const char* file)
+{
+	if (file == nullptr)
+		return false;
+
+	const std::string name = file;
+	const std::string ending = std::string(kCompanionSuffix) + kExtension;
+
+	return name.size() > ending.size() &&
+		_stricmp(name.c_str() + name.size() - ending.size(), ending.c_str()) == 0;
+}
+
+bool PaletteFile::Parse(const std::vector<uint8_t>& file, Content& out)
 {
 	std::memset(&out, 0, sizeof(out));
-
-	std::vector<uint8_t> file;
-
-	if (!ReadWholeFile(path, file))
-		return false;
 
 	const size_t start = file.size() == static_cast<size_t>(kBytes) ? 0 : PaletteStart(file);
 
 	if (start == 0 && file.size() != static_cast<size_t>(kBytes))
-	{
-		LOG("palette file: '%s' is %u bytes and is not a palette", path.c_str(), static_cast<unsigned>(file.size()));
 		return false;
-	}
 
 	std::memcpy(out.pages[0], file.data() + start, kBytes);
 	out.subMask = 1;
@@ -210,6 +223,21 @@ bool PaletteFile::Load(const std::string& path, Content& out)
 	at += ReadSubBlock(file, at, out);
 
 	ReadTrailer(file, at, out.info);
+	return true;
+}
+
+bool PaletteFile::Load(const std::string& path, Content& out)
+{
+	std::vector<uint8_t> file;
+
+	if (!ReadWholeFile(path, file))
+		return false;
+
+	if (!Parse(file, out))
+	{
+		LOG("palette file: '%s' is %u bytes and is not a palette", path.c_str(), static_cast<unsigned>(file.size()));
+		return false;
+	}
 
 	if (out.info.name[0] == '\0')
 		NameFromPath(path, out.info.name, sizeof(out.info.name));

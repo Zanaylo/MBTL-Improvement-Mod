@@ -35,6 +35,7 @@ private:
 	void DrawConfigTab();
 
 	void DrawPalettesSection();
+	void DrawPaletteLibrarySection();
 	void DrawPaletteChooser(int player);
 	void DrawPaletteOptions();
 	void DrawPerformanceSection();
@@ -43,6 +44,8 @@ private:
 	void DrawOnlineSection();
 	void DrawReplaysSection();
 	void DrawModsSection();
+	void DrawAddonsSection();
+	void DrawAddonButtons();
 	void DrawLogSection();
 	void DrawDebugViewSection();
 

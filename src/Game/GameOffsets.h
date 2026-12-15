@@ -439,6 +439,107 @@ namespace GameOffsets
 		inline constexpr uintptr_t kMessageIdentityOffsets[] = { 0x10, 0x0C };
 	}
 
+	namespace NetplayCode
+	{
+		inline constexpr const char* kSaveState =
+			"55 8B EC 8B 45 0C 85 C0 74 ?? C7 00 00 00 10 00 B8 00 00 10 00 EB ?? 8B 00 50 FF 15 ?? ?? ?? ?? "
+			"8B 4D 08 83 C4 04 89 01 85 C0 75 ?? 32 C0 5D C3 51 50 6A 01 E8 ?? ?? ?? ?? 8B 45 10 FF 05 ?? ?? ?? ?? "
+			"C7 00 00 00 00 00";
+		inline constexpr size_t kSaveSerializeCallAt = 0x34;
+		inline constexpr size_t kSaveCounterAt = 0x3E;
+
+		inline constexpr const char* kLoadState =
+			"8B 35 ?? ?? ?? ?? 2B 73 10 80 3D ?? ?? ?? ?? 00 57 89 75 F4 0F 84 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 00 "
+			"0F 85 ?? ?? ?? ?? 51 FF 73 08 6A 01 E8 ?? ?? ?? ?? B9 ?? ?? ?? ?? 89 35 ?? ?? ?? ?? E8";
+		inline constexpr size_t kLoadFrameAt = 0x02;
+		inline constexpr size_t kLoadSimFrameAt = 0x39;
+
+		inline constexpr const char* kEndSoundRollback =
+			"B9 ?? ?? ?? ?? C7 05 ?? ?? ?? ?? 00 00 00 00 E8 ?? ?? ?? ?? B9 ?? ?? ?? ?? E8 ?? ?? ?? ?? B0 01 C3";
+		inline constexpr size_t kEndSoundRollbackAt = 0x07;
+
+		inline constexpr const char* kStartSession =
+			"55 8B EC 83 EC 0C 53 56 8B F1 57 8B 06 85 C0 0F 84 ?? ?? ?? ?? 80 78 04 00 74 ?? C7 46 04 30 00 00 00";
+
+		inline constexpr const char* kDeletePlayerBackend = "68 90 BA 04 00 56 E8 ?? ?? ?? ?? 83 C4 08";
+		inline constexpr const char* kDeleteSpectatorBackend = "68 D4 34 00 00 56 E8 ?? ?? ?? ?? 83 C4 08";
+		inline constexpr size_t kDeleteCallAt = 0x06;
+
+		inline constexpr uint16_t kCtorStackBytes = 0x14;
+	}
+
+	namespace NetcodeSites
+	{
+		inline constexpr const char* kPacingSpread =
+			"B8 F0 00 00 00 33 D2 F7 F1 89 0D ?? ?? ?? ?? B9 01 00 00 00 3B CE A3 ?? ?? ?? ?? 8B 44 24";
+		inline constexpr const char* kPacingRearm =
+			"B8 F0 00 00 00 33 D2 F7 F1 89 0D ?? ?? ?? ?? B9 01 00 00 00 3B CE A3 ?? ?? ?? ?? 5E 1B C9";
+		inline constexpr size_t kPacingSpreadAt = 0x01;
+		inline constexpr size_t kPacingSpreadPendingAt = 0x0B;
+
+		inline constexpr const char* kPacingNextCheck = "05 F0 00 00 00 89 0D ?? ?? ?? ?? 89 87 6C BA 04 00";
+		inline constexpr size_t kPacingNextCheckAt = 0x01;
+
+		inline constexpr const char* kPacingAverages = "F3 0F 10 15 ?? ?? ?? ?? 05 70 16 00 00 89 44 24 10";
+		inline constexpr size_t kPacingAveragesAt = 0x04;
+
+		inline constexpr const char* kPacingTail = "83 3D ?? ?? ?? ?? 01 76 0E 33 C9 E8 ?? ?? ?? ?? B0 01 E9";
+		inline constexpr size_t kPacingTailLevelAt = 0x02;
+		inline constexpr size_t kPacingTailBranchAt = 0x07;
+
+		inline constexpr const char* kPacingRoundTrip = "8B 86 70 0A 00 00 8B C8 C1 E1 04 2B C8 B8 D3 4D 62 10";
+
+		inline constexpr const char* kPacingGate =
+			"83 3D ?? ?? ?? ?? 01 75 ?? 80 3D ?? ?? ?? ?? 00 74 ?? A1 ?? ?? ?? ?? 85 C0 74 ?? 8B 0D";
+		inline constexpr size_t kPacingGateActiveAt = 0x0B;
+
+		inline constexpr uint32_t kPacingInterval = 240;
+		inline constexpr float kPacingAverageDivisor = 40.0f;
+		inline constexpr uint8_t kJumpIfBelowOrEqual = 0x76;
+		inline constexpr uint8_t kJumpAlways = 0xEB;
+
+		inline constexpr const char* kSyncRetry = "B8 F4 01 00 00 B9 D0 07 00 00";
+		inline constexpr size_t kSyncRetryAt = 0x06;
+		inline constexpr uint32_t kSyncRetryMs = 2000;
+
+		inline constexpr const char* kProfileChunk =
+			"B8 00 04 00 00 C7 05 ?? ?? ?? ?? 00 00 00 00 66 A3 ?? ?? ?? ?? C7 05";
+		inline constexpr size_t kProfileChunkAt = 0x01;
+		inline constexpr uint32_t kProfileChunkBytes = 0x400;
+		inline constexpr uint32_t kProfilePacketBytes = 0x1400;
+
+		inline constexpr const char* kMatchProfileWait =
+			"C7 05 ?? ?? ?? ?? 08 00 00 00 C7 05 ?? ?? ?? ?? 58 02 00 00";
+		inline constexpr const char* kMatchConnectWait =
+			"C7 05 ?? ?? ?? ?? 0A 00 00 00 C7 05 ?? ?? ?? ?? 58 02 00 00";
+		inline constexpr const char* kRoomProfileWait =
+			"C7 05 ?? ?? ?? ?? 08 00 00 00 C7 05 ?? ?? ?? ?? B0 04 00 00";
+		inline constexpr size_t kWaitAt = 0x10;
+		inline constexpr uint32_t kMatchWaitFrames = 600;
+		inline constexpr uint32_t kRoomWaitFrames = 1200;
+
+		inline constexpr const char* kProbeInterval = "B8 0A 00 00 00 66 A3 ?? ?? ?? ?? C2 04 00";
+		inline constexpr size_t kProbeIntervalAt = 0x07;
+		inline constexpr uint16_t kProbeIntervalTicks = 10;
+
+		inline constexpr size_t kSaveAllocationAt = 0x1A;
+		inline constexpr const char* kFreeState =
+			"55 8B EC FF 75 08 FF 15 ?? ?? ?? ?? 83 C4 04 FF 05 ?? ?? ?? ?? 5D C3";
+		inline constexpr size_t kFreeStateCallAt = 0x06;
+		inline constexpr uint16_t kIndirectCall = 0x15FF;
+		inline constexpr size_t kIndirectCallOperandAt = 0x02;
+		inline constexpr size_t kSaveStateBytes = 0x100000;
+
+		inline constexpr const char* kProtocolLog =
+			"55 8B EC 81 EC 08 04 00 00 A1 ?? ?? ?? ?? 33 C5 89 45 FC 8B 45 08 FF 70 2C 8D 85 F8 FB FF FF 68";
+		inline constexpr const char* kUdpLog =
+			"55 8B EC 81 EC 08 04 00 00 A1 ?? ?? ?? ?? 33 C5 89 45 FC 68 ?? ?? ?? ?? 8D 85 F8 FB FF FF 68 00 04 00 00 "
+			"50 FF 15 ?? ?? ?? ?? 8D 85 F8 FB FF FF 83 C4 0C";
+
+		inline constexpr const char* kDefaultDelay = "C7 05 ?? ?? ?? ?? 02 32 32 32";
+		inline constexpr size_t kDefaultDelayAt = 0x02;
+	}
+
 	namespace Ggpo
 	{
 		inline constexpr const char* kBackendTypeName = ".?AVPeer2PeerBackend@@";
@@ -906,7 +1007,8 @@ namespace GameOffsets
 	{
 		inline constexpr uint32_t kSceneList = 46;
 		inline constexpr uint32_t kMenuAction = 5;
-		inline constexpr const char* kFaceFormat = "grpdat/Cockpit/gface/gface1p_chr%03d.dds";
+		inline constexpr const char* kPlateFormat = "grpdat/plate/%04d.dds";
+		inline constexpr int kFirstCharacterPlate = 1000;
 
 		inline constexpr size_t kPlaySiteLength = 31;
 		inline constexpr size_t kPlayInputsChosenAt = 6;

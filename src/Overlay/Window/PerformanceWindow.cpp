@@ -10,6 +10,7 @@
 #include "Game/GameOffsets.h"
 #include "Overlay/UiScale.h"
 #include "Overlay/UiText.h"
+#include "Overlay/Window/Direct3D12Panel.h"
 #include "Overlay/Window/GraphicsPanel.h"
 #include "Performance/EngineQuality.h"
 #include "Performance/Improvements.h"
@@ -466,6 +467,12 @@ void PerformanceWindow::Draw()
 	if (ImGui::BeginTabItem("Shaders"))
 	{
 		GraphicsPanel::DrawShadersTab();
+		ImGui::EndTabItem();
+	}
+
+	if (ImGui::BeginTabItem("Direct3D 12"))
+	{
+		Direct3D12Panel::Draw();
 		ImGui::EndTabItem();
 	}
 

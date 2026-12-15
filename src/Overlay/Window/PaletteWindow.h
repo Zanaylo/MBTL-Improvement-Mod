@@ -89,6 +89,7 @@ private:
 
 	void ApplyImportedColours(int player, const uint8_t* colours);
 	bool Save(int player);
+	void LoadChosen(int player);
 	bool Load(int player, const char* name);
 	void RefreshFiles(int player);
 	void SelectFile(int player, const char* file);

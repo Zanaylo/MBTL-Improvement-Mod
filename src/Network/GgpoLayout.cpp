@@ -134,6 +134,11 @@ bool GgpoLayout::IsResolved()
 	return g_backendVTable != 0;
 }
 
+uintptr_t GgpoLayout::BackendTable()
+{
+	return g_backendVTable;
+}
+
 bool GgpoLayout::IsPlayerBackend(uintptr_t backend)
 {
 	if (g_backendVTable == 0 || backend == 0)

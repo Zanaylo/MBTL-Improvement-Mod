@@ -16,6 +16,7 @@ namespace ModPresence
 		char version[kVersionBytes];
 		char stages[ModHandshake::kStageIdBytes];
 		bool hasMod;
+		bool hasGekko;
 	};
 
 	void SetStages(const char* id);
@@ -24,6 +25,7 @@ namespace ModPresence
 	bool InRoom();
 	int RoomSize();
 	int ModCount();
+	int GekkoCount();
 	bool MemberAt(int index, Member& out);
 
 	bool PeerHasMod(uint64_t id);

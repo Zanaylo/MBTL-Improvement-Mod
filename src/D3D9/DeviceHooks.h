@@ -9,6 +9,7 @@ namespace DeviceHooks
 {
 	void AddListener(IDeviceListener* listener);
 	void AddFilter(IDrawFilter* filter);
+	void SetPresentSkip(bool (*source)());
 
 	bool Install(IDirect3DDevice9* device, const D3DPRESENT_PARAMETERS& parameters, HWND window);
 	bool IsInstalled();

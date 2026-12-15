@@ -17,6 +17,7 @@ namespace GgpoLayout
 
 	bool Resolve();
 	bool IsResolved();
+	uintptr_t BackendTable();
 
 	bool IsPlayerBackend(uintptr_t backend);
 	uint8_t* AddPlayerFunction();

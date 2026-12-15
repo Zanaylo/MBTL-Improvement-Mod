@@ -3,6 +3,7 @@
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "D3D9/D3D9Hooks.h"
+#include "D3D9/Direct3D12/Direct3D12.h"
 
 #include <windows.h>
 
@@ -113,6 +114,12 @@ HMODULE D3D9Proxy::RealModule()
 
 extern "C" IDirect3D9* WINAPI Direct3DCreate9(UINT sdkVersion)
 {
+	if (IDirect3D9* const ours = Direct3D12::CreateDirect3D9(sdkVersion))
+	{
+		D3D9Hooks::OnDirect3D9Created(ours);
+		return ours;
+	}
+
 	static FARPROC cache = nullptr;
 	const auto real = Real<IDirect3D9* (WINAPI*)(UINT)>("Direct3DCreate9", cache);
 	if (!real)

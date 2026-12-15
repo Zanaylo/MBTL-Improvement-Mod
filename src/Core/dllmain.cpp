@@ -1,3 +1,4 @@
+#include "Addons/AddonModule.h"
 #include "Core/Compat.h"
 #include "Core/ProcessTuning.h"
 #include "Core/Profiler.h"
@@ -169,6 +170,7 @@ void Stage_Overlay()
 	ProcessTuning::Initialize();
 	Profiler::SetEnabled(g_settings.profiler);
 
+	DeviceHooks::AddListener(AddonModule::Listener());
 	DeviceHooks::AddListener(FrameMeterHud::Listener());
 	DeviceHooks::AddListener(HealthReadout::Listener());
 	DeviceHooks::AddListener(ProrationHud::Listener());
@@ -269,6 +271,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reasonForCall, LPVOID reserved)
 	if (g_secondInstance)
 		return TRUE;
 
+	AddonModule::Shutdown();
 	NetworkModule::Shutdown();
 	HookManager::Shutdown();
 

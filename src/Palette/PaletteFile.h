@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace PaletteFile
 {
@@ -31,6 +32,10 @@ namespace PaletteFile
 		Info info;
 	};
 
+	std::string CompanionOf(const std::string& file);
+	bool IsCompanion(const char* file);
+
+	bool Parse(const std::vector<uint8_t>& file, Content& out);
 	bool Load(const std::string& path, Content& out);
 	bool Save(const std::string& path, const Content& content);
 }

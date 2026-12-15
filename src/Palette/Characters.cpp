@@ -4,6 +4,12 @@
 
 namespace {
 
+// Picking the duo loads Hisui (1) and Kohaku (4), each with their own palette.
+constexpr int kHisuiAndKohaku = 7;
+constexpr int kMario = 17;
+constexpr int kSister = 18;
+constexpr int kNobody = -1;
+
 constexpr const char* kNames[Characters::kCount] = {
 	"Arcueid",
 	"Hisui",
@@ -41,4 +47,24 @@ const char* Characters::Name(int chara)
 
 	sprintf_s(fallback, "chr%03d", chara);
 	return fallback;
+}
+
+bool Characters::OwnsPalettes(int chara)
+{
+	return chara >= 0 && chara < kCount && chara != kHisuiAndKohaku;
+}
+
+int Characters::PartnerOf(int chara)
+{
+	return chara == kMario ? kSister : kNobody;
+}
+
+int Characters::MainOf(int chara)
+{
+	return chara == kSister ? kMario : kNobody;
+}
+
+bool Characters::InLibrary(int chara)
+{
+	return OwnsPalettes(chara) && MainOf(chara) == kNobody;
 }

@@ -1,5 +1,7 @@
 #include "Overlay/Window/MainWindow.h"
 
+#include "Addons/AddonHostTable.h"
+#include "Addons/AddonManager.h"
 #include "Core/Hotkeys.h"
 #include "Core/PngImage.h"
 #include "Core/Settings.h"
@@ -20,6 +22,7 @@
 #include "Overlay/Widgets/BoldText.h"
 #include "Overlay/Widgets/Cards.h"
 #include "Overlay/Widgets/ModStyle.h"
+#include "Overlay/Widgets/WornPaletteLabel.h"
 #include "Overlay/Window/MainTabs.h"
 #include "Overlay/WindowContainer/WindowContainer.h"
 #include "Palette/Characters.h"
@@ -47,7 +50,6 @@ constexpr float kBaseWidthInFonts = 34.0f;
 constexpr float kHeightShare = 0.88f;
 constexpr float kOptionWidth = 160.0f;
 constexpr const char* kPalette = "Palette";
-constexpr const char* kDefaultPalette = "Default";
 
 void Description(const char* text)
 {
@@ -311,6 +313,7 @@ void MainWindow::DrawTrainingTab()
 void MainWindow::DrawVisualsTab()
 {
 	DrawPalettesSection();
+	DrawPaletteLibrarySection();
 	DrawPerformanceSection();
 	DrawStagesSection();
 }
@@ -329,6 +332,8 @@ void MainWindow::DrawOnlineTab()
 void MainWindow::DrawModTab()
 {
 	DrawModsSection();
+	DrawAddonsSection();
+	DrawAddonButtons();
 }
 
 void MainWindow::DrawDebugTab()
@@ -367,6 +372,16 @@ void MainWindow::DrawPalettesSection()
 	}
 }
 
+void MainWindow::DrawPaletteLibrarySection()
+{
+	const Cards::Scope card("##paletteLibrary");
+	if (!card)
+		return;
+
+	LauncherTitle("Palette library", WindowType_PaletteLibrary);
+	Description("See every saved palette as a card, and download or publish palettes and packs online.");
+}
+
 void MainWindow::DrawPaletteChooser(int player)
 {
 	const int chara = PaletteOwner::CharaNumber(player);
@@ -392,9 +407,9 @@ void MainWindow::DrawPaletteChooser(int player)
 	ImGui::BeginDisabled(!PaletteControl::CanEdit(player));
 	Ui::SetItemWidth(kOptionWidth);
 
-	if (ImGui::BeginCombo("##worn", bare ? kDefaultPalette : worn))
+	if (ImGui::BeginCombo("##worn", WornPaletteLabel::Of(chara, worn).c_str()))
 	{
-		if (ImGui::Selectable(kDefaultPalette, bare))
+		if (ImGui::Selectable(WornPaletteLabel::kDefault, bare))
 			PaletteChoice::Bare(player);
 
 		ComboNav::KeepSelectedInView(bare);
@@ -520,8 +535,9 @@ void MainWindow::DrawOnlineSection()
 		const Cards::Scope card("##netplay");
 		if (card)
 		{
-			ImGui::TextUnformatted("Netplay and rollback");
-			Description("Peer connection, rollback metrics, palette sharing and stage safety online.");
+			LauncherTitle("Netplay and rollback", WindowType_Netplay);
+			Description("Rollback metrics, netcode options, connection speed, who in the room has the mod, and your "
+				"opponents.");
 
 			if (ImGui::Checkbox("Hold back added stages online", &g_settings.stageHoldBack))
 				Settings::SaveBool("Netplay", "HoldBackAddedStages", g_settings.stageHoldBack);
@@ -588,6 +604,39 @@ void MainWindow::DrawModsSection()
 	LauncherTitle("Mods", WindowType_Mods);
 	Description("Folders in MBTL-IM\\Packs that replace game files. Turn each one on or off without restarting.");
 	UiText::Good("%d of %d mod(s) on. %s", ModPacks::EnabledCount(), ModPacks::Count(), ModFiles::StatusText());
+}
+
+void MainWindow::DrawAddonsSection()
+{
+	const Cards::Scope card("##addons");
+	if (!card)
+		return;
+
+	LauncherTitle("Add-ons", WindowType_Addons);
+	Description("Extra features in MBTL-IM\\Addons, like GekkoNet rollback. Each one has its own settings.");
+	UiText::Good("%d of %d add-on(s) loaded.", AddonManager::LoadedCount(),
+		static_cast<int>(AddonManager::All().size()));
+
+	for (const AddonManager::Record& record : AddonManager::All())
+	{
+		if (!record.error.empty())
+			UiText::Warn("%s: %s.", record.manifest.name.c_str(), record.error.c_str());
+	}
+}
+
+void MainWindow::DrawAddonButtons()
+{
+	for (const AddonHostTable::MenuButton& button : AddonHostTable::MenuButtons())
+	{
+		const Cards::Scope card(("##addon_" + button.id).c_str());
+		if (!card)
+			continue;
+
+		if (Cards::TitleWithToggle(button.label.c_str(), button.isOpen != nullptr && button.isOpen(button.user)))
+			button.onToggle(button.user);
+
+		Description(button.summary.c_str());
+	}
 }
 
 void MainWindow::DrawLogSection()

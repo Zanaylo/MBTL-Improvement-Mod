@@ -31,6 +31,7 @@ namespace NetLink
 		bool resolved;
 		uint32_t session;
 		bool ggpoRead;
+		bool custom;
 		bool synchronizing;
 		int players;
 		int spectators;
@@ -43,10 +44,23 @@ namespace NetLink
 		bool presentSeen;
 	};
 
+	struct CustomSession
+	{
+		Endpoint peer;
+		int players;
+		int spectators;
+		bool synchronizing;
+	};
+
+	using CustomProvider = bool (*)(uintptr_t session, CustomSession& out);
+
 	constexpr DWORD kSessionHoldMs = 5000;
 
 	bool Install();
 	bool IsHooked();
+
+	void SetCustomProvider(CustomProvider provider);
+	void NotePlayer(int side, bool local, uint64_t steamId);
 
 	void OnPresent();
 	void Update();

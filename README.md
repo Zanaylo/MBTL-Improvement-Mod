@@ -18,6 +18,11 @@ A mod for MELTY BLOOD: TYPE LUMINA with an in-game window, built on the same des
 - **Replay files** - every match the game can save is saved without asking and copied to `MBTL-IM\Replays`, one file
   each, with no 400 limit. The Replays window (Online tab) lists them with both players, filters by name or character,
   and plays any file through the game's own Replay list.
+- **Palette library** - your palettes as cards, and an online library where players publish, browse and download them.
+- **Netplay** - faster match connection, longer timeouts for a high ping, UNI2 Improvement Mod's netcode options, a
+  window with ping and rollback numbers, who in the room has the mod, and a list of your opponents.
+- **Add-ons** - native add-ons in `MBTL-IM\Addons`, such as GekkoNet rollback when both players have it.
+- **Direct3D 12** - an optional way to present the game's frames. Off by default.
 - **Online** - your palette reaches an opponent who also runs the mod, added stages are held back unless both
   sides have the same ones, and a connection log you can send with a netplay report.
 - **Performance** - frame pacing fixes and frame time metrics.
