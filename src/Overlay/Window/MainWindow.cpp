@@ -27,6 +27,7 @@
 #include "Palette/PaletteControl.h"
 #include "Palette/PaletteLibrary.h"
 #include "Palette/PaletteOwner.h"
+#include "Replay/ReplayFiles.h"
 #include "Stages/StageImport.h"
 #include "Stages/StageLibrary.h"
 #include "Stages/StageOnline.h"
@@ -322,6 +323,7 @@ void MainWindow::DrawAudioTab()
 void MainWindow::DrawOnlineTab()
 {
 	DrawOnlineSection();
+	DrawReplaysSection();
 }
 
 void MainWindow::DrawModTab()
@@ -558,6 +560,23 @@ void MainWindow::DrawOnlineSection()
 			}
 		}
 	}
+}
+
+void MainWindow::DrawReplaysSection()
+{
+	const Cards::Scope card("##replays");
+	if (!card)
+		return;
+
+	LauncherTitle("Replays", WindowType_Replays);
+	Description("Browse, search, watch and export saved replay files.");
+
+	const int count = static_cast<int>(ReplayFiles::List().size());
+
+	if (count > 0)
+		UiText::Good("%d replay file(s) saved.", count);
+	else
+		UiText::Muted("No replay files yet.");
 }
 
 void MainWindow::DrawModsSection()

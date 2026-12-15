@@ -9,6 +9,9 @@ namespace SteamInterfaces
 
 	uint64_t GetOwnSteamId();
 
+	const char* GetPersonaName(uint64_t steamId);
+	void RequestPersonaName(uint64_t steamId);
+
 	bool SetLobbyMemberData(uint64_t lobby, const char* key, const char* value);
 
 	int GetNumLobbyMembers(uint64_t lobby);

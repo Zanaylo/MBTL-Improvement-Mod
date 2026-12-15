@@ -1,9 +1,6 @@
 #include "Overlay/Hud/TakeoverHud.h"
 
-#include "D3D9/DeviceHooks.h"
-#include "D3D9/GameFont.h"
-#include "D3D9/QuadRenderer.h"
-#include "Game/GameOffsets.h"
+#include "Overlay/Hud/HudCanvas.h"
 #include "Replay/ReplayPlayback.h"
 #include "Replay/ReplayTakeover.h"
 
@@ -11,9 +8,6 @@
 
 namespace {
 
-constexpr float kDesignWidth = 1280.0f;
-constexpr float kDesignHeight = 720.0f;
-constexpr float kTextHeight = 24.0f;
 constexpr float kPadding = 8.0f;
 constexpr float kPlateHeight = 28.0f;
 constexpr float kPlateOffset = 2.0f;
@@ -33,94 +27,57 @@ constexpr uint32_t kPlate = 0x96000000;
 constexpr uint32_t kWhite = 0xFFFFFFFF;
 constexpr uint32_t kBlack = 0xFF000000;
 
-bool g_fontTried = false;
-
-struct Canvas
+void DrawLabel(const HudCanvas& canvas, const char* text, float x, float y, float width)
 {
-	float scaleX = 1.0f;
-	float scaleY = 1.0f;
-	float textScale = 1.0f;
+	canvas.Rect(x - kPadding, y - kPlateOffset, width + 2.0f * kPadding, kPlateHeight, kPlate);
+	canvas.Text(text, x, y, kWhite);
+}
 
-	void Rect(float x, float y, float width, float height, uint32_t colour) const
-	{
-		QuadRenderer::FillRect(x * scaleX, y * scaleY, width * scaleX, height * scaleY, colour);
-	}
-
-	void Label(const char* text, float x, float y, float width) const
-	{
-		Rect(x - kPadding, y - kPlateOffset, width + 2.0f * kPadding, kPlateHeight, kPlate);
-		GameFont::Draw(text, x * scaleX, y * scaleY, textScale, kWhite);
-	}
-
-	float WidthOf(const char* text) const
-	{
-		return GameFont::MeasureWidth(text, textScale) / scaleX;
-	}
-};
-
-void DrawFrame(const Canvas& canvas, float border, uint32_t colour)
+void DrawFrame(const HudCanvas& canvas, float border, uint32_t colour)
 {
 	canvas.Rect(kBarX - border, kBarY - border, kBarWidth + 2.0f * border, kBarHeight + 2.0f * border, colour);
 }
 
-void DrawBar(const Canvas& canvas, int left)
+void DrawBar(const HudCanvas& canvas, int left)
 {
 	DrawFrame(canvas, kBarWhite, kWhite);
 	DrawFrame(canvas, kBarBlack, kBlack);
 	canvas.Rect(kBarX, kBarY, kBarWidth * static_cast<float>(left) / TakeoverSession::kLeadInFrames, kBarHeight, kWhite);
 }
 
-void DrawStandby(const Canvas& canvas, const TakeoverSession& session)
+void DrawStandby(const HudCanvas& canvas, const TakeoverSession& session)
 {
 	const char* const text = session.IsPlus() ? "Replay Assist Plus: Standby" : "Replay Assist: Standby";
 	const float width = canvas.WidthOf(text);
 
-	canvas.Label(text, (kDesignWidth - width) * 0.5f, kStandbyTextY, width);
+	DrawLabel(canvas, text, (HudCanvas::kDesignWidth - width) * 0.5f, kStandbyTextY, width);
 	DrawBar(canvas, session.LeadInLeft());
 }
 
-void DrawActive(const Canvas& canvas, const TakeoverSession& session)
+void DrawActive(const HudCanvas& canvas, const TakeoverSession& session)
 {
 	const char* const text = session.IsPlus() ? "Replay Assist Plus: Active" : "Replay Assist: Active";
 	const float width = canvas.WidthOf(text);
 
-	canvas.Label(text, kActiveRight - width, kActiveTextY, width);
-}
-
-bool LoadFont(IDirect3DDevice9* device)
-{
-	if (!g_fontTried && !GameFont::IsLoaded())
-	{
-		g_fontTried = true;
-		GameFont::Load(device, GameOffsets::Meter::kFontPath);
-	}
-
-	return GameFont::IsLoaded() && GameFont::GetLineHeight() > 0.0f;
+	DrawLabel(canvas, text, kActiveRight - width, kActiveTextY, width);
 }
 
 void Render(IDirect3DDevice9* device)
 {
 	const TakeoverSession& session = ReplayTakeover::Session();
 
-	if (!session.IsRunning() || device == nullptr || ReplayPlayback::IsPaused() || !LoadFont(device))
+	if (!session.IsRunning() || ReplayPlayback::IsPaused())
 		return;
 
-	const D3DPRESENT_PARAMETERS& present = DeviceHooks::GetPresentParameters();
+	const HudCanvas canvas(device);
 
-	if (present.BackBufferWidth == 0 || present.BackBufferHeight == 0 || !QuadRenderer::Begin(device))
+	if (!canvas)
 		return;
-
-	Canvas canvas;
-	canvas.scaleX = static_cast<float>(present.BackBufferWidth) / kDesignWidth;
-	canvas.scaleY = static_cast<float>(present.BackBufferHeight) / kDesignHeight;
-	canvas.textScale = kTextHeight * canvas.scaleY / GameFont::GetLineHeight();
 
 	if (session.IsStandby())
 		DrawStandby(canvas, session);
 	else
 		DrawActive(canvas, session);
-
-	QuadRenderer::End();
 }
 
 class ListenerImpl final : public IDeviceListener

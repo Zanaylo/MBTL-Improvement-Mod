@@ -8,6 +8,8 @@
 #include "Replay/ReplayMemory.h"
 #include "Replay/ReplayPlayback.h"
 #include "Replay/ReplaySnapshot.h"
+#include "Replay/ReplayTimelineWatch.h"
+#include "Replay/ReplayTransport.h"
 #include "Replay/TakeoverPads.h"
 #include "Training/Dummy/TrainingInputMap.h"
 #include "Training/FrameStepper.h"
@@ -156,7 +158,7 @@ void __fastcall HookedSeekStep(void* seek, void*)
 	if ((!waiting && !g_session.IsRunning()) || !ReplayPlayback::IsPlaying())
 	{
 		g_pending = TakeoverAction::None;
-		oSeekStep(seek, nullptr);
+		ReplayTransport::RunSeekStep(seek, oSeekStep);
 		return;
 	}
 
@@ -221,13 +223,27 @@ void __fastcall HookedFeedInput(uint8_t* chara, uint32_t slot)
 
 void __cdecl HookedReplayKeys()
 {
-	const ReplayPlayback::HiddenScope hidden(g_session.IsRunning());
+	if (!g_session.IsRunning())
+	{
+		ReplayTransport::RunKeys(oReplayKeys);
+		return;
+	}
+
+	const ReplayPlayback::HiddenScope hidden(true);
+	ReplayTransport::Stop();
 	oReplayKeys();
+	ReplayTimelineWatch::OnReplayKeys(false);
 }
 
 void __cdecl HookedKeyGuide()
 {
-	const ReplayPlayback::HiddenScope hidden(g_session.IsRunning());
+	if (!g_session.IsRunning())
+	{
+		ReplayTransport::RunGuide(oKeyGuide);
+		return;
+	}
+
+	const ReplayPlayback::HiddenScope hidden(true);
 	oKeyGuide();
 }
 

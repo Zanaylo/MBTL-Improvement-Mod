@@ -12,6 +12,12 @@ A mod for MELTY BLOOD: TYPE LUMINA with an in-game window, built on the same des
 - **Music** - every track, your own OGG music, and rules that swap one track for another.
 - **Replay Assist** - take over either side of an offline replay from its pause menu, retry from the same moment,
   and then play the other side against your own inputs (Plus), as in UNDER NIGHT IN-BIRTH II.
+- **Replay controls** - the buttons of UNDER NIGHT IN-BIRTH II in an offline replay: 5 seconds back or forward, one
+  frame at a time, slow motion and fast forward.
+- **Replay time bar** - pausing, moving or fast-forwarding a replay shows where you are in the match, round by round.
+- **Replay files** - every match the game can save is saved without asking and copied to `MBTL-IM\Replays`, one file
+  each, with no 400 limit. The Replays window (Online tab) lists them with both players, filters by name or character,
+  and plays any file through the game's own Replay list.
 - **Online** - your palette reaches an opponent who also runs the mod, added stages are held back unless both
   sides have the same ones, and a connection log you can send with a netplay report.
 - **Performance** - frame pacing fixes and frame time metrics.

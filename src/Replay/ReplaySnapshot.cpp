@@ -5,7 +5,9 @@
 #include "Replay/ReplayMap.h"
 #include "Replay/ReplayMemory.h"
 #include "Replay/ReplayPlayback.h"
+#include "Replay/ReplayStreams.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace {
@@ -13,32 +15,6 @@ namespace {
 namespace Replay = GameOffsets::Replay;
 
 using LoadState_t = void(__stdcall*)(int, uint8_t*, size_t);
-
-struct StreamRange
-{
-	uintptr_t first = 0;
-	int count = 0;
-};
-
-StreamRange StreamsOf(uint32_t roundIndex, int maximum)
-{
-	const ReplayAddresses& at = ReplayMap::Addresses();
-	const uintptr_t rounds = GameValue<uint32_t>(at.rounds);
-	const uintptr_t roundsEnd = GameValue<uint32_t>(at.rounds + sizeof(uint32_t));
-
-	if (rounds == 0 || roundIndex >= (roundsEnd - rounds) / at.roundStride)
-		return {};
-
-	const uintptr_t streams = rounds + roundIndex * at.roundStride + at.streamsOffset;
-	StreamRange range;
-	range.first = GameValue<uint32_t>(streams);
-	range.count = static_cast<int>((GameValue<uint32_t>(streams + sizeof(uint32_t)) - range.first) / Replay::kStreamStride);
-
-	if (range.count > maximum)
-		range.count = maximum;
-
-	return range;
-}
 
 }
 
@@ -51,8 +27,8 @@ void ReplaySnapshot::Take(int frame)
 	m_frame = frame;
 	m_round = GameValue<uint32_t>(at.roundIndex);
 
-	const StreamRange streams = StreamsOf(m_round, kMaxStreams);
-	m_streams = streams.count;
+	const ReplayStreams::Range streams = ReplayStreams::Of(m_round);
+	m_streams = (std::min)(streams.count, kMaxStreams);
 
 	for (int i = 0; i < m_streams; ++i)
 		m_cursors[i] = GameValue<Cursor>(streams.first + i * Replay::kStreamStride + Replay::kStreamCursor);
@@ -80,9 +56,9 @@ bool ReplaySnapshot::Load()
 	reinterpret_cast<LoadState_t>(at.loadState)(0, state, m_state.size());
 	snapshotting = 0;
 
-	const StreamRange streams = StreamsOf(m_round, m_streams);
+	const ReplayStreams::Range streams = ReplayStreams::Of(m_round);
 
-	for (int i = 0; i < streams.count; ++i)
+	for (int i = 0; i < (std::min)(streams.count, m_streams); ++i)
 		GameValue<Cursor>(streams.first + i * Replay::kStreamStride + Replay::kStreamCursor) = m_cursors[i];
 
 	GameValue<int>(at.seek + Replay::kSeekFrame) = m_frame;

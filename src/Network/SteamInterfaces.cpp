@@ -11,6 +11,8 @@ namespace {
 
 using Accessor_t = void*(__cdecl*)();
 using GetSteamId_t = uint64_t(__cdecl*)(void*);
+using GetPersonaName_t = const char*(__cdecl*)(void*, uint64_t);
+using RequestUserInformation_t = bool(__cdecl*)(void*, uint64_t, bool);
 using SetLobbyMemberData_t = void(__cdecl*)(void*, uint64_t, const char*, const char*);
 using GetNumLobbyMembers_t = int(__cdecl*)(void*, uint64_t);
 using GetLobbyMemberByIndex_t = uint64_t(__cdecl*)(void*, uint64_t, int);
@@ -19,6 +21,7 @@ using GetLobbyData_t = const char*(__cdecl*)(void*, uint64_t, const char*);
 
 constexpr const char* kUserAccessors[] = { "SteamAPI_SteamUser_v023", "SteamAPI_SteamUser_v021",
 	"SteamAPI_SteamUser_v020", "SteamAPI_SteamUser_v019" };
+constexpr const char* kFriendsAccessors[] = { "SteamAPI_SteamFriends_v017", "SteamAPI_SteamFriends_v018" };
 constexpr const char* kMatchmakingAccessors[] = { "SteamAPI_SteamMatchmaking_v009" };
 
 HMODULE g_steam = nullptr;
@@ -26,8 +29,11 @@ bool g_ready = false;
 
 Accessor_t g_user = nullptr;
 Accessor_t g_matchmaking = nullptr;
+Accessor_t g_friends = nullptr;
 
 GetSteamId_t g_getSteamId = nullptr;
+GetPersonaName_t g_getPersonaName = nullptr;
+RequestUserInformation_t g_requestUserInformation = nullptr;
 SetLobbyMemberData_t g_setLobbyMemberData = nullptr;
 GetNumLobbyMembers_t g_getNumLobbyMembers = nullptr;
 GetLobbyMemberByIndex_t g_getLobbyMemberByIndex = nullptr;
@@ -92,8 +98,11 @@ bool SteamInterfaces::Initialize()
 
 	g_user = ResolveAny(kUserAccessors);
 	g_matchmaking = ResolveAny(kMatchmakingAccessors);
+	g_friends = ResolveAny(kFriendsAccessors);
 
 	g_getSteamId = Resolve<GetSteamId_t>("SteamAPI_ISteamUser_GetSteamID");
+	g_getPersonaName = Resolve<GetPersonaName_t>("SteamAPI_ISteamFriends_GetFriendPersonaName");
+	g_requestUserInformation = Resolve<RequestUserInformation_t>("SteamAPI_ISteamFriends_RequestUserInformation");
 	g_setLobbyMemberData = Resolve<SetLobbyMemberData_t>("SteamAPI_ISteamMatchmaking_SetLobbyMemberData");
 	g_getNumLobbyMembers = Resolve<GetNumLobbyMembers_t>("SteamAPI_ISteamMatchmaking_GetNumLobbyMembers");
 	g_getLobbyMemberByIndex = Resolve<GetLobbyMemberByIndex_t>("SteamAPI_ISteamMatchmaking_GetLobbyMemberByIndex");
@@ -140,6 +149,49 @@ uint64_t SteamInterfaces::GetOwnSteamId()
 	}
 
 	return id;
+}
+
+const char* SteamInterfaces::GetPersonaName(uint64_t steamId)
+{
+	if (!g_ready || g_getPersonaName == nullptr || steamId == 0)
+		return "";
+
+	void* const friends = Call(g_friends);
+
+	if (friends == nullptr)
+		return "";
+
+	const char* name = nullptr;
+
+	__try
+	{
+		name = g_getPersonaName(friends, steamId);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		name = nullptr;
+	}
+
+	return name != nullptr ? name : "";
+}
+
+void SteamInterfaces::RequestPersonaName(uint64_t steamId)
+{
+	if (!g_ready || g_requestUserInformation == nullptr || steamId == 0)
+		return;
+
+	void* const friends = Call(g_friends);
+
+	if (friends == nullptr)
+		return;
+
+	__try
+	{
+		g_requestUserInformation(friends, steamId, true);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+	}
 }
 
 bool SteamInterfaces::SetLobbyMemberData(uint64_t lobby, const char* key, const char* value)

@@ -538,7 +538,7 @@ bool QuickTraining::CanLaunchNow()
 	return TryRead(g_anchors.mainMenuState, state) && state == Menu::kStateReady;
 }
 
-bool QuickTraining::LaunchFromMainMenu()
+bool QuickTraining::ChooseMenuAction(uint32_t action)
 {
 	if (!CanLaunchNow())
 		return false;
@@ -548,17 +548,24 @@ bool QuickTraining::LaunchFromMainMenu()
 		return false;
 
 	const uint32_t zero = 0;
-	const uint32_t trainingAction = Menu::kActionTraining;
 	const uint32_t fadeState = Menu::kStateFadeLaunch;
 
 	TryWrite(static_cast<uintptr_t>(obj) + Menu::kObjSide, zero);
-	TryWrite(static_cast<uintptr_t>(obj) + Menu::kObjAction, trainingAction);
-	g_armed.store(true, std::memory_order_release);
+	TryWrite(static_cast<uintptr_t>(obj) + Menu::kObjAction, action);
 
 	if (g_anchors.fadeOut != nullptr)
 		reinterpret_cast<FadeOut_t>(g_anchors.fadeOut)(0);
 
 	TryWrite(g_anchors.mainMenuState, fadeState);
+	return true;
+}
+
+bool QuickTraining::LaunchFromMainMenu()
+{
+	if (!ChooseMenuAction(Menu::kActionTraining))
+		return false;
+
+	g_armed.store(true, std::memory_order_release);
 	return true;
 }
 

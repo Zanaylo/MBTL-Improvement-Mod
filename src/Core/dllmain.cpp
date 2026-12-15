@@ -26,6 +26,7 @@
 #include "Overlay/FrameMeterHud.h"
 #include "Overlay/Hud/HealthReadout.h"
 #include "Overlay/Hud/ProrationHud.h"
+#include "Overlay/Hud/ReplayTimelineHud.h"
 #include "Overlay/Hud/TakeoverHud.h"
 #include "Overlay/WindowManager.h"
 #include "Palette/PaletteModule.h"
@@ -172,6 +173,7 @@ void Stage_Overlay()
 	DeviceHooks::AddListener(HealthReadout::Listener());
 	DeviceHooks::AddListener(ProrationHud::Listener());
 	DeviceHooks::AddListener(TakeoverHud::Listener());
+	DeviceHooks::AddListener(ReplayTimelineHud::Listener());
 	DeviceHooks::AddListener(&WindowManager::GetInstance());
 	D3D9Hooks::Install();
 }

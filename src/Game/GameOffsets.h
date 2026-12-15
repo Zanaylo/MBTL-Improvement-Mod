@@ -843,22 +843,92 @@ namespace GameOffsets
 		inline constexpr int kModeNone = 0;
 		inline constexpr int kModePlayback = 2;
 		inline constexpr int kIntroRunning = 2;
+		inline constexpr int kHoldHere = 1;
 
 		inline constexpr uintptr_t kSeekFrame = 0x04;
 		inline constexpr uintptr_t kSeekBuffer = 0x14;
 		inline constexpr size_t kSeekBufferSize = 0x100000;
+		inline constexpr uintptr_t kSeekRewind = 0x100015;
 		inline constexpr uintptr_t kSeekHold = 0x100018;
 		inline constexpr uintptr_t kSeekHoldToggle = 0x10001C;
 		inline constexpr uintptr_t kSeekStep = 0x100020;
 		inline constexpr uintptr_t kSeekSnapshotting = 0x100084;
 		inline constexpr uintptr_t kSeekMoved = 0x100085;
-		inline constexpr uintptr_t kSeekFastForward = 0x100086;
+		inline constexpr uintptr_t kSeekSlow = 0x100086;
 
 		inline constexpr uintptr_t kStreamStride = 0x1C;
 		inline constexpr uintptr_t kStreamCursor = 0x0C;
+		inline constexpr uintptr_t kStreamEntry = 0x14;
+		inline constexpr uintptr_t kStreamRepeat = 0x18;
 
 		inline constexpr int kRequestNextRound = 0xFF;
 		inline constexpr int kRequestRestartRound = 200;
+	}
+
+	namespace ReplayControls
+	{
+		inline constexpr size_t kCallLength = 5;
+		inline constexpr size_t kShortJumpLength = 2;
+		inline constexpr size_t kLongJumpLength = 6;
+		inline constexpr size_t kUpdateAfterSeek = 3;
+		inline constexpr uint8_t kCompareByte[] = { 0x80, 0x3D };
+		inline constexpr size_t kByteCompareLength = 7;
+		inline constexpr uint8_t kPushPressedLoadPad[] = { 0x6A, 0x01, 0x8D, 0x4D };
+		inline constexpr uint8_t kLoadSlowLabel[] = { 0xB9, 0x20, 0x00, 0x00, 0x00 };
+		inline constexpr uint8_t kLoadGuideX[] = { 0xB9, 0x00, 0x05, 0x00, 0x00 };
+
+		inline constexpr size_t kCancelMaskMethod = 4;
+		inline constexpr size_t kConfirmMaskMethod = 5;
+		inline constexpr uint8_t kDown = 0x01;
+		inline constexpr uint8_t kPressed = 0x02;
+		inline constexpr int kButtonR1 = 4;
+		inline constexpr int kButtonL1 = 5;
+		inline constexpr int kButtonR2 = 6;
+		inline constexpr int kButtonL2 = 7;
+
+		inline constexpr int kRoundOverLeaving = 0xFD;
+
+		inline constexpr int kGuideFirstY = 0x250;
+		inline constexpr int kGuideSecondY = 0x270;
+		inline constexpr uint32_t kLabelGuide = 0x19;
+		inline constexpr uint32_t kLabelInputs = 0x1A;
+		inline constexpr uint32_t kLabelStepFrame = 0x1C;
+		inline constexpr uint32_t kLabelRewind = 0x1D;
+		inline constexpr uint32_t kLabelPause = 0x1E;
+		inline constexpr uint32_t kLabelResume = 0x1F;
+		inline constexpr uint32_t kLabelSlowOn = 0x20;
+		inline constexpr uint32_t kLabelSlowOff = 0x21;
+		inline constexpr uint32_t kLabelNextRound = 0x22;
+		inline constexpr uint32_t kLabelPreviousRound = 0x23;
+	}
+
+	namespace ReplayList
+	{
+		inline constexpr uint32_t kSceneList = 46;
+		inline constexpr uint32_t kMenuAction = 5;
+		inline constexpr const char* kFaceFormat = "grpdat/Cockpit/gface/gface1p_chr%03d.dds";
+
+		inline constexpr size_t kPlaySiteLength = 31;
+		inline constexpr size_t kPlayInputsChosenAt = 6;
+		inline constexpr size_t kPlayCounterAt = 12;
+		inline constexpr size_t kPlayInputsShownAt = 17;
+		inline constexpr size_t kPlayGuideChosenAt = 22;
+		inline constexpr size_t kPlayGuideShownAt = 27;
+		inline constexpr uint8_t kLoadList[] = { 0x8B, 0x35 };
+
+		inline constexpr int kOriginList = 0;
+		inline constexpr size_t kState = 0x00;
+		inline constexpr size_t kResult = 0x08;
+		inline constexpr int kStateLoaded = 2;
+		inline constexpr int kStateChoosing = 3;
+		inline constexpr int kStateLeft = 0x12;
+		inline constexpr int kResultPlays = -2;
+
+		inline constexpr uint8_t kAutoSaveRoom[] = { 0x38, 0x0D };
+		inline constexpr uint8_t kAutoSaveNext[] = { 0x0F, 0x95, 0xC0, 0xC3, 0x83, 0xF8, 0x01, 0x75 };
+		inline constexpr size_t kAutoSaveNextAt = 6;
+		inline constexpr size_t kAutoSaveKinds = 3;
+		inline constexpr size_t kResultStepLeastBytes = 0x400;
 	}
 
 	namespace PauseMenu

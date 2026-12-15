@@ -41,6 +41,7 @@ private:
 	void DrawStagesSection();
 	void DrawMusicSection();
 	void DrawOnlineSection();
+	void DrawReplaysSection();
 	void DrawModsSection();
 	void DrawLogSection();
 	void DrawDebugViewSection();

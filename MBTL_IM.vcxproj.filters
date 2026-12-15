@@ -597,6 +597,9 @@
     <ClCompile Include="src\Network\SteamLink.cpp">
       <Filter>Network</Filter>
     </ClCompile>
+    <ClCompile Include="src\Network\SteamNames.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
     <ClCompile Include="src\Network\SteamWatch.cpp">
       <Filter>Network</Filter>
     </ClCompile>
@@ -639,7 +642,13 @@
     <ClCompile Include="src\Overlay\Hud\HealthReadout.cpp">
       <Filter>Overlay\Hud</Filter>
     </ClCompile>
+    <ClCompile Include="src\Overlay\Hud\HudCanvas.cpp">
+      <Filter>Overlay\Hud</Filter>
+    </ClCompile>
     <ClCompile Include="src\Overlay\Hud\ProrationHud.cpp">
+      <Filter>Overlay\Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Hud\ReplayTimelineHud.cpp">
       <Filter>Overlay\Hud</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Hud\TakeoverHud.cpp">
@@ -753,6 +762,9 @@
     <ClCompile Include="src\Overlay\Window\PlayerControlWindow.cpp">
       <Filter>Overlay\Window</Filter>
     </ClCompile>
+    <ClCompile Include="src\Overlay\Window\ReplaysWindow.cpp">
+      <Filter>Overlay\Window</Filter>
+    </ClCompile>
     <ClCompile Include="src\Overlay\Window\StageFieldsWindow.cpp">
       <Filter>Overlay\Window</Filter>
     </ClCompile>
@@ -772,6 +784,9 @@
       <Filter>Overlay</Filter>
     </ClCompile>
     <ClCompile Include="src\Palette\BasePals.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Palette\CharacterFaces.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
     <ClCompile Include="src\Palette\Characters.cpp">
@@ -855,7 +870,40 @@
     <ClCompile Include="src\Replay\InputTake.cpp">
       <Filter>Replay</Filter>
     </ClCompile>
+    <ClCompile Include="src\Replay\ReplayAutoSave.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\ReplayControlMap.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\ReplayControls.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
     <ClCompile Include="src\Replay\ReplayDebugSection.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\ReplayFile.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\ReplayFileNames.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\ReplayFiles.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\ReplayFilter.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\ReplayGuideText.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\ReplayLauncher.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\ReplayLibrary.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\ReplayListMap.cpp">
       <Filter>Replay</Filter>
     </ClCompile>
     <ClCompile Include="src\Replay\ReplayMap.cpp">
@@ -864,13 +912,28 @@
     <ClCompile Include="src\Replay\ReplayModule.cpp">
       <Filter>Replay</Filter>
     </ClCompile>
+    <ClCompile Include="src\Replay\ReplayPad.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
     <ClCompile Include="src\Replay\ReplayPlayback.cpp">
       <Filter>Replay</Filter>
     </ClCompile>
     <ClCompile Include="src\Replay\ReplaySnapshot.cpp">
       <Filter>Replay</Filter>
     </ClCompile>
+    <ClCompile Include="src\Replay\ReplayStreams.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
     <ClCompile Include="src\Replay\ReplayTakeover.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\ReplayTimeline.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\ReplayTimelineWatch.cpp">
+      <Filter>Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Replay\ReplayTransport.cpp">
       <Filter>Replay</Filter>
     </ClCompile>
     <ClCompile Include="src\Replay\TakeoverMenu.cpp">
@@ -1595,6 +1658,9 @@
     <ClInclude Include="src\Network\SteamLink.h">
       <Filter>Network</Filter>
     </ClInclude>
+    <ClInclude Include="src\Network\SteamNames.h">
+      <Filter>Network</Filter>
+    </ClInclude>
     <ClInclude Include="src\Network\SteamWatch.h">
       <Filter>Network</Filter>
     </ClInclude>
@@ -1640,7 +1706,13 @@
     <ClInclude Include="src\Overlay\Hud\HealthReadout.h">
       <Filter>Overlay\Hud</Filter>
     </ClInclude>
+    <ClInclude Include="src\Overlay\Hud\HudCanvas.h">
+      <Filter>Overlay\Hud</Filter>
+    </ClInclude>
     <ClInclude Include="src\Overlay\Hud\ProrationHud.h">
+      <Filter>Overlay\Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Hud\ReplayTimelineHud.h">
       <Filter>Overlay\Hud</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Hud\TakeoverHud.h">
@@ -1754,6 +1826,9 @@
     <ClInclude Include="src\Overlay\Window\PlayerControlWindow.h">
       <Filter>Overlay\Window</Filter>
     </ClInclude>
+    <ClInclude Include="src\Overlay\Window\ReplaysWindow.h">
+      <Filter>Overlay\Window</Filter>
+    </ClInclude>
     <ClInclude Include="src\Overlay\Window\StageFieldsWindow.h">
       <Filter>Overlay\Window</Filter>
     </ClInclude>
@@ -1776,6 +1851,9 @@
       <Filter>Overlay</Filter>
     </ClInclude>
     <ClInclude Include="src\Palette\BasePals.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Palette\CharacterFaces.h">
       <Filter>Palette</Filter>
     </ClInclude>
     <ClInclude Include="src\Palette\Characters.h">
@@ -1859,7 +1937,40 @@
     <ClInclude Include="src\Replay\InputTake.h">
       <Filter>Replay</Filter>
     </ClInclude>
+    <ClInclude Include="src\Replay\ReplayAutoSave.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\ReplayControlMap.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\ReplayControls.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
     <ClInclude Include="src\Replay\ReplayDebugSection.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\ReplayFile.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\ReplayFileNames.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\ReplayFiles.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\ReplayFilter.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\ReplayGuideText.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\ReplayLauncher.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\ReplayLibrary.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\ReplayListMap.h">
       <Filter>Replay</Filter>
     </ClInclude>
     <ClInclude Include="src\Replay\ReplayMap.h">
@@ -1871,13 +1982,28 @@
     <ClInclude Include="src\Replay\ReplayModule.h">
       <Filter>Replay</Filter>
     </ClInclude>
+    <ClInclude Include="src\Replay\ReplayPad.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
     <ClInclude Include="src\Replay\ReplayPlayback.h">
       <Filter>Replay</Filter>
     </ClInclude>
     <ClInclude Include="src\Replay\ReplaySnapshot.h">
       <Filter>Replay</Filter>
     </ClInclude>
+    <ClInclude Include="src\Replay\ReplayStreams.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
     <ClInclude Include="src\Replay\ReplayTakeover.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\ReplayTimeline.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\ReplayTimelineWatch.h">
+      <Filter>Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Replay\ReplayTransport.h">
       <Filter>Replay</Filter>
     </ClInclude>
     <ClInclude Include="src\Replay\TakeoverMenu.h">

@@ -2,6 +2,7 @@
 
 #include "Replay/ReplayPlayback.h"
 #include "Replay/ReplayTakeover.h"
+#include "Replay/ReplayTransport.h"
 #include "Replay/TakeoverPads.h"
 #include "Replay/TakeoverPauseMenu.h"
 
@@ -35,6 +36,9 @@ void ReplayDebugSection::Draw()
 		session.ControlledSide() + 1, session.LeadInLeft(), session.HasTake() ? "yes" : "no");
 	ImGui::Text("Pad %d, pressed now %d, slots %d / %d", stats.pad, TakeoverPads::Pressed(), TakeoverPads::Slot(0),
 		TakeoverPads::Slot(1));
+	ImGui::Text("Replay buttons %s, fast forward %s, slow motion %s, held %s", ReplayTransport::IsAvailable() ? "ready" :
+		"not available", ReplayTransport::IsFast() ? "on" : "off", ReplayPlayback::IsSlow() ? "on" : "off",
+		ReplayPlayback::IsHolding() ? "yes" : "no");
 	ImGui::Text("Seek steps %u, input steps %u, feeds %u", stats.seekSteps, stats.inputSteps, stats.feeds);
 	ImGui::Text("Player frames %u, take frames %u, frozen frames %u", stats.playerFrames, stats.takeFrames,
 		stats.frozenFrames);

@@ -8,6 +8,7 @@ enum WindowType
 	WindowType_Stages,
 	WindowType_StageFields,
 	WindowType_Music,
+	WindowType_Replays,
 	WindowType_Performance,
 	WindowType_Debug,
 	WindowType_FrameMeterLegend,

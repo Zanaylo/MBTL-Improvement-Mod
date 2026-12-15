@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 namespace QuickTraining
 {
 	bool Install();
@@ -7,6 +9,7 @@ namespace QuickTraining
 
 	bool LaunchFromMainMenu();
 	bool CanLaunchNow();
+	bool ChooseMenuAction(uint32_t action);
 
 	const char* StatusText();
 }
