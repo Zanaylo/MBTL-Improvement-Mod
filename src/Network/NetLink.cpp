@@ -25,6 +25,9 @@ using AddPlayer_t = int(__fastcall*)(void*, void*, const uint8_t*, void*, const 
 
 AddPlayer_t oAddPlayer = nullptr;
 NetLink::CustomProvider g_customProvider = nullptr;
+NetLink::ConfirmedFrameFn g_confirmedFrameFn = nullptr;
+NetLink::ReadConfirmedInputFn g_readConfirmedInputFn = nullptr;
+void* g_confirmedInputUser = nullptr;
 bool g_hooked = false;
 
 volatile LONG g_side = -1;
@@ -110,6 +113,7 @@ bool ReadFromGgpo(uintptr_t backend, uint64_t peer, NetLink::Snapshot& out)
 	if (!GgpoLayout::IsPlayerBackend(backend))
 		return false;
 
+	out.backend = NetLink::Backend_Players;
 	out.players = GgpoLayout::PlayerCount(backend);
 	out.spectators = GgpoLayout::SpectatorCount(backend);
 	out.synchronizing = GgpoLayout::IsSynchronizing(backend);
@@ -141,7 +145,9 @@ bool ReadFromProvider(uintptr_t backend, NetLink::Snapshot& out)
 	if (!g_customProvider(backend, custom))
 		return false;
 
+	out.backend = NetLink::Backend_Custom;
 	out.custom = true;
+	out.customSpectator = custom.isSpectator;
 	out.ggpoRead = true;
 	out.players = custom.players;
 	out.spectators = custom.spectators;
@@ -167,8 +173,20 @@ void ReadFromSteam(uint64_t peer, NetLink::Snapshot& out)
 
 void ReadPeer(NetLink::Snapshot& out)
 {
-	if (out.session == 0 || ReadFromProvider(out.session, out))
+	if (out.session == 0)
 		return;
+
+	if (ReadFromProvider(out.session, out))
+		return;
+
+	if (GgpoLayout::IsSpectatorBackend(out.session))
+	{
+		out.backend = NetLink::Backend_Spectator;
+		uint8_t syncing = 0;
+		if (TryRead(static_cast<uintptr_t>(out.session) + GameOffsets::Ggpo::kSpectatorSynchronizing, syncing))
+			out.synchronizing = syncing != 0;
+		return;
+	}
 
 	const uint64_t peer = static_cast<uint64_t>(g_peer);
 
@@ -303,6 +321,29 @@ bool NetLink::IsHooked()
 void NetLink::SetCustomProvider(CustomProvider provider)
 {
 	g_customProvider = provider;
+}
+
+void NetLink::SetConfirmedInputProvider(ConfirmedFrameFn getFrame, ReadConfirmedInputFn readInput, void* user)
+{
+	g_confirmedFrameFn = getFrame;
+	g_readConfirmedInputFn = readInput;
+	g_confirmedInputUser = user;
+}
+
+int NetLink::CustomConfirmedFrame(uintptr_t session)
+{
+	if (g_confirmedFrameFn == nullptr || session == 0)
+		return -1;
+
+	return g_confirmedFrameFn(session, g_confirmedInputUser);
+}
+
+bool NetLink::ReadCustomConfirmedInput(uintptr_t session, int frame, uint8_t* out32)
+{
+	if (g_readConfirmedInputFn == nullptr || session == 0 || out32 == nullptr)
+		return false;
+
+	return g_readConfirmedInputFn(session, frame, out32, g_confirmedInputUser);
 }
 
 void NetLink::NotePlayer(int side, bool local, uint64_t steamId)

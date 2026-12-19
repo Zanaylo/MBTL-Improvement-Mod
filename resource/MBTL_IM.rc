@@ -16,7 +16,7 @@ BEGIN
         BLOCK "040904b0"
         BEGIN
             VALUE "CompanyName", "Zanaylo"
-            VALUE "FileDescription", MBTL_IM_NAME
+            VALUE "FileDescription", MBTL_IM_NAME MBTL_IM_BUILD_TAG
             VALUE "FileVersion", MBTL_IM_VERSION
             VALUE "InternalName", "dinput8"
             VALUE "OriginalFilename", "dinput8.dll"
@@ -30,8 +30,11 @@ BEGIN
     END
 END
 
+MBTL_ICON_PNG RCDATA "mbtl_icon.png"
+
+#ifdef MBTL_IM_FULL_EMBEDS
 #include "shaderexamples.rc"
 #include "basepals.rc"
 #include "cards.rc"
 #include "stageicons.rc"
-MBTL_ICON_PNG RCDATA "mbtl_icon.png"
+#endif

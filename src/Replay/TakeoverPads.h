@@ -9,6 +9,8 @@ namespace TakeoverPads
 	int Slot(int player);
 	int Pressed();
 	int Choose();
+	bool ResetButtonPressed(int pad);
+	bool ResetKeyDown(int pad);
 
 	class Route
 	{

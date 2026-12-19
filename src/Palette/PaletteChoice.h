@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Palette/LookMemory.h"
+
 namespace PaletteChoice
 {
 	constexpr int kSeats = 4;
@@ -17,8 +19,12 @@ namespace PaletteChoice
 
 	void DressPartner(int seat);
 	void RefreshPartner(int chara, const char* file);
+	void RefreshTwin(int chara, const char* file);
 
 	bool Step(int seat, int steps);
+
+	CharaLook::Look LastLook(LookMemory::Slot slot, int picked);
+	void KeepLook(int seat);
 
 	int LocalPlayer();
 

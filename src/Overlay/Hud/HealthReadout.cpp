@@ -85,7 +85,7 @@ void EnsureFont(IDirect3DDevice9* device)
 
 void Render(IDirect3DDevice9* device)
 {
-	if (!HealthReadout::IsVisible() || device == nullptr || !GameState::AllowsTrainingTools())
+	if (g_settings.streamerMode || !HealthReadout::IsVisible() || device == nullptr || !GameState::AllowsTrainingTools())
 		return;
 
 	EnsureFont(device);

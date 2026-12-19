@@ -3,6 +3,7 @@
 #include "Network/PaletteHub/PaletteHubJob.h"
 #include "Network/PaletteHub/PaletteHubProtocol.h"
 #include "Overlay/Widgets/CoverArt.h"
+#include "Network/PaletteHub/PaletteHubFiles.h"
 #include "Overlay/Widgets/PaletteCreditField.h"
 #include "Overlay/Widgets/PaletteThumbnails.h"
 #include "Palette/PaletteCatalog.h"
@@ -51,6 +52,7 @@ private:
 		OpenPack,
 		Publish,
 		Update,
+		UpdateCredit,
 		Quota,
 		Download,
 		DownloadPack,
@@ -66,6 +68,15 @@ private:
 		int chara = -1;
 		std::vector<uint8_t> colours;
 		std::vector<uint8_t> partnerColours;
+		std::string twinTitle;
+		std::string twinCreator;
+	};
+
+	struct TwinLink
+	{
+		int chara;
+		std::string file;
+		std::string twinFile;
 	};
 
 	struct PackEntry
@@ -95,6 +106,7 @@ private:
 		int failed = 0;
 		int total = 0;
 		std::set<int> charas;
+		std::vector<TwinLink> twinLinks;
 	};
 
 	using Job = PaletteHubJob<Outcome>;
@@ -106,6 +118,7 @@ private:
 	void ApplyDownload(const Outcome& outcome);
 	void ApplyPublish(const Outcome& outcome);
 	std::string PublishSummary(const Outcome& outcome) const;
+	static std::string DownloadSummary(const Outcome& outcome);
 	void SetStatus(const std::string& text, bool isError);
 
 	bool Run(Task task, const char* busyText, PaletteHubSignIn signIn, Job::Work work);
@@ -118,11 +131,17 @@ private:
 	void StartOpenPack(const std::string& id);
 	void DrawEntrySheet(const Entry& entry);
 	void DrawPartnerList();
+	void DrawPublishTwins();
+	void PickReplacement(int chara, const PaletteCatalog::Palette& palette);
+	void DrawUpdateTwin(const Entry& entry);
 	bool DrawMissingPartners();
 	void StartPublish(int chara, const std::vector<LocalPalette>& palettes);
 	void StartUpdate(const Entry& entry, const LocalPalette& replacement);
+	void StartUpdateCredit(const Entry& entry);
 	void StartQuota();
 	void StartDownload(const Entry& entry);
+	static bool SaveTwin(const PaletteHubProtocol::Item& item, int chara, const std::string& file,
+		const std::string& twinFolder, PaletteHubFiles::LocalCopies& copies, Outcome& outcome);
 	void StartDownloadPack();
 	void StartReport(const Entry& entry);
 	void StartRemove(const Entry& entry);
@@ -148,6 +167,7 @@ private:
 	void DrawDetails(float height, const std::vector<PaletteCatalog::Character>& localCharacters);
 	void DrawEntryActions(const Entry& entry, const std::vector<PaletteCatalog::Character>& localCharacters);
 	void DrawUpdatePopup(const Entry& entry, const std::vector<PaletteCatalog::Character>& localCharacters);
+	void DrawCreditPopup(const Entry& entry);
 	void DrawPublishPopup();
 	void DrawConfirm(const char* popup, const char* question, const char* confirmLabel, Task task);
 
@@ -199,6 +219,10 @@ private:
 	std::string m_updateFile;
 	std::string m_updateTitle;
 	std::string m_updatePartner;
+	std::string m_updateTwinPath;
+	bool m_includeTwin = true;
+	int m_publishTwins = 0;
+	char m_creditText[PaletteFile::kCreatorLength] = {};
 	bool m_showPartner = false;
 
 	PaletteCreditField m_credit;

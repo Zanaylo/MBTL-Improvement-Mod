@@ -15,6 +15,7 @@ namespace Ggpo = GameOffsets::Ggpo;
 
 bool g_tried = false;
 uintptr_t g_backendVTable = 0;
+uintptr_t g_spectatorVTable = 0;
 char g_status[160] = "not resolved yet";
 
 uint8_t* Only(const std::vector<uint8_t*>& found)
@@ -50,6 +51,27 @@ uint8_t* LocatorOf(uint8_t* typeDescriptor)
 	}
 
 	return locator;
+}
+
+uintptr_t ResolveVTableByTypeName(const char* typeName)
+{
+	uint8_t* const name = Only(ImageScanner::FindBytes(ImageScanner::InitialisedData(),
+		reinterpret_cast<const uint8_t*>(typeName), std::strlen(typeName) + 1));
+
+	if (name == nullptr)
+		return 0;
+
+	uint8_t* const locator = LocatorOf(name - Ggpo::kTypeDescriptorFromName);
+
+	if (locator == nullptr)
+		return 0;
+
+	uint8_t* const site = Only(ReferencesIn(ImageScanner::ReadOnlyData(), locator));
+
+	if (site == nullptr)
+		return 0;
+
+	return reinterpret_cast<uintptr_t>(site + Ggpo::kVTableFromLocator);
 }
 
 uintptr_t Field(uintptr_t backend, uintptr_t offset)
@@ -96,35 +118,18 @@ bool GgpoLayout::Resolve()
 
 	g_tried = true;
 
-	uint8_t* const name = Only(ImageScanner::FindBytes(ImageScanner::InitialisedData(),
-		reinterpret_cast<const uint8_t*>(Ggpo::kBackendTypeName),
-		std::strlen(Ggpo::kBackendTypeName) + 1));
+	g_backendVTable = ResolveVTableByTypeName(Ggpo::kBackendTypeName);
+	g_spectatorVTable = ResolveVTableByTypeName(Ggpo::kSpectatorTypeName);
 
-	if (name == nullptr)
+	if (g_backendVTable == 0)
 	{
-		strncpy_s(g_status, "the rollback backend type is not named in this game version", _TRUNCATE);
+		strncpy_s(g_status, "the rollback backend table could not be resolved", _TRUNCATE);
 		return false;
 	}
-
-	uint8_t* const locator = LocatorOf(name - Ggpo::kTypeDescriptorFromName);
-
-	if (locator == nullptr)
-	{
-		strncpy_s(g_status, "the rollback backend has no single class locator", _TRUNCATE);
-		return false;
-	}
-
-	uint8_t* const site = Only(ReferencesIn(ImageScanner::ReadOnlyData(), locator));
-
-	if (site == nullptr)
-	{
-		strncpy_s(g_status, "the rollback backend has no single table", _TRUNCATE);
-		return false;
-	}
-
-	g_backendVTable = reinterpret_cast<uintptr_t>(site + Ggpo::kVTableFromLocator);
 
 	Anchors::Record("GGPO player backend table", g_backendVTable, "online link");
+	if (g_spectatorVTable != 0)
+		Anchors::Record("GGPO spectator backend table", g_spectatorVTable, "online link");
 	sprintf_s(g_status, "player backend table at %s", DescribeAddress(g_backendVTable).c_str());
 	return true;
 }
@@ -139,6 +144,11 @@ uintptr_t GgpoLayout::BackendTable()
 	return g_backendVTable;
 }
 
+uintptr_t GgpoLayout::SpectatorTable()
+{
+	return g_spectatorVTable;
+}
+
 bool GgpoLayout::IsPlayerBackend(uintptr_t backend)
 {
 	if (g_backendVTable == 0 || backend == 0)
@@ -146,6 +156,15 @@ bool GgpoLayout::IsPlayerBackend(uintptr_t backend)
 
 	uint32_t table = 0;
 	return TryRead(backend, table) && table == g_backendVTable;
+}
+
+bool GgpoLayout::IsSpectatorBackend(uintptr_t backend)
+{
+	if (g_spectatorVTable == 0 || backend == 0)
+		return false;
+
+	uint32_t table = 0;
+	return TryRead(backend, table) && table == g_spectatorVTable;
 }
 
 uint8_t* GgpoLayout::AddPlayerFunction()
@@ -160,6 +179,26 @@ uint8_t* GgpoLayout::AddPlayerFunction()
 		return nullptr;
 
 	return function;
+}
+
+uint8_t* GgpoLayout::SpectatorPollFunction()
+{
+	if (!Resolve() || g_spectatorVTable == 0)
+		return nullptr;
+
+	const auto slot = reinterpret_cast<const uint8_t*>(g_spectatorVTable + Ggpo::kSpectatorPollSlot * sizeof(uint32_t));
+	auto* const function = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(ImageScanner::ReadDword(slot)));
+	return ImageScanner::InCode(function, 1) ? function : nullptr;
+}
+
+uint8_t* GgpoLayout::SpectatorSyncInputFunction()
+{
+	if (!Resolve() || g_spectatorVTable == 0)
+		return nullptr;
+
+	const auto slot = reinterpret_cast<const uint8_t*>(g_spectatorVTable + Ggpo::kSpectatorSyncInputSlot * sizeof(uint32_t));
+	auto* const function = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(ImageScanner::ReadDword(slot)));
+	return ImageScanner::InCode(function, 1) ? function : nullptr;
 }
 
 int GgpoLayout::PlayerCount(uintptr_t backend)

@@ -88,6 +88,16 @@ int PaletteOwner::CharaNumber(int seat)
 	return Read(seat, owner) ? owner.chara : -1;
 }
 
+int PaletteOwner::PickedChara(int side)
+{
+	Slot main = {};
+
+	if (!ReadSlot(SeatOf(side, 0), main))
+		return -1;
+
+	return Characters::MemberOf(main.tag, 0) == main.owner.chara ? main.tag : main.owner.chara;
+}
+
 bool PaletteOwner::HasPartner(int side)
 {
 	return CharaNumber(SeatOf(side, 1)) >= 0;
@@ -102,4 +112,15 @@ int PaletteOwner::PartnerSeat(int seat)
 	const int partnerSeat = SeatOf(SideOf(seat), 1);
 
 	return partner >= 0 && CharaNumber(partnerSeat) == partner ? partnerSeat : -1;
+}
+
+int PaletteOwner::TwinSeat(int seat)
+{
+	const int twin = Characters::TwinOf(CharaNumber(seat));
+
+	if (twin < 0)
+		return -1;
+
+	const int twinSeat = SeatOf(SideOf(seat), kMembers - 1 - MemberOf(seat));
+	return CharaNumber(twinSeat) == twin ? twinSeat : -1;
 }

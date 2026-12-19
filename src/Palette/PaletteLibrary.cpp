@@ -8,25 +8,36 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <vector>
 
 namespace {
 
 constexpr int kShelves = 2;
 
+struct File
+{
+	std::string name;
+	uint64_t created;
+};
+
 struct Shelf
 {
 	int chara = -1;
-	int count = 0;
-	std::string names[PaletteLibrary::kMaxFiles];
+	std::vector<File> files;
 };
 
 Shelf g_shelves[kShelves];
 int g_next = 0;
 
+uint64_t TimeOf(const FILETIME& time)
+{
+	return (static_cast<uint64_t>(time.dwHighDateTime) << 32) | time.dwLowDateTime;
+}
+
 void Fill(Shelf& shelf, int chara)
 {
 	shelf.chara = chara;
-	shelf.count = 0;
+	shelf.files.clear();
 
 	if (chara < 0)
 		return;
@@ -45,12 +56,13 @@ void Fill(Shelf& shelf, int chara)
 		const bool listed = (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0 &&
 			!PalettePair::IsCompanion(chara, found.cFileName);
 
-		if (listed && shelf.count < PaletteLibrary::kMaxFiles)
-			shelf.names[shelf.count++] = found.cFileName;
+		if (listed)
+			shelf.files.push_back({ found.cFileName, TimeOf(found.ftCreationTime) });
 	} while (FindNextFileA(search, &found));
 
 	FindClose(search);
-	std::sort(shelf.names, shelf.names + shelf.count);
+	std::sort(shelf.files.begin(), shelf.files.end(),
+		[](const File& a, const File& b) { return a.name < b.name; });
 }
 
 Shelf& ShelfFor(int chara)
@@ -96,14 +108,21 @@ void PaletteLibrary::Rescan(int chara)
 
 int PaletteLibrary::GetCount(int chara)
 {
-	return chara < 0 ? 0 : ShelfFor(chara).count;
+	return chara < 0 ? 0 : static_cast<int>(ShelfFor(chara).files.size());
 }
 
 const char* PaletteLibrary::GetName(int chara, int index)
 {
-	if (chara < 0 || index < 0)
+	if (index < 0 || index >= GetCount(chara))
 		return "";
 
-	const Shelf& shelf = ShelfFor(chara);
-	return index < shelf.count ? shelf.names[index].c_str() : "";
+	return ShelfFor(chara).files[index].name.c_str();
+}
+
+uint64_t PaletteLibrary::GetCreated(int chara, int index)
+{
+	if (index < 0 || index >= GetCount(chara))
+		return 0;
+
+	return ShelfFor(chara).files[index].created;
 }

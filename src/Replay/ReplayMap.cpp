@@ -315,6 +315,32 @@ void ResolvePads()
 		g_addresses.padButtons = table;
 }
 
+void ResolveResetInput()
+{
+	const uint8_t* const site = Only(FindInCode(Replay::kResetPadButtons));
+
+	if (site == nullptr || !ImageScanner::InCode(site, Replay::kResetKeyCompareAt + 1))
+		return;
+
+	if (!StartsWith(site + Replay::kResetPadTestAt, Replay::kResetPadTest) ||
+		!StartsWith(site + Replay::kResetKeyStateAt, Replay::kResetKeyState) ||
+		site[Replay::kResetKeyCompareAt] != 0)
+	{
+		return;
+	}
+
+	const uintptr_t padReset = ImageScanner::ReadDword(site + sizeof(Replay::kResetPadButtons));
+	const uintptr_t keyReset = ImageScanner::ReadDword(site + Replay::kResetKeyBindsAt);
+	const uintptr_t keys = ImageScanner::ReadDword(site + Replay::kResetKeyArrayAt);
+
+	if (!ImageScanner::InData(padReset) || !ImageScanner::InData(keyReset) || !ImageScanner::InData(keys))
+		return;
+
+	g_addresses.padResetButtons = padReset;
+	g_addresses.keyResetBinds = keyReset;
+	g_addresses.keyState = keys;
+}
+
 bool Check(const char* name, uintptr_t address, const char* note)
 {
 	Anchors::Record(name, address, note);
@@ -367,6 +393,7 @@ bool ReplayMap::Initialize()
 	ResolveInput();
 	ResolvePauseMenu();
 	ResolvePads();
+	ResolveResetInput();
 
 	if (battle.battleInfo != 0)
 		ResolveDecider(battle.battleInfo);
@@ -378,6 +405,7 @@ bool ReplayMap::Initialize()
 	}
 
 	Anchors::Record("Pad buttons", g_addresses.padButtons, "which pad confirmed the takeover");
+	Anchors::Record("Training reset binds", g_addresses.padResetButtons, "training reset restarts a takeover");
 	g_complete = CheckAll();
 	return g_complete;
 }

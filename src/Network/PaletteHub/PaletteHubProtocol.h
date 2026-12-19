@@ -29,6 +29,7 @@ namespace PaletteHubProtocol
 		bool hidden = false;
 		std::vector<uint8_t> file;
 		std::vector<uint8_t> companion;
+		std::vector<uint8_t> twin;
 	};
 
 	struct Page
@@ -83,6 +84,8 @@ namespace PaletteHubProtocol
 		std::vector<uint8_t> file;
 		std::string credit;
 		std::vector<uint8_t> companion;
+		std::vector<uint8_t> twin;
+		bool dropTwin = false;
 	};
 
 	struct Quota
@@ -122,6 +125,7 @@ namespace PaletteHubProtocol
 	std::string SessionBody(const std::vector<uint8_t>& ticket, const std::string& adminKey);
 	std::string AdminKeyFrom(const std::vector<uint8_t>& file);
 	std::string PublishBody(const Upload& upload);
+	std::string CreditBody(const std::string& credit);
 	std::string CreatePackBody(const std::string& name, const std::string& description);
 	std::string AddToPackBody(const std::vector<Upload>& uploads);
 
@@ -131,6 +135,7 @@ namespace PaletteHubProtocol
 		const std::string& authorId = "");
 	std::string PopularPath(const std::string& chara);
 	std::string ItemPath(const std::string& id);
+	std::string CreditPath(const std::string& id);
 	std::string DownloadPath(const std::string& id);
 	std::string ReportPath(const std::string& id);
 	std::string ReportedPath(int page);

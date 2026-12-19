@@ -55,6 +55,9 @@
     <Filter Include="Game">
       <UniqueIdentifier>{8adaa572-0431-2527-3db7-4cc82812c2d7}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Game\Display">
+      <UniqueIdentifier>{86eef5fb-8022-6699-d478-2e83e8ce0c19}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Game\Menus">
       <UniqueIdentifier>{b056a667-5ffc-645f-2b29-b4ae740e7c27}</UniqueIdentifier>
     </Filter>
@@ -69,6 +72,9 @@
     </Filter>
     <Filter Include="Network\PaletteHub">
       <UniqueIdentifier>{1e84380f-6e32-96c9-2bbe-962f2a53c419}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Network\RoomWatch">
+      <UniqueIdentifier>{7ee66cc2-6321-1e2f-e207-a5b80fb75137}</UniqueIdentifier>
     </Filter>
     <Filter Include="Overlay">
       <UniqueIdentifier>{5cb27212-0b10-9463-f43d-d2d90de1bc67}</UniqueIdentifier>
@@ -297,6 +303,21 @@
     <ClCompile Include="src\Core\ImageOps.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="src\Core\ConfigBoot.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\ConfigFiles.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\ConfigLayout.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\ConfigSplit.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\IniDocument.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="src\Core\IniStore.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -310,6 +331,9 @@
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="src\Core\KeyboardCapture.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\KeyboardFilter.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="src\Core\keycodes.cpp">
@@ -327,10 +351,16 @@
     <ClCompile Include="src\Core\PngImage.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="src\Core\PointerRule.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="src\Core\ProcessTuning.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="src\Core\Profiler.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\WindowsPointer.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="src\Core\Settings.cpp">
@@ -355,6 +385,9 @@
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="src\D3D9\D3D9Hooks.cpp">
+      <Filter>D3D9</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\D3D9LowLatency.cpp">
       <Filter>D3D9</Filter>
     </ClCompile>
     <ClCompile Include="src\D3D9\D3D9Proxy.cpp">
@@ -432,6 +465,9 @@
     <ClCompile Include="src\D3D9\QuadRenderer.cpp">
       <Filter>D3D9</Filter>
     </ClCompile>
+    <ClCompile Include="src\D3D9\RenderTargetPool.cpp">
+      <Filter>D3D9</Filter>
+    </ClCompile>
     <ClCompile Include="src\D3D9\TextureGraveyard.cpp">
       <Filter>D3D9</Filter>
     </ClCompile>
@@ -441,16 +477,46 @@
     <ClCompile Include="src\Game\AssertSites.cpp">
       <Filter>Game</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\AsyncCgFree.cpp">
+      <Filter>Game</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\CharacterIndexGuard.cpp">
       <Filter>Game</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Display\DelayBias.cpp">
+      <Filter>Game\Display</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Display\DisplayGrid.cpp">
+      <Filter>Game\Display</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Display\DisplaySync.cpp">
+      <Filter>Game\Display</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Display\PhaseStats.cpp">
+      <Filter>Game\Display</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Display\PresentPlanner.cpp">
+      <Filter>Game\Display</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Display\RecentWorst.cpp">
+      <Filter>Game\Display</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Display\ScanlineClock.cpp">
+      <Filter>Game\Display</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\FileCache.cpp">
+      <Filter>Game</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\FrameWaitSkip.cpp">
       <Filter>Game</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\GameAssets.cpp">
       <Filter>Game</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\GameAsserts.cpp">
+      <Filter>Game</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\GameKeyboard.cpp">
       <Filter>Game</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\GameRestart.cpp">
@@ -468,11 +534,35 @@
     <ClCompile Include="src\Game\GameText.cpp">
       <Filter>Game</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\GameDraw.cpp">
+      <Filter>Game</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\PhaseSync.cpp">
+      <Filter>Game</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\GameSound.cpp">
       <Filter>Game</Filter>
     </ClCompile>
     <ClCompile Include="src\Core\XInputPads.cpp">
       <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Menus\ColourIcon.cpp">
+      <Filter>Game\Menus</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Menus\ColourPicker.cpp">
+      <Filter>Game\Menus</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Menus\ColourPreview.cpp">
+      <Filter>Game\Menus</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Menus\ColourSelectMap.cpp">
+      <Filter>Game\Menus</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Menus\ColourWindow.cpp">
+      <Filter>Game\Menus</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Menus\ExtendedColours.cpp">
+      <Filter>Game\Menus</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Menus\MenuItems.cpp">
       <Filter>Game\Menus</Filter>
@@ -486,13 +576,37 @@
     <ClCompile Include="src\Game\Menus\TrainingMenu.cpp">
       <Filter>Game\Menus</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Menus\WatchInProgressItem.cpp">
+      <Filter>Game\Menus</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Menus\WatchItemRule.cpp">
+      <Filter>Game\Menus</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\MemoryMap.cpp">
       <Filter>Game</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\ModFiles.cpp">
       <Filter>Game</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\ModLayout.cpp">
+      <Filter>Game</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\ModManifest.cpp">
+      <Filter>Game</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\ModOptions.cpp">
+      <Filter>Game</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\ModPacks.cpp">
+      <Filter>Game</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\ModProfiles.cpp">
+      <Filter>Game</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\ModRules.cpp">
+      <Filter>Game</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\PackStages.cpp">
       <Filter>Game</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\SaveDataGuard.cpp">
@@ -517,6 +631,9 @@
       <Filter>Hooks</Filter>
     </ClCompile>
     <ClCompile Include="src\Hooks\ImageScanner.cpp">
+      <Filter>Hooks</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Hooks\ImportPatch.cpp">
       <Filter>Hooks</Filter>
     </ClCompile>
     <ClCompile Include="src\Music\AudioFile.cpp">
@@ -618,6 +735,12 @@
     <ClCompile Include="src\Music\UserMusicFiles.cpp">
       <Filter>Music</Filter>
     </ClCompile>
+    <ClCompile Include="src\Network\CatchUpRule.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\ConfirmedInputLog.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
     <ClCompile Include="src\Network\GgpoLayout.cpp">
       <Filter>Network</Filter>
     </ClCompile>
@@ -702,6 +825,30 @@
     <ClCompile Include="src\Network\RollbackStats.cpp">
       <Filter>Network</Filter>
     </ClCompile>
+    <ClCompile Include="src\Network\RoomWatch\HistoryPlan.cpp">
+      <Filter>Network\RoomWatch</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\RoomWatch\InputStore.cpp">
+      <Filter>Network\RoomWatch</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\RoomWatch\PostMatchBarrierRule.cpp">
+      <Filter>Network\RoomWatch</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\RoomWatch\RoomWatch.cpp">
+      <Filter>Network\RoomWatch</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\RoomWatch\RoomWatchHost.cpp">
+      <Filter>Network\RoomWatch</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\RoomWatch\RoomWatchInbox.cpp">
+      <Filter>Network\RoomWatch</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\RoomWatch\RoomWatchViewer.cpp">
+      <Filter>Network\RoomWatch</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\RoomWatch\WatchOffers.cpp">
+      <Filter>Network\RoomWatch</Filter>
+    </ClCompile>
     <ClCompile Include="src\Network\RoundTripFilter.cpp">
       <Filter>Network</Filter>
     </ClCompile>
@@ -712,6 +859,15 @@
       <Filter>Network</Filter>
     </ClCompile>
     <ClCompile Include="src\Network\SaveStatePool.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\SpectatorBacklog.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\SpectatorCatchUp.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\SpectatorStore.cpp">
       <Filter>Network</Filter>
     </ClCompile>
     <ClCompile Include="src\Network\SteamInterfaces.cpp">
@@ -813,6 +969,9 @@
     <ClCompile Include="src\Overlay\Panels\TrainingPanel.cpp">
       <Filter>Overlay\Panels</Filter>
     </ClCompile>
+    <ClCompile Include="src\Overlay\StageCameraBinds.cpp">
+      <Filter>Overlay</Filter>
+    </ClCompile>
     <ClCompile Include="src\Overlay\UiScale.cpp">
       <Filter>Overlay</Filter>
     </ClCompile>
@@ -853,6 +1012,9 @@
       <Filter>Overlay\Widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Widgets\SubPaletteLabel.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\TwinPalettePicker.cpp">
       <Filter>Overlay\Widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Widgets\WornPaletteLabel.cpp">
@@ -898,6 +1060,15 @@
       <Filter>Overlay\Window</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Window\MainWindow.cpp">
+      <Filter>Overlay\Window</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Window\AddonDetails.cpp">
+      <Filter>Overlay\Window</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Window\ModDetails.cpp">
+      <Filter>Overlay\Window</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Window\ModProfileBar.cpp">
       <Filter>Overlay\Window</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Window\ModsPanel.cpp">
@@ -969,7 +1140,13 @@
     <ClCompile Include="src\Palette\Characters.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
+    <ClCompile Include="src\Palette\CharaLook.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
     <ClCompile Include="src\Palette\ColorPartTable.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Palette\ColourStep.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
     <ClCompile Include="src\Palette\EffectPaint.cpp">
@@ -978,7 +1155,19 @@
     <ClCompile Include="src\Palette\EffectTable.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
+    <ClCompile Include="src\Palette\ExtendedLooks.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Palette\IconEntryVote.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Palette\ImportedName.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
     <ClCompile Include="src\Palette\LivePalette.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Palette\LookMemory.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
     <ClCompile Include="src\Palette\PaletteCatalog.cpp">
@@ -1002,6 +1191,9 @@
     <ClCompile Include="src\Palette\PaletteModule.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
+    <ClCompile Include="src\Palette\PaletteOrder.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
     <ClCompile Include="src\Palette\PaletteOwner.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
@@ -1017,7 +1209,13 @@
     <ClCompile Include="src\Palette\PaletteSearch.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
+    <ClCompile Include="src\Palette\PaletteSurface.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
     <ClCompile Include="src\Palette\PaletteTexture.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Palette\PaletteTwins.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
     <ClCompile Include="src\Palette\PartColourTable.cpp">
@@ -1201,6 +1399,9 @@
       <Filter>Stages</Filter>
     </ClCompile>
     <ClCompile Include="src\Stages\StageEffects.cpp">
+      <Filter>Stages</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Stages\StageCamera.cpp">
       <Filter>Stages</Filter>
     </ClCompile>
     <ClCompile Include="src\Stages\StageFields.cpp">
@@ -1478,6 +1679,21 @@
     <ClInclude Include="src\Core\info.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="src\Core\ConfigBoot.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\ConfigFiles.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\ConfigLayout.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\ConfigSplit.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\IniDocument.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="src\Core\IniStore.h">
       <Filter>Core</Filter>
     </ClInclude>
@@ -1491,6 +1707,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="src\Core\KeyboardCapture.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\KeyboardFilter.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="src\Core\keycodes.h">
@@ -1508,10 +1727,16 @@
     <ClInclude Include="src\Core\PngImage.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="src\Core\PointerRule.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="src\Core\ProcessTuning.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="src\Core\Profiler.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\WindowsPointer.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="src\Core\settings.def">
@@ -1539,6 +1764,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="src\D3D9\D3D9Hooks.h">
+      <Filter>D3D9</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\D3D9LowLatency.h">
       <Filter>D3D9</Filter>
     </ClInclude>
     <ClInclude Include="src\D3D9\D3D9Proxy.h">
@@ -1652,6 +1880,9 @@
     <ClInclude Include="src\D3D9\QuadRenderer.h">
       <Filter>D3D9</Filter>
     </ClInclude>
+    <ClInclude Include="src\D3D9\RenderTargetPool.h">
+      <Filter>D3D9</Filter>
+    </ClInclude>
     <ClInclude Include="src\D3D9\TextureGraveyard.h">
       <Filter>D3D9</Filter>
     </ClInclude>
@@ -1661,8 +1892,32 @@
     <ClInclude Include="src\Game\AssertSites.h">
       <Filter>Game</Filter>
     </ClInclude>
+    <ClInclude Include="src\Game\AsyncCgFree.h">
+      <Filter>Game</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\CharacterIndexGuard.h">
       <Filter>Game</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Display\DelayBias.h">
+      <Filter>Game\Display</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Display\DisplayGrid.h">
+      <Filter>Game\Display</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Display\DisplaySync.h">
+      <Filter>Game\Display</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Display\PhaseStats.h">
+      <Filter>Game\Display</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Display\PresentPlanner.h">
+      <Filter>Game\Display</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Display\RecentWorst.h">
+      <Filter>Game\Display</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Display\ScanlineClock.h">
+      <Filter>Game\Display</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\FileCache.h">
       <Filter>Game</Filter>
@@ -1673,10 +1928,16 @@
     <ClInclude Include="src\Game\FileSource.h">
       <Filter>Game</Filter>
     </ClInclude>
+    <ClInclude Include="src\Game\FrameWaitSkip.h">
+      <Filter>Game</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\GameAssets.h">
       <Filter>Game</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\GameAsserts.h">
+      <Filter>Game</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\GameKeyboard.h">
       <Filter>Game</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\GameOffsets.h">
@@ -1697,11 +1958,35 @@
     <ClInclude Include="src\Game\GameText.h">
       <Filter>Game</Filter>
     </ClInclude>
+    <ClInclude Include="src\Game\GameDraw.h">
+      <Filter>Game</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\PhaseSync.h">
+      <Filter>Game</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\GameSound.h">
       <Filter>Game</Filter>
     </ClInclude>
     <ClInclude Include="src\Core\XInputPads.h">
       <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Menus\ColourIcon.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Menus\ColourPicker.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Menus\ColourPreview.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Menus\ColourSelectMap.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Menus\ColourWindow.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Menus\ExtendedColours.h">
+      <Filter>Game\Menus</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Menus\MenuItems.h">
       <Filter>Game\Menus</Filter>
@@ -1715,13 +2000,37 @@
     <ClInclude Include="src\Game\Menus\TrainingMenu.h">
       <Filter>Game\Menus</Filter>
     </ClInclude>
+    <ClInclude Include="src\Game\Menus\WatchInProgressItem.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Menus\WatchItemRule.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\MemoryMap.h">
       <Filter>Game</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\ModFiles.h">
       <Filter>Game</Filter>
     </ClInclude>
+    <ClInclude Include="src\Game\ModLayout.h">
+      <Filter>Game</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\ModManifest.h">
+      <Filter>Game</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\ModOptions.h">
+      <Filter>Game</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\ModPacks.h">
+      <Filter>Game</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\ModProfiles.h">
+      <Filter>Game</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\ModRules.h">
+      <Filter>Game</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\PackStages.h">
       <Filter>Game</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\SaveDataGuard.h">
@@ -1746,6 +2055,9 @@
       <Filter>Hooks</Filter>
     </ClInclude>
     <ClInclude Include="src\Hooks\ImageScanner.h">
+      <Filter>Hooks</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Hooks\ImportPatch.h">
       <Filter>Hooks</Filter>
     </ClInclude>
     <ClInclude Include="src\Music\AudioFile.h">
@@ -1874,6 +2186,12 @@
     <ClInclude Include="src\Music\UserMusicFiles.h">
       <Filter>Music</Filter>
     </ClInclude>
+    <ClInclude Include="src\Network\CatchUpRule.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\ConfirmedInputLog.h">
+      <Filter>Network</Filter>
+    </ClInclude>
     <ClInclude Include="src\Network\GgpoLayout.h">
       <Filter>Network</Filter>
     </ClInclude>
@@ -1961,6 +2279,33 @@
     <ClInclude Include="src\Network\RollbackStats.h">
       <Filter>Network</Filter>
     </ClInclude>
+    <ClInclude Include="src\Network\RoomWatch\HistoryPlan.h">
+      <Filter>Network\RoomWatch</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\RoomWatch\InputStore.h">
+      <Filter>Network\RoomWatch</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\RoomWatch\PostMatchBarrierRule.h">
+      <Filter>Network\RoomWatch</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\RoomWatch\RoomWatch.h">
+      <Filter>Network\RoomWatch</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\RoomWatch\RoomWatchHost.h">
+      <Filter>Network\RoomWatch</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\RoomWatch\RoomWatchInbox.h">
+      <Filter>Network\RoomWatch</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\RoomWatch\RoomWatchViewer.h">
+      <Filter>Network\RoomWatch</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\RoomWatch\RoomWatchWire.h">
+      <Filter>Network\RoomWatch</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\RoomWatch\WatchOffers.h">
+      <Filter>Network\RoomWatch</Filter>
+    </ClInclude>
     <ClInclude Include="src\Network\RoundTripFilter.h">
       <Filter>Network</Filter>
     </ClInclude>
@@ -1971,6 +2316,15 @@
       <Filter>Network</Filter>
     </ClInclude>
     <ClInclude Include="src\Network\SaveStatePool.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\SpectatorBacklog.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\SpectatorCatchUp.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\SpectatorStore.h">
       <Filter>Network</Filter>
     </ClInclude>
     <ClInclude Include="src\Network\SteamInterfaces.h">
@@ -2075,6 +2429,9 @@
     <ClInclude Include="src\Overlay\Panels\TrainingPanel.h">
       <Filter>Overlay\Panels</Filter>
     </ClInclude>
+    <ClInclude Include="src\Overlay\StageCameraBinds.h">
+      <Filter>Overlay</Filter>
+    </ClInclude>
     <ClInclude Include="src\Overlay\UiScale.h">
       <Filter>Overlay</Filter>
     </ClInclude>
@@ -2115,6 +2472,9 @@
       <Filter>Overlay\Widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Widgets\SubPaletteLabel.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\TwinPalettePicker.h">
       <Filter>Overlay\Widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Widgets\WornPaletteLabel.h">
@@ -2160,6 +2520,15 @@
       <Filter>Overlay\Window</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Window\MainWindow.h">
+      <Filter>Overlay\Window</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Window\AddonDetails.h">
+      <Filter>Overlay\Window</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Window\ModDetails.h">
+      <Filter>Overlay\Window</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Window\ModProfileBar.h">
       <Filter>Overlay\Window</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Window\ModsPanel.h">
@@ -2234,7 +2603,13 @@
     <ClInclude Include="src\Palette\Characters.h">
       <Filter>Palette</Filter>
     </ClInclude>
+    <ClInclude Include="src\Palette\CharaLook.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
     <ClInclude Include="src\Palette\ColorPartTable.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Palette\ColourStep.h">
       <Filter>Palette</Filter>
     </ClInclude>
     <ClInclude Include="src\Palette\EffectPaint.h">
@@ -2243,7 +2618,19 @@
     <ClInclude Include="src\Palette\EffectTable.h">
       <Filter>Palette</Filter>
     </ClInclude>
+    <ClInclude Include="src\Palette\ExtendedLooks.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Palette\IconEntryVote.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Palette\ImportedName.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
     <ClInclude Include="src\Palette\LivePalette.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Palette\LookMemory.h">
       <Filter>Palette</Filter>
     </ClInclude>
     <ClInclude Include="src\Palette\PaletteCatalog.h">
@@ -2267,6 +2654,9 @@
     <ClInclude Include="src\Palette\PaletteModule.h">
       <Filter>Palette</Filter>
     </ClInclude>
+    <ClInclude Include="src\Palette\PaletteOrder.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
     <ClInclude Include="src\Palette\PaletteOwner.h">
       <Filter>Palette</Filter>
     </ClInclude>
@@ -2282,7 +2672,13 @@
     <ClInclude Include="src\Palette\PaletteSearch.h">
       <Filter>Palette</Filter>
     </ClInclude>
+    <ClInclude Include="src\Palette\PaletteSurface.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
     <ClInclude Include="src\Palette\PaletteTexture.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Palette\PaletteTwins.h">
       <Filter>Palette</Filter>
     </ClInclude>
     <ClInclude Include="src\Palette\PartColourTable.h">
@@ -2472,6 +2868,9 @@
       <Filter>Stages</Filter>
     </ClInclude>
     <ClInclude Include="src\Stages\StageEffects.h">
+      <Filter>Stages</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Stages\StageCamera.h">
       <Filter>Stages</Filter>
     </ClInclude>
     <ClInclude Include="src\Stages\StageFields.h">

@@ -6,6 +6,7 @@
 #include "Overlay/Widgets/ListRow.h"
 #include "Overlay/Widgets/PaletteCardFace.h"
 #include "Overlay/Widgets/PartnerPalettePicker.h"
+#include "Overlay/Widgets/TwinPalettePicker.h"
 #include "Overlay/Widgets/SubPaletteLabel.h"
 #include "Overlay/WindowManager.h"
 #include "Palette/BasePals.h"
@@ -14,6 +15,7 @@
 #include "Palette/PaletteChoice.h"
 #include "Palette/PaletteControl.h"
 #include "Palette/PaletteLibrary.h"
+#include "Palette/PaletteOrder.h"
 #include "Palette/PaletteOwner.h"
 #include "Palette/PaletteRemoval.h"
 #include "Palette/PaletteSearch.h"
@@ -412,6 +414,9 @@ void PaletteLibraryWindow::DrawHelpPopup()
 		ImGui::Spacing();
 		UiText::Muted("%s", "Mario and the Sister share one row. Each Mario palette keeps its own Sister colours: pick them "
 			"under the palette's name.");
+		ImGui::Spacing();
+		UiText::Muted("%s", "Hisui and Kohaku palettes can be matched: pick the other maid's palette under the palette's "
+			"name. Playing Hisui & Kohaku then wears both together.");
 
 		ImGui::Spacing();
 		ImGui::SeparatorText("Local packs");
@@ -425,6 +430,9 @@ void PaletteLibraryWindow::DrawHelpPopup()
 		UiText::Muted("%s", "Publish online shares the selected palette(s) individually in the Online tab.");
 		ImGui::Spacing();
 		UiText::Muted("%s", "A Mario palette needs a Sister palette before it can be published. Both go online together.");
+		ImGui::Spacing();
+		UiText::Muted("%s", "A matched Hisui or Kohaku palette can take the other one along when you publish it. In a pack, "
+			"select both to keep them matched.");
 		ImGui::Spacing();
 		UiText::Muted("%s", "Publishing a palette someone else made? Put the original author in Credits when you publish.");
 		ImGui::Spacing();
@@ -954,15 +962,12 @@ void PaletteLibraryWindow::DrawRow(const PaletteCatalog::Character& character, i
 
 void PaletteLibraryWindow::SortCharacter(PaletteCatalog::Character& character) const
 {
-	const Order order = m_order;
+	const PaletteOrder::Order order = PaletteOrder::Current();
 
 	std::stable_sort(character.palettes.begin(), character.palettes.end(),
 		[order](const PaletteCatalog::Palette& a, const PaletteCatalog::Palette& b)
 	{
-		if (order == Order::ByName || a.created == b.created)
-			return _stricmp(a.file.c_str(), b.file.c_str()) < 0;
-
-		return order == Order::NewestFirst ? a.created > b.created : a.created < b.created;
+		return PaletteOrder::Before(order, a.file.c_str(), a.created, b.file.c_str(), b.created);
 	});
 }
 
@@ -1004,6 +1009,8 @@ std::string PaletteLibraryWindow::SidesOf(int chara) const
 
 void PaletteLibraryWindow::DrawOrderPicker()
 {
+	using PaletteOrder::Order;
+
 	struct Choice
 	{
 		Order order;
@@ -1021,16 +1028,16 @@ void PaletteLibraryWindow::DrawOrderPicker()
 	ImGui::SameLine();
 	Ui::SetItemWidth(kOrderWidth);
 
-	if (!ImGui::BeginCombo("##order", kChoices[static_cast<int>(m_order)].label))
+	if (!ImGui::BeginCombo("##order", kChoices[static_cast<int>(PaletteOrder::Current())].label))
 		return;
 
 	for (const Choice& choice : kChoices)
 	{
-		const bool selected = choice.order == m_order;
+		const bool selected = choice.order == PaletteOrder::Current();
 
 		if (ImGui::Selectable(choice.label, selected))
 		{
-			m_order = choice.order;
+			PaletteOrder::Choose(choice.order);
 			SortAllCharacters();
 		}
 
@@ -1255,6 +1262,11 @@ void PaletteLibraryWindow::DrawPreview(const PaletteCatalog::Character& characte
 void PaletteLibraryWindow::DrawPartnerPreview(const PaletteCatalog::Character& character,
 	const PaletteCatalog::Palette& palette)
 {
+	const PaletteCatalog::Character* const twin = Find(Characters::TwinOf(character.chara));
+
+	if (twin != nullptr)
+		TwinPalettePicker::Draw(character.chara, palette.file, *twin);
+
 	const int partner = Characters::PartnerOf(character.chara);
 
 	if (partner < 0)

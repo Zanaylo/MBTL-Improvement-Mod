@@ -3,22 +3,29 @@
 #include "Core/IniStore.h"
 #include "Core/Settings.h"
 #include "Core/info.h"
+#include "Core/interfaces.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "D3D9/DeviceHooks.h"
+#include "Game/GameDraw.h"
+#include "Game/PhaseSync.h"
 #include "Game/SceneWatch.h"
 #include "Hooks/HookManager.h"
+#include "Network/ModPresence.h"
 #include "Network/NetLink.h"
 #include "Network/NetplayMap.h"
+#include "Network/SpectatorStore.h"
 #include "Network/SteamInterfaces.h"
 #include "Overlay/Hud/Toast.h"
 #include "Overlay/NotificationBar.h"
+#include "Overlay/WindowManager.h"
 #include "Replay/ReplayMap.h"
 #include "Training/GameState.h"
 
 #include <imgui.h>
 
 #include <atomic>
+#include <cstdio>
 #include <cstring>
 
 namespace {
@@ -233,6 +240,7 @@ bool QueryNetSession(uintptr_t session, NetLink::CustomSession& out)
 	out.players = status.players;
 	out.spectators = status.spectators;
 	out.synchronizing = status.synchronizing;
+	out.isSpectator = status.isSpectator;
 	return true;
 }
 
@@ -241,6 +249,17 @@ void __stdcall HostRegisterNetSession(Uni2QueryNetSessionFn callback, void* user
 	g_netSession = callback;
 	g_netSessionUser = user;
 	NetLink::SetCustomProvider(callback != nullptr ? &QueryNetSession : nullptr);
+}
+
+bool __stdcall HostIsSpectatorStoreHeld()
+{
+	return SpectatorStore::IsHeld();
+}
+
+void __stdcall HostRegisterConfirmedInput(Uni2GetConfirmedFrameFn getConfirmed, Uni2ReadConfirmedInputFn readInput,
+	void* user)
+{
+	NetLink::SetConfirmedInputProvider(getConfirmed, readInput, user);
 }
 
 bool SkipPresent()
@@ -264,14 +283,92 @@ float StartOf(int align, int x, float width)
 	return align == UNI2_TEXT_CENTRE ? static_cast<float>(x) - width * 0.5f : static_cast<float>(x);
 }
 
-bool __stdcall HostDrawGameText(int align, int x, int y, const char* text, uint32_t colour, int, int, int scale)
+bool __stdcall HostDrawGameText(int align, int x, int y, const char* text, uint32_t colour, int layer, int font,
+	int scale)
 {
-	if (g_canvas == nullptr || text == nullptr || scale <= 0)
+	if (text == nullptr || scale <= 0 || g_settings.streamerMode)
 		return false;
 
-	const float size = static_cast<float>(scale) / kFullTextScale;
-	g_canvas->Text(text, StartOf(align, x, g_canvas->WidthOf(text, size)), static_cast<float>(y), colour, size);
+	if (g_canvas != nullptr)
+	{
+		const float size = static_cast<float>(scale) / kFullTextScale;
+		g_canvas->Text(text, StartOf(align, x, g_canvas->WidthOf(text, size)), static_cast<float>(y), colour, size);
+		return true;
+	}
+
+	if (align < GameDraw::Align_Left || align > GameDraw::Align_Right)
+		return false;
+
+	return GameDraw::Text(static_cast<GameDraw::Align>(align), x, y, text, colour, layer, { font, scale });
+}
+
+bool __stdcall HostGetLobbyMemberData(uint64_t steamId, const char* key, char* outBuf, size_t outSize)
+{
+	if (key == nullptr || outBuf == nullptr || outSize == 0)
+		return false;
+
+	outBuf[0] = '\0';
+
+	if (steamId == 0 && std::strcmp(key, "__room_gekko_count") == 0)
+	{
+		const int written = std::snprintf(outBuf, outSize, "%d", ModPresence::GekkoCount());
+		return written > 0 && static_cast<size_t>(written) < outSize;
+	}
+
+	if (steamId == 0)
+		return false;
+
+	// Serve GekkoNet presence from ModPresence's SRWLOCK cache so draw hooks avoid Steam calls on every frame.
+	if (std::strcmp(key, "mbtl_gekkonet") == 0 && ModPresence::RoomSize() > 0)
+	{
+		if (!ModPresence::PeerHasGekko(steamId))
+			return false;
+
+		if (outSize < 2)
+			return false;
+
+		outBuf[0] = '1';
+		outBuf[1] = '\0';
+		return true;
+	}
+
+	const uint64_t lobby = NetLink::Lobby();
+	if (lobby == 0)
+		return false;
+
+	const char* const value = SteamInterfaces::GetLobbyMemberData(lobby, steamId, key);
+	if (value == nullptr || value[0] == '\0')
+		return false;
+
+	const size_t length = std::strlen(value);
+	const size_t copy = length < outSize - 1 ? length : outSize - 1;
+	std::memcpy(outBuf, value, copy);
+	outBuf[copy] = '\0';
 	return true;
+}
+
+bool __stdcall HostIsImOverlayOpen()
+{
+	return WindowManager::GetInstance().IsInteractive();
+}
+
+bool __stdcall HostGetDisplayTimingInfo(double* outRefreshHz, int* outRefreshesPerFrame)
+{
+	double refreshHz = 0.0;
+	int refreshesPerFrame = 1;
+	if (!PhaseSync::GetTimingInfo(refreshHz, refreshesPerFrame))
+		return false;
+
+	if (outRefreshHz != nullptr)
+		*outRefreshHz = refreshHz;
+	if (outRefreshesPerFrame != nullptr)
+		*outRefreshesPerFrame = refreshesPerFrame;
+	return true;
+}
+
+void __stdcall HostSetDisplayPhaseOffsetNs(int64_t offsetNs)
+{
+	PhaseSync::SetPhaseOffsetNs(offsetNs);
 }
 
 int __stdcall HostGetRoundIndex()
@@ -370,9 +467,15 @@ const Uni2AddonHost* AddonHostTable::Build()
 	g_host.configGetInt = &HostConfigGetInt;
 	g_host.configSetString = &HostConfigSetString;
 	g_host.configSetInt = &HostConfigSetInt;
+	g_host.getLobbyMemberData = &HostGetLobbyMemberData;
 	g_host.registerNetSessionProvider = &HostRegisterNetSession;
+	g_host.isSpectatorStoreHeld = &HostIsSpectatorStoreHeld;
+	g_host.registerConfirmedInputProvider = &HostRegisterConfirmedInput;
 	g_host.setPresentSkip = &HostSetPresentSkip;
+	g_host.isImOverlayOpen = &HostIsImOverlayOpen;
 	g_host.drawGameText = &HostDrawGameText;
+	g_host.getDisplayTimingInfo = &HostGetDisplayTimingInfo;
+	g_host.setDisplayPhaseOffsetNs = &HostSetDisplayPhaseOffsetNs;
 	g_host.getRoundIndex = &HostGetRoundIndex;
 	g_host.getGameId = &HostGetGameId;
 	g_host.getGameAddress = &HostGetGameAddress;
@@ -383,7 +486,9 @@ const Uni2AddonHost* AddonHostTable::Build()
 
 void AddonHostTable::Clear()
 {
+	PhaseSync::Shutdown();
 	HostRegisterNetSession(nullptr, nullptr);
+	HostRegisterConfirmedInput(nullptr, nullptr, nullptr);
 	HostSetPresentSkip(nullptr, nullptr);
 	g_frames.clear();
 	g_huds.clear();

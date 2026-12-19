@@ -65,6 +65,14 @@ std::string GetModRootPath(const std::string& relative)
 	return GetModRootPath(relative.c_str());
 }
 
+std::string GetModAssetPath(const std::string& relative)
+{
+	if (relative.empty())
+		return GetModRootPath("Assets");
+
+	return GetModRootPath("Assets\\" + relative);
+}
+
 std::string Formatted(const char* format, ...)
 {
 	va_list arguments;
@@ -99,6 +107,11 @@ std::string GetSystemDirectoryPath()
 void CreateModDirectories()
 {
 	CreateDirectoryA(GetModRootPath().c_str(), nullptr);
+	CreateDirectoryA(GetModRootPath("Assets").c_str(), nullptr);
+	CreateDirectoryA(GetModAssetPath("BasePals").c_str(), nullptr);
+	CreateDirectoryA(GetModRootPath("Config").c_str(), nullptr);
+	CreateDirectoryA(GetModRootPath("Data").c_str(), nullptr);
+	CreateDirectoryA(GetModRootPath("Addons").c_str(), nullptr);
 	CreateDirectoryA(GetModRootPath("Logs").c_str(), nullptr);
 	CreateDirectoryA(GetModRootPath("Mods").c_str(), nullptr);
 	CreateDirectoryA(GetModRootPath("Packs").c_str(), nullptr);
@@ -119,6 +132,126 @@ bool CreateDirectoryTree(const std::string& folder)
 
 	const DWORD attributes = GetFileAttributesA(folder.c_str());
 	return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
+namespace {
+
+bool FolderIdentity(const std::string& folder, BY_HANDLE_FILE_INFORMATION& out)
+{
+	const HANDLE handle = CreateFileA(folder.c_str(), FILE_READ_ATTRIBUTES,
+		FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+		FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+
+	if (handle == INVALID_HANDLE_VALUE)
+		return false;
+
+	const bool read = GetFileInformationByHandle(handle, &out) != FALSE;
+	CloseHandle(handle);
+
+	return read && (out.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
+bool IsDots(const char* name)
+{
+	return std::strcmp(name, ".") == 0 || std::strcmp(name, "..") == 0;
+}
+
+bool CopyInto(const std::string& from, const std::string& to, int& files)
+{
+	if (CreateDirectoryA(to.c_str(), nullptr) == FALSE && GetLastError() != ERROR_ALREADY_EXISTS)
+		return false;
+
+	WIN32_FIND_DATAA found = {};
+	const HANDLE search = FindFirstFileA((from + "\\*").c_str(), &found);
+
+	if (search == INVALID_HANDLE_VALUE)
+		return true;
+
+	bool copied = true;
+
+	do
+	{
+		if (IsDots(found.cFileName))
+			continue;
+
+		const std::string source = from + "\\" + found.cFileName;
+		const std::string target = to + "\\" + found.cFileName;
+
+		if ((found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
+			continue;
+
+		if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
+		{
+			copied = CopyInto(source, target, files);
+			continue;
+		}
+
+		copied = CopyFileA(source.c_str(), target.c_str(), FALSE) != FALSE;
+		files += copied ? 1 : 0;
+	}
+	while (copied && FindNextFileA(search, &found) != 0);
+
+	FindClose(search);
+	return copied;
+}
+
+}
+
+bool SameFolder(const std::string& left, const std::string& right)
+{
+	BY_HANDLE_FILE_INFORMATION first = {};
+	BY_HANDLE_FILE_INFORMATION second = {};
+
+	if (!FolderIdentity(left, first) || !FolderIdentity(right, second))
+		return false;
+
+	return first.dwVolumeSerialNumber == second.dwVolumeSerialNumber &&
+		first.nFileIndexHigh == second.nFileIndexHigh && first.nFileIndexLow == second.nFileIndexLow;
+}
+
+bool CopyDirectoryTree(const std::string& from, const std::string& to, int& outFiles)
+{
+	outFiles = 0;
+
+	const DWORD attributes = GetFileAttributesA(from.c_str());
+
+	if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
+		return false;
+
+	const size_t slash = to.find_last_of("\\/");
+
+	if (slash != std::string::npos)
+		CreateDirectoryTree(to.substr(0, slash));
+
+	return CopyInto(from, to, outFiles);
+}
+
+bool RemoveDirectoryTree(const std::string& folder)
+{
+	WIN32_FIND_DATAA found = {};
+	const HANDLE search = FindFirstFileA((folder + "\\*").c_str(), &found);
+
+	if (search == INVALID_HANDLE_VALUE)
+		return RemoveDirectoryA(folder.c_str()) != FALSE;
+
+	bool ok = true;
+
+	do
+	{
+		if (IsDots(found.cFileName))
+			continue;
+
+		const std::string child = folder + "\\" + found.cFileName;
+
+		if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
+			ok = RemoveDirectoryTree(child) && ok;
+		else
+			ok = DeleteFileA(child.c_str()) != FALSE && ok;
+	}
+	while (FindNextFileA(search, &found) != 0);
+
+	FindClose(search);
+	return RemoveDirectoryA(folder.c_str()) != FALSE && ok;
 }
 
 bool ReadWholeFile(const std::string& path, std::vector<uint8_t>& out, size_t minimumSize)

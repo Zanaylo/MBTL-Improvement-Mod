@@ -156,7 +156,8 @@ bool HasSubModalOpen(void* menu)
 
 bool OwnsNativeBody(void* menu)
 {
-	return g_settings.horizontalMainMenu &&
+	return !g_settings.streamerMode &&
+		g_settings.horizontalMainMenu &&
 		HoldsMenu(menu) &&
 		Field<int>(menu, MenuOff::kBuilt) == 1;
 }
@@ -648,7 +649,7 @@ int __fastcall HookedBuild(void* menu, void* unused)
 	const int built = g_buildOriginal(menu, unused);
 	g_builds.fetch_add(1, std::memory_order_relaxed);
 
-	if (built == 0 || !GameState::AllowsTrainingTools())
+	if (built == 0 || Settings::IsStreamerModeFrozen() || !GameState::AllowsTrainingTools())
 		return built;
 
 	const int added = AppendSectionsGuarded(menu);
@@ -1176,8 +1177,11 @@ bool TrainingMenu::Close(int actionId)
 
 bool TrainingMenu::ShouldDrawHorizontalOverlay()
 {
-	if (!g_installed || !g_settings.horizontalMainMenu || !g_horizontalActive.load(std::memory_order_acquire))
+	if (g_settings.streamerMode || !g_installed || !g_settings.horizontalMainMenu ||
+		!g_horizontalActive.load(std::memory_order_acquire))
+	{
 		return false;
+	}
 
 	return IsActive();
 }

@@ -77,6 +77,11 @@ bool SafeName(const std::string& name)
 
 }
 
+bool ZipArchive::IsSafePath(const std::string& name)
+{
+	return SafeName(name);
+}
+
 bool ZipArchive::MakeFolders(const std::string& path)
 {
 	for (size_t at = 0; at < path.size(); ++at)

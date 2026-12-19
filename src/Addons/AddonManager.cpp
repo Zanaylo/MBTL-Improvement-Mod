@@ -21,6 +21,21 @@ constexpr const char* kOffKey = "Off";
 constexpr char kListSeparator = '|';
 constexpr const char* kListSeparators = "|";
 constexpr DWORD kListBytes = 8192;
+const char* const kPreviewNames[] = { "preview.png", "preview.jpg", "preview.jpeg" };
+
+std::string FindPreview(const std::string& folder)
+{
+	for (const char* name : kPreviewNames)
+	{
+		const std::string candidate = folder + "\\" + name;
+		const DWORD attributes = GetFileAttributesA(candidate.c_str());
+
+		if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
+			return candidate;
+	}
+
+	return std::string();
+}
 
 struct Plugin
 {
@@ -29,9 +44,21 @@ struct Plugin
 };
 
 std::vector<AddonManager::Record> g_records;
+std::vector<std::string> g_enabledFolders;
 std::vector<Plugin> g_plugins;
 bool g_initialized = false;
 bool g_needsRestart = false;
+
+void RebuildEnabledFolders()
+{
+	g_enabledFolders.clear();
+
+	for (const AddonManager::Record& record : g_records)
+	{
+		if (record.enabled)
+			g_enabledFolders.push_back(record.folder);
+	}
+}
 
 std::vector<std::string> DisabledIds()
 {
@@ -51,6 +78,7 @@ void SaveDisabledIds()
 	}
 
 	Settings::SaveString(kSection, kOffKey, TextList::Join(off, kListSeparator).c_str());
+	RebuildEnabledFolders();
 }
 
 bool Contains(const std::vector<std::string>& ids, const std::string& id)
@@ -96,9 +124,12 @@ void Discover()
 			continue;
 
 		record.manifest = AddonManifest::Parse(std::string(text.begin(), text.end()), name);
+		record.preview = FindPreview(record.folder);
 		record.enabled = !Contains(off, record.manifest.id);
 		g_records.push_back(std::move(record));
 	}
+
+	RebuildEnabledFolders();
 }
 
 std::string Load(const AddonManager::Record& record, const Uni2AddonHost* host)
@@ -181,12 +212,34 @@ void AddonManager::Shutdown()
 
 	g_plugins.clear();
 	g_records.clear();
+	g_enabledFolders.clear();
 	g_initialized = false;
 }
 
 const std::vector<AddonManager::Record>& AddonManager::All()
 {
 	return g_records;
+}
+
+const std::vector<std::string>& AddonManager::EnabledFolders()
+{
+	return g_enabledFolders;
+}
+
+const AddonManager::Record* AddonManager::Find(const std::string& id)
+{
+	for (const Record& record : g_records)
+	{
+		if (TextList::SameNoCase(record.manifest.id, id))
+			return &record;
+	}
+
+	return nullptr;
+}
+
+int AddonManager::Count()
+{
+	return static_cast<int>(g_records.size());
 }
 
 int AddonManager::LoadedCount()
@@ -203,6 +256,18 @@ void AddonManager::SetEnabled(size_t index, bool enabled)
 	g_records[index].enabled = enabled;
 	g_needsRestart = true;
 	SaveDisabledIds();
+}
+
+void AddonManager::SetEnabled(const std::string& id, bool enabled)
+{
+	for (size_t i = 0; i < g_records.size(); ++i)
+	{
+		if (TextList::SameNoCase(g_records[i].manifest.id, id))
+		{
+			SetEnabled(i, enabled);
+			return;
+		}
+	}
 }
 
 bool AddonManager::NeedsRestart()

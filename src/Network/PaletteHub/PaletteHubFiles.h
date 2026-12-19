@@ -40,4 +40,7 @@ namespace PaletteHubFiles
 
 	SaveResult Save(const std::string& folder, const PaletteHubProtocol::Item& item, LocalCopies& copies,
 		std::string& outFile);
+
+	SaveResult SaveTwin(const std::string& folder, const PaletteHubProtocol::Item& item, LocalCopies& copies,
+		std::string& outFile);
 }

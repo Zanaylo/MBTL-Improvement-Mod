@@ -6,6 +6,14 @@
 
 namespace NetLink
 {
+	enum Backend
+	{
+		Backend_None,
+		Backend_Players,
+		Backend_Spectator,
+		Backend_Custom
+	};
+
 	enum State
 	{
 		State_Syncing,
@@ -30,8 +38,10 @@ namespace NetLink
 		DWORD tick;
 		bool resolved;
 		uint32_t session;
+		Backend backend;
 		bool ggpoRead;
 		bool custom;
+		bool customSpectator;
 		bool synchronizing;
 		int players;
 		int spectators;
@@ -50,9 +60,12 @@ namespace NetLink
 		int players;
 		int spectators;
 		bool synchronizing;
+		bool isSpectator;
 	};
 
 	using CustomProvider = bool (*)(uintptr_t session, CustomSession& out);
+	using ConfirmedFrameFn = int (__stdcall*)(uintptr_t session, void* user);
+	using ReadConfirmedInputFn = bool (__stdcall*)(uintptr_t session, int frame, uint8_t* out32, void* user);
 
 	constexpr DWORD kSessionHoldMs = 5000;
 
@@ -60,6 +73,9 @@ namespace NetLink
 	bool IsHooked();
 
 	void SetCustomProvider(CustomProvider provider);
+	void SetConfirmedInputProvider(ConfirmedFrameFn getFrame, ReadConfirmedInputFn readInput, void* user);
+	int CustomConfirmedFrame(uintptr_t session);
+	bool ReadCustomConfirmedInput(uintptr_t session, int frame, uint8_t* out32);
 	void NotePlayer(int side, bool local, uint64_t steamId);
 
 	void OnPresent();

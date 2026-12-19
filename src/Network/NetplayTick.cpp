@@ -3,6 +3,7 @@
 #include "Core/info.h"
 #include "Core/interfaces.h"
 #include "Core/logger.h"
+#include "Game/Menus/WatchInProgressItem.h"
 #include "Network/GgpoLayout.h"
 #include "Network/GgpoLogCapture.h"
 #include "Network/MatchConnectSpeed.h"
@@ -17,8 +18,10 @@
 #include "Network/NetplayMap.h"
 #include "Network/OpponentLog.h"
 #include "Network/RollbackStats.h"
+#include "Network/RoomWatch/RoomWatch.h"
 #include "Network/RoundTripSmoothing.h"
 #include "Network/SaveStatePatch.h"
+#include "Network/SpectatorCatchUp.h"
 #include "Network/SteamInterfaces.h"
 #include "Network/SteamWatch.h"
 #include "Network/TimeSyncPatch.h"
@@ -39,8 +42,15 @@ void WriteHeader()
 {
 	NetLog::Write("mod %s, GGPO player start %s, %s", MBTL_IM_VERSION, NetLink::IsHooked() ? "hooked" : "NOT hooked",
 		GgpoLayout::StatusText());
-	NetLog::Write("settings: SharePalettes %d, ShowOnlinePalettes %d, StageHoldBack %d, NetworkLog %d",
-		g_settings.sharePalettes, g_settings.showOnlinePalettes, g_settings.stageHoldBack, g_settings.netLog);
+	NetLog::Write("settings: SharePalettes %d, ShowOnlinePalettes %d, StageHoldBack %d, NetworkLog %d, "
+		"JoinInProgress %d, SpectatorCatchUp %d",
+		g_settings.sharePalettes, g_settings.showOnlinePalettes, g_settings.stageHoldBack, g_settings.netLog,
+		g_settings.joinInProgress, g_settings.spectatorCatchUp);
+	NetLog::Write("pacing: HybridFrameWait %d, SkipPostPresentSleep %d, GameThreadPriority %d, D3D9LowLatency %d, "
+		"DisplaySync %d (lead %.1f ms, bias %.1f ms), PumpWait %d, AsyncCgFree %d, RenderTargetPool %d",
+		g_settings.hybridFrameWait, g_settings.skipPostPresentSleep, g_settings.gameThreadPriority,
+		g_settings.d3d9LowLatency, g_settings.displaySync, g_settings.displaySyncLeadMs,
+		g_settings.displaySyncDelayBiasMs, g_settings.pumpWait, g_settings.asyncCgFree, g_settings.renderTargetPool);
 	NetLog::Write("netcode: FastMatchConnect %d, SaveStatePool %d, SmoothRoundTrip %d, TimeSyncInterval %d, "
 		"TimeSyncTail %d, TimeSyncHalveGap %d", MatchConnectSpeed::IsActive(), SaveStatePatch::IsInstalled(),
 		RoundTripSmoothing::IsInstalled(), g_settings.timeSyncInterval, g_settings.timeSyncTail,
@@ -54,7 +64,7 @@ void InstallNetcode()
 	RoundTripSmoothing::Install();
 	SaveStatePatch::Install();
 	MatchConnectSpeed::Install();
-	GgpoLogCapture::SetEnabled(g_settings.netLogGgpo);
+	GgpoLogCapture::SetEnabled(false);
 }
 
 }
@@ -64,7 +74,7 @@ void NetplayTick::Install()
 	if (g_installed)
 		return;
 
-	NetLog::SetEnabled(g_settings.netLog);
+	NetLog::SetEnabled(LoggerEnabled() || IsLoggingForced());
 	NetLog::Initialize();
 
 	NetplayMap::Initialize();
@@ -77,6 +87,7 @@ void NetplayTick::Install()
 
 	NetGate::SetPeerVerifier(&PeerVerified);
 	ModHandshake::Initialize();
+	RoomWatch::Initialize();
 	NetWorker::Start();
 
 	g_installed = true;
@@ -98,6 +109,9 @@ void NetplayTick::Update()
 
 	ModChannel::Pump();
 	ModHandshake::Update();
+	RoomWatch::Update();
+	SpectatorCatchUp::Update();
+	WatchInProgressItem::OnFrame();
 	RoundTripSmoothing::OnFrame();
 	MatchConnectSpeed::OnFrame();
 	RollbackStats::Update();

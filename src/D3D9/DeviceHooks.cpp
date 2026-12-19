@@ -1,9 +1,14 @@
 #include "D3D9/DeviceHooks.h"
 
+#include "Core/ProcessTuning.h"
 #include "Core/logger.h"
+#include "D3D9/D3D9LowLatency.h"
 #include "D3D9/Direct3D12/Presenter.h"
+#include "D3D9/GraphicsWrapper.h"
 #include "D3D9/PresentSkip.h"
 #include "D3D9/PresentTuning.h"
+#include "D3D9/RenderTargetPool.h"
+#include "Game/Display/DisplaySync.h"
 #include "Hooks/HookManager.h"
 
 #include <cstring>
@@ -13,6 +18,9 @@ namespace {
 
 constexpr int kResetIndex = 16;
 constexpr int kPresentIndex = 17;
+constexpr int kCreateTextureIndex = 23;
+constexpr int kCreateRenderTargetIndex = 28;
+constexpr int kCreateDepthStencilSurfaceIndex = 29;
 constexpr int kClearIndex = 43;
 constexpr int kSetTextureIndex = 65;
 constexpr DWORD kScaleCacheMs = 200;
@@ -21,11 +29,16 @@ constexpr float kMostScale = 8.0f;
 
 using Reset_t = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, D3DPRESENT_PARAMETERS*);
 using Present_t = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, const RECT*, const RECT*, HWND, const RGNDATA*);
+using CreateTexture_t = RenderTargetPool::CreateTexture_t;
+using CreateSurface_t = RenderTargetPool::CreateSurface_t;
 using Clear_t = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, DWORD, const D3DRECT*, DWORD, D3DCOLOR, float, DWORD);
 using SetTexture_t = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, DWORD, IDirect3DBaseTexture9*);
 
 Reset_t oReset = nullptr;
 Present_t oPresent = nullptr;
+CreateTexture_t oCreateTexture = nullptr;
+CreateSurface_t oCreateRenderTarget = nullptr;
+CreateSurface_t oCreateDepthStencilSurface = nullptr;
 Clear_t oClear = nullptr;
 SetTexture_t oSetTexture = nullptr;
 
@@ -37,6 +50,7 @@ HWND g_window = nullptr;
 D3DPRESENT_PARAMETERS g_parameters = {};
 volatile LONG g_presentCount = 0;
 bool g_installed = false;
+bool g_gameFullscreen = false;
 
 void NotifyReady(IDirect3DDevice9* device)
 {
@@ -71,6 +85,8 @@ HRESULT STDMETHODCALLTYPE HookedReset(IDirect3DDevice9* device, D3DPRESENT_PARAM
 	PresentTuning::Apply(device, *parameters);
 	Presenter::Prepare(*parameters);
 	NotifyLost();
+	D3D9LowLatency::OnDeviceLost();
+	RenderTargetPool::OnDeviceLost();
 	Presenter::OnDeviceLost();
 
 	HRESULT result = oReset(device, parameters);
@@ -89,12 +105,17 @@ HRESULT STDMETHODCALLTYPE HookedReset(IDirect3DDevice9* device, D3DPRESENT_PARAM
 	}
 
 	g_parameters = *parameters;
+	g_gameFullscreen = !asked.Windowed;
+	if (parameters->hDeviceWindow != nullptr && IsWindow(parameters->hDeviceWindow))
+		g_window = parameters->hDeviceWindow;
+
 	LOG("Reset: %ux%u windowed=%d", g_parameters.BackBufferWidth, g_parameters.BackBufferHeight, g_parameters.Windowed);
 
 	if (!asked.Windowed)
 		Presenter::CoverMonitor(g_window);
 
 	Presenter::ShowGameItsChoices(*parameters, asked);
+	D3D9LowLatency::OnDeviceReady(device);
 	NotifyReady(device);
 	return result;
 }
@@ -122,11 +143,48 @@ HRESULT STDMETHODCALLTYPE HookedSetTexture(IDirect3DDevice9* device, DWORD stage
 	return oSetTexture(device, stage, texture);
 }
 
+HRESULT STDMETHODCALLTYPE HookedCreateTexture(IDirect3DDevice9* device, UINT width, UINT height, UINT levels,
+	DWORD usage, D3DFORMAT format, D3DPOOL pool, IDirect3DTexture9** texture, HANDLE* shared)
+{
+	if (device != g_device)
+		return oCreateTexture(device, width, height, levels, usage, format, pool, texture, shared);
+
+	return RenderTargetPool::AcquireTexture(oCreateTexture, device, width, height, levels, usage, format, pool,
+		texture, shared);
+}
+
+HRESULT STDMETHODCALLTYPE HookedCreateRenderTarget(IDirect3DDevice9* device, UINT width, UINT height, D3DFORMAT format,
+	D3DMULTISAMPLE_TYPE multisample, DWORD quality, BOOL lockable, IDirect3DSurface9** surface, HANDLE* shared)
+{
+	if (device != g_device)
+		return oCreateRenderTarget(device, width, height, format, multisample, quality, lockable, surface, shared);
+
+	return RenderTargetPool::AcquireRenderTarget(oCreateRenderTarget, device, width, height, format, multisample,
+		quality, lockable, surface, shared);
+}
+
+HRESULT STDMETHODCALLTYPE HookedCreateDepthStencilSurface(IDirect3DDevice9* device, UINT width, UINT height,
+	D3DFORMAT format, D3DMULTISAMPLE_TYPE multisample, DWORD quality, BOOL discard, IDirect3DSurface9** surface,
+	HANDLE* shared)
+{
+	if (device != g_device)
+	{
+		return oCreateDepthStencilSurface(device, width, height, format, multisample, quality, discard, surface,
+			shared);
+	}
+
+	return RenderTargetPool::AcquireDepthStencil(oCreateDepthStencilSurface, device, width, height, format,
+		multisample, quality, discard, surface, shared);
+}
+
 HRESULT STDMETHODCALLTYPE HookedPresent(IDirect3DDevice9* device, const RECT* source, const RECT* destination,
 	HWND windowOverride, const RGNDATA* dirty)
 {
 	if (device != g_device)
 		return oPresent(device, source, destination, windowOverride, dirty);
+
+	ProcessTuning::OnGameThread();
+	DisplaySync::OnFrame();
 
 	InterlockedIncrement(&g_presentCount);
 	NotifyPresent(device);
@@ -141,14 +199,19 @@ HRESULT STDMETHODCALLTYPE HookedPresent(IDirect3DDevice9* device, const RECT* so
 
 	{
 		Profiler::Scope scope(Profiler::Section_PresentDevice);
+		DisplaySync::OnPresenting();
 
 		if (!Presenter::Present(device, g_parameters, g_window))
+		{
 			result = oPresent(device, source, destination, windowOverride, dirty);
+			D3D9LowLatency::AfterPresent(device);
+		}
 	}
 
 	g_presentSkip.Presented(GetTickCount());
 
 	Profiler::EndPresentFrame();
+	DisplaySync::OnPresented();
 	return result;
 }
 
@@ -177,6 +240,19 @@ void DeviceHooks::SetPresentSkip(bool (*source)())
 
 bool DeviceHooks::Install(IDirect3DDevice9* device, const D3DPRESENT_PARAMETERS& parameters, HWND window)
 {
+	if (g_installed)
+	{
+		if (device != g_device)
+		{
+			LOG("Device hooks: ignoring secondary device 0x%p while tracking game device 0x%p",
+				static_cast<void*>(device), static_cast<void*>(g_device));
+			return false;
+		}
+
+		g_parameters = parameters;
+		return true;
+	}
+
 	if (device == nullptr)
 		return false;
 
@@ -185,13 +261,7 @@ bool DeviceHooks::Install(IDirect3DDevice9* device, const D3DPRESENT_PARAMETERS&
 	g_device = device;
 	g_parameters = parameters;
 	g_window = window != nullptr ? window : parameters.hDeviceWindow;
-
-	if (g_installed)
-	{
-		LOG("A new Direct3D device 0x%p replaced the tracked one", static_cast<void*>(device));
-		NotifyReady(device);
-		return true;
-	}
+	GraphicsWrapper::Detect(device);
 
 	void** const vtable = *reinterpret_cast<void***>(device);
 
@@ -199,6 +269,15 @@ bool DeviceHooks::Install(IDirect3DDevice9* device, const D3DPRESENT_PARAMETERS&
 		reinterpret_cast<void**>(&oReset), "IDirect3DDevice9::Reset");
 	const bool present = HookManager::CreateAndEnableHook(vtable[kPresentIndex], &HookedPresent,
 		reinterpret_cast<void**>(&oPresent), "IDirect3DDevice9::Present");
+
+	HookManager::CreateAndEnableHook(vtable[kCreateTextureIndex], &HookedCreateTexture,
+		reinterpret_cast<void**>(&oCreateTexture), "IDirect3DDevice9::CreateTexture");
+	HookManager::CreateAndEnableHook(vtable[kCreateRenderTargetIndex], &HookedCreateRenderTarget,
+		reinterpret_cast<void**>(&oCreateRenderTarget), "IDirect3DDevice9::CreateRenderTarget");
+	HookManager::CreateAndEnableHook(vtable[kCreateDepthStencilSurfaceIndex], &HookedCreateDepthStencilSurface,
+		reinterpret_cast<void**>(&oCreateDepthStencilSurface), "IDirect3DDevice9::CreateDepthStencilSurface");
+	RenderTargetPool::Attach(device);
+	D3D9LowLatency::OnDeviceReady(device);
 
 	if (!g_filters.empty())
 	{
@@ -223,6 +302,16 @@ bool DeviceHooks::Install(IDirect3DDevice9* device, const D3DPRESENT_PARAMETERS&
 bool DeviceHooks::IsInstalled()
 {
 	return g_installed;
+}
+
+void DeviceHooks::SetGameFullscreen(bool fullscreen)
+{
+	g_gameFullscreen = fullscreen;
+}
+
+bool DeviceHooks::IsFullscreen()
+{
+	return g_parameters.Windowed == FALSE || g_gameFullscreen;
 }
 
 IDirect3DDevice9* DeviceHooks::Device()

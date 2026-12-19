@@ -1,8 +1,8 @@
 #include "Palette/PalettePaint.h"
 
-#include "Core/logger.h"
 #include "Palette/PaletteControl.h"
 #include "Palette/PaletteOwner.h"
+#include "Palette/PaletteSurface.h"
 #include "Palette/PaletteTexture.h"
 
 #include <cstring>
@@ -15,16 +15,6 @@ struct Layer
 	uint8_t mask;
 };
 
-struct Surface
-{
-	IDirect3DTexture9* texture;
-	bool known;
-	bool failed;
-	uint32_t writtenMask;
-	uint8_t pristine[PaletteTexture::kBytes];
-	uint8_t written[PaletteTexture::kBytes];
-};
-
 struct Player
 {
 	Layer staged;
@@ -32,8 +22,8 @@ struct Player
 	Layer remote;
 
 	uintptr_t owner;
-	Surface own;
-	Surface shared;
+	PaletteSurface::Surface own;
+	PaletteSurface::Surface shared;
 
 	unsigned revision;
 };
@@ -66,82 +56,14 @@ const uint8_t* SourceFor(const Player& entry, int sub)
 	return remote != nullptr ? remote : PageOf(entry.staged, sub);
 }
 
-void Forget(Surface& surface, IDirect3DTexture9* texture)
+PaletteSurface::Pages PagesOf(const Player& entry, bool allowed)
 {
-	std::memset(&surface, 0, sizeof(surface));
-	surface.texture = texture;
-}
+	PaletteSurface::Pages pages = {};
 
-void Blend(const uint8_t* source, const uint8_t* pristine, uint8_t* target)
-{
-	std::memcpy(target, pristine, 4);
+	for (int sub = 0; allowed && sub < PalettePaint::kSubs; ++sub)
+		pages.subs[sub] = SourceFor(entry, sub);
 
-	for (int i = 1; i < PalettePaint::kColours; ++i)
-	{
-		std::memcpy(target + i * 4, source + i * 4, 3);
-		target[i * 4 + 3] = pristine[i * 4 + 3];
-	}
-}
-
-void Sync(Surface& surface, IDirect3DTexture9* texture, const Player& entry, bool allowed)
-{
-	if (texture != surface.texture)
-		Forget(surface, texture);
-
-	static uint8_t current[PaletteTexture::kBytes];
-	static uint8_t wanted[PaletteTexture::kBytes];
-
-	if (texture == nullptr)
-		return;
-
-	if (!PaletteTexture::Read(texture, current))
-	{
-		if (!surface.failed)
-			LOG("palette paint: the palette texture at 0x%p could not be read", texture);
-
-		surface.failed = true;
-		return;
-	}
-
-	std::memcpy(wanted, current, sizeof(wanted));
-
-	uint32_t changed = 0;
-	uint32_t ours = 0;
-
-	for (int row = 0; row < PaletteTexture::kRows; ++row)
-	{
-		const size_t at = static_cast<size_t>(row) * PaletteTexture::kRowBytes;
-		const bool stillOurs = (surface.writtenMask & (1u << row)) != 0 &&
-			std::memcmp(current + at, surface.written + at, PaletteTexture::kRowBytes) == 0;
-
-		if (!stillOurs)
-			std::memcpy(surface.pristine + at, current + at, PaletteTexture::kRowBytes);
-
-		const uint8_t* const source = allowed ? SourceFor(entry, row / 2) : nullptr;
-
-		if (source == nullptr && !stillOurs)
-			continue;
-
-		if (source == nullptr)
-			std::memcpy(wanted + at, surface.pristine + at, PaletteTexture::kRowBytes);
-		else
-			Blend(source, surface.pristine + at, wanted + at);
-
-		if (std::memcmp(wanted + at, current + at, PaletteTexture::kRowBytes) != 0)
-			changed |= 1u << row;
-
-		if (source == nullptr)
-			continue;
-
-		std::memcpy(surface.written + at, wanted + at, PaletteTexture::kRowBytes);
-		ours |= 1u << row;
-	}
-
-	surface.known = true;
-	surface.writtenMask = ours;
-
-	if (changed != 0)
-		PaletteTexture::Write(texture, wanted, changed);
+	return pages;
 }
 
 bool SharedElsewhere(int seat, uintptr_t shared)
@@ -165,17 +87,17 @@ void Follow(int player)
 	if (!PaletteOwner::Read(player, owner))
 	{
 		entry.owner = 0;
-		Forget(entry.own, nullptr);
-		Forget(entry.shared, nullptr);
+		PaletteSurface::Forget(entry.own, nullptr);
+		PaletteSurface::Forget(entry.shared, nullptr);
 		return;
 	}
 
-	const bool allowed = PaletteControl::CanWear(player);
+	const PaletteSurface::Pages pages = PagesOf(entry, PaletteControl::CanWear(player));
 	const bool sharedAlone = owner.shared != 0 && !SharedElsewhere(player, owner.shared);
 
 	entry.owner = owner.address;
-	Sync(entry.own, PaletteTexture::Own(owner.address), entry, allowed);
-	Sync(entry.shared, sharedAlone ? PaletteTexture::Shared(owner.shared) : nullptr, entry, allowed);
+	PaletteSurface::Sync(entry.own, PaletteTexture::Own(owner.address), pages);
+	PaletteSurface::Sync(entry.shared, sharedAlone ? PaletteTexture::Shared(owner.shared) : nullptr, pages);
 }
 
 void Put(Layer& layer, int sub, const uint8_t* colours)
@@ -260,7 +182,7 @@ void PalettePaint::OnFrame()
 
 bool PalettePaint::IsPainting(int player)
 {
-	return Valid(player, 0) && g_players[player].own.writtenMask != 0;
+	return Valid(player, 0) && PaletteSurface::IsPainted(g_players[player].own);
 }
 
 bool PalettePaint::ReadGameColours(int player, int sub, uint8_t* rgba)
@@ -268,7 +190,7 @@ bool PalettePaint::ReadGameColours(int player, int sub, uint8_t* rgba)
 	if (!Valid(player, sub) || rgba == nullptr || !g_players[player].own.known)
 		return false;
 
-	std::memcpy(rgba, g_players[player].own.pristine + static_cast<size_t>(sub * 2) * PaletteTexture::kRowBytes, kBytes);
+	std::memcpy(rgba, g_players[player].own.rows[sub * 2].pristine, kBytes);
 	return true;
 }
 

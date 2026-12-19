@@ -1,15 +1,19 @@
 #include "Palette/PaletteChoice.h"
 
+#include "Core/IniStore.h"
 #include "Core/Settings.h"
+#include "Core/interfaces.h"
 #include "Core/logger.h"
 #include "Palette/Characters.h"
 #include "Palette/EffectPaint.h"
+#include "Palette/ExtendedLooks.h"
 #include "Palette/PaletteControl.h"
 #include "Palette/PaletteFile.h"
 #include "Palette/PaletteLibrary.h"
 #include "Palette/PaletteOwner.h"
 #include "Palette/PalettePair.h"
 #include "Palette/PalettePaint.h"
+#include "Palette/PaletteTwins.h"
 
 #include <windows.h>
 
@@ -20,6 +24,7 @@ namespace {
 
 constexpr const char* kSection = "PaletteChoice";
 constexpr size_t kFileLength = 128;
+constexpr int kNotAMember = -1;
 
 char g_remembered[kFileLength] = {};
 
@@ -28,6 +33,9 @@ struct Seat
 	int chara = -1;
 	bool tried = false;
 	bool dressedHere = false;
+	LookMemory::Slot slot = LookMemory::Slot::Count;
+	unsigned confirms = 0;
+	int picked = -1;
 	unsigned generation = 0;
 	char worn[kFileLength] = {};
 };
@@ -93,6 +101,50 @@ void DressFromMain(int seat)
 		g_seats[seat].dressedHere = true;
 }
 
+bool DressTwin(int seat)
+{
+	const int twinSeat = PaletteOwner::TwinSeat(seat);
+
+	if (!g_settings.paletteMatchMaids || twinSeat < 0 || !PaletteControl::CanEdit(twinSeat))
+		return false;
+
+	const int twin = PaletteOwner::CharaNumber(twinSeat);
+	const std::string file = PaletteTwins::Of(PaletteOwner::CharaNumber(seat), PaletteChoice::WornFile(seat));
+
+	if (file.empty())
+		return false;
+
+	if (_stricmp(PaletteChoice::WornFile(twinSeat), file.c_str()) == 0)
+		return true;
+
+	if (!PaletteChoice::Apply(twinSeat, twin, file.c_str()))
+	{
+		LOG("palettes: %s's matching '%s' could not be read", Characters::Name(twin), file.c_str());
+		return false;
+	}
+
+	++g_seats[twinSeat].generation;
+	return true;
+}
+
+void MatchTwins(int seat)
+{
+	const int first = PaletteOwner::SeatOf(PaletteOwner::SideOf(seat), 0);
+	const int second = PaletteOwner::TwinSeat(first);
+
+	if (second < 0 || !g_seats[first].tried || !g_seats[second].tried)
+		return;
+
+	if (DressTwin(first))
+	{
+		g_seats[second].dressedHere = true;
+		return;
+	}
+
+	if (PaletteChoice::WornFile(first)[0] == '\0' && DressTwin(second))
+		g_seats[first].dressedHere = true;
+}
+
 void Dress(int seat, int chara)
 {
 	char file[kFileLength] = {};
@@ -123,6 +175,68 @@ void Dress(int seat, int chara)
 		DressFromMain(partnerSeat);
 }
 
+int MemberIndex(int picked, int chara)
+{
+	for (int member = 0; member < CharaLook::kMembers; ++member)
+	{
+		if (Characters::MemberOf(picked, member) == chara)
+			return member;
+	}
+
+	return kNotAMember;
+}
+
+bool DressFromPick(int seat, int chara)
+{
+	const int picked = g_seats[seat].picked;
+	const int member = MemberIndex(picked, chara);
+	const LookMemory::Slot slot = g_seats[seat].slot;
+	CharaLook::Look look;
+
+	if (!g_settings.paletteExtendedSlots || member == kNotAMember || !LookMemory::Recall(slot, picked, look))
+		return false;
+
+	const std::string& file = look.files[member];
+
+	if (PalettePaint::IsStaged(seat) && _stricmp(file.c_str(), PaletteChoice::WornFile(seat)) == 0)
+		return true;
+
+	if (PalettePaint::IsStaged(seat))
+		Strip(seat);
+
+	if (file.empty())
+		return true;
+
+	if (!PaletteChoice::Apply(seat, chara, file.c_str()))
+	{
+		LOG("palettes: '%s', picked for %s, could not be read", file.c_str(), Characters::Name(chara));
+		LookMemory::Forget(slot, picked);
+		return false;
+	}
+
+	++g_seats[seat].generation;
+	g_seats[seat].dressedHere = true;
+	LOG("palettes: %s on p%d is wearing '%s', the last pick", Characters::Name(chara),
+		PaletteOwner::SideOf(seat) + 1, file.c_str());
+	return true;
+}
+
+void StartFromThePick(int seat)
+{
+	Seat& entry = g_seats[seat];
+	const LookMemory::Slot slot = LookMemory::SlotOf(PaletteOwner::SideOf(seat), PaletteControl::IsOnline());
+	const unsigned confirms = LookMemory::Confirms(slot);
+	const int picked = PaletteOwner::PickedChara(PaletteOwner::SideOf(seat));
+
+	if (entry.slot == slot && entry.confirms == confirms && entry.picked == picked)
+		return;
+
+	entry.slot = slot;
+	entry.confirms = confirms;
+	entry.picked = picked;
+	entry.tried = false;
+}
+
 void Undress(int seat, int chara)
 {
 	Seat& entry = g_seats[seat];
@@ -148,6 +262,8 @@ void Follow(int seat)
 	if (chara != entry.chara)
 		Undress(seat, chara);
 
+	StartFromThePick(seat);
+
 	const bool mine = PaletteControl::CanEdit(seat);
 
 	if (entry.dressedHere && !mine)
@@ -163,8 +279,11 @@ void Follow(int seat)
 
 	entry.tried = true;
 
-	if (!PalettePaint::IsStaged(seat))
-		Dress(seat, chara);
+	if (DressFromPick(seat, chara) || PalettePaint::IsStaged(seat))
+		return;
+
+	Dress(seat, chara);
+	MatchTwins(seat);
 }
 
 }
@@ -176,7 +295,7 @@ const char* PaletteChoice::Remembered(int chara)
 	if (chara < 0)
 		return g_remembered;
 
-	GetPrivateProfileStringA(kSection, Characters::Name(chara), "", g_remembered, sizeof(g_remembered),
+	Ini::GetString(kSection, Characters::Name(chara), "", g_remembered, sizeof(g_remembered),
 		Settings::IniPath().c_str());
 
 	return g_remembered;
@@ -254,15 +373,59 @@ void PaletteChoice::Bare(int seat)
 
 void PaletteChoice::DressPartner(int seat)
 {
+	if (DressTwin(seat))
+	{
+		const int twinSeat = PaletteOwner::TwinSeat(seat);
+		Remember(PaletteOwner::CharaNumber(twinSeat), WornFile(twinSeat));
+	}
+
 	const int partnerSeat = PaletteOwner::PartnerSeat(seat);
 
-	if (partnerSeat < 0)
+	if (partnerSeat >= 0)
+	{
+		if (PalettePair::HasCompanion(PaletteOwner::CharaNumber(seat), WornFile(seat)))
+			Forget(PaletteOwner::CharaNumber(partnerSeat));
+
+		FollowMain(partnerSeat);
+	}
+
+	KeepLook(seat);
+}
+
+CharaLook::Look PaletteChoice::LastLook(LookMemory::Slot slot, int picked)
+{
+	CharaLook::Look look;
+
+	if (LookMemory::Recall(slot, picked, look))
+		return look;
+
+	for (int member = 0; member < CharaLook::kMembers; ++member)
+		look.files[member] = Remembered(Characters::MemberOf(picked, member));
+
+	ExtendedLooks::Complete(picked, look);
+	return look;
+}
+
+void PaletteChoice::KeepLook(int seat)
+{
+	const int side = PaletteOwner::SideOf(seat);
+	const int picked = PaletteOwner::PickedChara(side);
+
+	if (picked < 0)
 		return;
 
-	if (PalettePair::HasCompanion(PaletteOwner::CharaNumber(seat), WornFile(seat)))
-		Forget(PaletteOwner::CharaNumber(partnerSeat));
+	CharaLook::Look look;
 
-	FollowMain(partnerSeat);
+	for (int member = 0; member < PaletteOwner::kMembers; ++member)
+	{
+		const int memberSeat = PaletteOwner::SeatOf(side, member);
+		const int index = MemberIndex(picked, PaletteOwner::CharaNumber(memberSeat));
+
+		if (index != kNotAMember)
+			look.files[index] = WornFile(memberSeat);
+	}
+
+	LookMemory::Remember(LookMemory::SlotOf(side, PaletteControl::IsOnline()), picked, look);
 }
 
 void PaletteChoice::RefreshPartner(int chara, const char* file)
@@ -271,6 +434,18 @@ void PaletteChoice::RefreshPartner(int chara, const char* file)
 	{
 		const int seat = PaletteOwner::SeatOf(side, 0);
 
+		if (PaletteOwner::CharaNumber(seat) == chara && _stricmp(WornFile(seat), file) == 0 &&
+			PaletteControl::CanEdit(seat))
+		{
+			DressPartner(seat);
+		}
+	}
+}
+
+void PaletteChoice::RefreshTwin(int chara, const char* file)
+{
+	for (int seat = 0; seat < kSeats; ++seat)
+	{
 		if (PaletteOwner::CharaNumber(seat) == chara && _stricmp(WornFile(seat), file) == 0 &&
 			PaletteControl::CanEdit(seat))
 		{

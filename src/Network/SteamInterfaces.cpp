@@ -4,6 +4,7 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 
@@ -15,19 +16,22 @@ using GetPersonaName_t = const char*(__cdecl*)(void*, uint64_t);
 using RequestUserInformation_t = bool(__cdecl*)(void*, uint64_t, bool);
 using SetLobbyMemberData_t = void(__cdecl*)(void*, uint64_t, const char*, const char*);
 using GetNumLobbyMembers_t = int(__cdecl*)(void*, uint64_t);
+using GetLobbyOwner_t = uint64_t(__cdecl*)(void*, uint64_t);
 using GetLobbyMemberByIndex_t = uint64_t(__cdecl*)(void*, uint64_t, int);
 using GetLobbyMemberData_t = const char*(__cdecl*)(void*, uint64_t, uint64_t, const char*);
 using GetLobbyData_t = const char*(__cdecl*)(void*, uint64_t, const char*);
 using GetAuthSessionTicket_t = uint32_t(__cdecl*)(void*, void*, int, uint32_t*);
 using CancelAuthTicket_t = void(__cdecl*)(void*, uint32_t);
 
-constexpr const char* kUserAccessors[] = { "SteamAPI_SteamUser_v023", "SteamAPI_SteamUser_v021",
-	"SteamAPI_SteamUser_v020", "SteamAPI_SteamUser_v019" };
+constexpr const char* kUserAccessors[] = { "SteamAPI_SteamUser_v024", "SteamAPI_SteamUser_v023",
+	"SteamAPI_SteamUser_v022", "SteamAPI_SteamUser_v021", "SteamAPI_SteamUser_v020", "SteamAPI_SteamUser_v019",
+	"SteamAPI_SteamUser_v018", "SteamUser" };
 constexpr const char* kFriendsAccessors[] = { "SteamAPI_SteamFriends_v017", "SteamAPI_SteamFriends_v018" };
 constexpr const char* kMatchmakingAccessors[] = { "SteamAPI_SteamMatchmaking_v009" };
 
+SRWLOCK g_initLock = SRWLOCK_INIT;
 HMODULE g_steam = nullptr;
-bool g_ready = false;
+std::atomic<bool> g_ready{ false };
 
 Accessor_t g_user = nullptr;
 Accessor_t g_matchmaking = nullptr;
@@ -38,6 +42,7 @@ GetPersonaName_t g_getPersonaName = nullptr;
 RequestUserInformation_t g_requestUserInformation = nullptr;
 SetLobbyMemberData_t g_setLobbyMemberData = nullptr;
 GetNumLobbyMembers_t g_getNumLobbyMembers = nullptr;
+GetLobbyOwner_t g_getLobbyOwner = nullptr;
 GetLobbyMemberByIndex_t g_getLobbyMemberByIndex = nullptr;
 GetLobbyMemberData_t g_getLobbyMemberData = nullptr;
 GetLobbyData_t g_getLobbyData = nullptr;
@@ -89,14 +94,23 @@ void* Call(Accessor_t accessor)
 
 bool SteamInterfaces::Initialize()
 {
-	if (g_ready)
+	if (g_ready.load(std::memory_order_acquire))
 		return true;
+
+	AcquireSRWLockExclusive(&g_initLock);
+
+	if (g_ready.load(std::memory_order_relaxed))
+	{
+		ReleaseSRWLockExclusive(&g_initLock);
+		return true;
+	}
 
 	g_steam = GetModuleHandleA("steam_api.dll");
 
 	if (g_steam == nullptr)
 	{
 		strncpy_s(g_status, "steam_api.dll is not loaded", _TRUNCATE);
+		ReleaseSRWLockExclusive(&g_initLock);
 		return false;
 	}
 
@@ -111,6 +125,7 @@ bool SteamInterfaces::Initialize()
 	g_requestUserInformation = Resolve<RequestUserInformation_t>("SteamAPI_ISteamFriends_RequestUserInformation");
 	g_setLobbyMemberData = Resolve<SetLobbyMemberData_t>("SteamAPI_ISteamMatchmaking_SetLobbyMemberData");
 	g_getNumLobbyMembers = Resolve<GetNumLobbyMembers_t>("SteamAPI_ISteamMatchmaking_GetNumLobbyMembers");
+	g_getLobbyOwner = Resolve<GetLobbyOwner_t>("SteamAPI_ISteamMatchmaking_GetLobbyOwner");
 	g_getLobbyMemberByIndex = Resolve<GetLobbyMemberByIndex_t>("SteamAPI_ISteamMatchmaking_GetLobbyMemberByIndex");
 	g_getLobbyMemberData = Resolve<GetLobbyMemberData_t>("SteamAPI_ISteamMatchmaking_GetLobbyMemberData");
 	g_getLobbyData = Resolve<GetLobbyData_t>("SteamAPI_ISteamMatchmaking_GetLobbyData");
@@ -119,18 +134,20 @@ bool SteamInterfaces::Initialize()
 	{
 		strncpy_s(g_status, "steam_api.dll has no flat matchmaking exports", _TRUNCATE);
 		LOG("SteamInterfaces: %s", g_status);
+		ReleaseSRWLockExclusive(&g_initLock);
 		return false;
 	}
 
-	g_ready = true;
 	sprintf_s(g_status, "flat API resolved%s", g_user != nullptr ? "" : ", own Steam id unavailable");
+	g_ready.store(true, std::memory_order_release);
+	ReleaseSRWLockExclusive(&g_initLock);
 	LOG("SteamInterfaces: %s", g_status);
 	return true;
 }
 
 bool SteamInterfaces::IsReady()
 {
-	return g_ready;
+	return g_ready.load(std::memory_order_acquire);
 }
 
 uint64_t SteamInterfaces::GetOwnSteamId()
@@ -369,6 +386,30 @@ const char* SteamInterfaces::GetLobbyData(uint64_t lobby, const char* key)
 	}
 
 	return value != nullptr ? value : "";
+}
+
+uint64_t SteamInterfaces::GetLobbyOwner(uint64_t lobby)
+{
+	if (!g_ready || g_getLobbyOwner == nullptr || lobby == 0)
+		return 0;
+
+	void* const matchmaking = Call(g_matchmaking);
+
+	if (matchmaking == nullptr)
+		return 0;
+
+	uint64_t owner = 0;
+
+	__try
+	{
+		owner = g_getLobbyOwner(matchmaking, lobby);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		owner = 0;
+	}
+
+	return owner;
 }
 
 const char* SteamInterfaces::StatusText()

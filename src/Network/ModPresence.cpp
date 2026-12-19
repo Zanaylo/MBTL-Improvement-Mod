@@ -1,6 +1,7 @@
 #include "Network/ModPresence.h"
 
 #include "Core/info.h"
+#include "Network/LobbyWatch.h"
 #include "Network/NetGate.h"
 #include "Network/NetLog.h"
 #include "Network/SteamInterfaces.h"
@@ -25,6 +26,7 @@ int g_roomSize = 0;
 int g_modCount = 0;
 int g_gekkoCount = 0;
 uint64_t g_lobby = 0;
+long g_generation = 0;
 uint64_t g_self = 0;
 
 char g_stages[ModHandshake::kStageIdBytes] = "";
@@ -33,10 +35,11 @@ bool g_published = false;
 DWORD g_lastAttempt = 0;
 DWORD g_lastScan = 0;
 
-void Forget(uint64_t lobby)
+void Forget(uint64_t lobby, long generation)
 {
 	AcquireSRWLockExclusive(&g_lock);
 	g_lobby = lobby;
+	g_generation = generation;
 	g_roomSize = 0;
 	g_modCount = 0;
 	g_gekkoCount = 0;
@@ -90,6 +93,8 @@ void Scan(uint64_t lobby, DWORD now)
 	const int size = count < ModPresence::kMaxMembers ? count : ModPresence::kMaxMembers;
 	int modded = 0;
 	int gekko = 0;
+	bool selfFound = false;
+	bool selfPublished = false;
 
 	for (int i = 0; i < size; ++i)
 	{
@@ -101,6 +106,14 @@ void Scan(uint64_t lobby, DWORD now)
 			continue;
 
 		const char* const version = SteamInterfaces::GetLobbyMemberData(lobby, member.id, kMemberKey);
+		member.hasGekko = strcmp(SteamInterfaces::GetLobbyMemberData(lobby, member.id, kGekkoKey), kGekkoOn) == 0;
+		gekko += member.hasGekko ? 1 : 0;
+
+		if (member.id == g_self)
+		{
+			selfFound = true;
+			selfPublished = version[0] != 0;
+		}
 
 		if (version[0] == 0)
 			continue;
@@ -108,9 +121,21 @@ void Scan(uint64_t lobby, DWORD now)
 		strncpy_s(member.version, version, _TRUNCATE);
 		strncpy_s(member.stages, SteamInterfaces::GetLobbyMemberData(lobby, member.id, kStagesKey), _TRUNCATE);
 		member.hasMod = true;
-		member.hasGekko = strcmp(SteamInterfaces::GetLobbyMemberData(lobby, member.id, kGekkoKey), kGekkoOn) == 0;
 		++modded;
-		gekko += member.hasGekko ? 1 : 0;
+	}
+
+	// Steam does not echo LobbyChatUpdate back to the caller of LeaveLobby; notice disappearance here.
+	if (SteamInterfaces::GetLobbyOwner(lobby) == 0 || (g_self != 0 && !selfFound))
+	{
+		LobbyWatch::Left(lobby);
+		Forget(0, LobbyWatch::Generation());
+		return;
+	}
+
+	if (selfFound && !selfPublished)
+	{
+		g_published = false;
+		g_lastAttempt = 0;
 	}
 
 	AcquireSRWLockExclusive(&g_lock);
@@ -137,8 +162,10 @@ void ModPresence::SetStages(const char* id)
 
 void ModPresence::Tick(const NetLink::Snapshot& snapshot)
 {
-	if (snapshot.lobby != g_lobby)
-		Forget(snapshot.lobby);
+	const long generation = LobbyWatch::Generation();
+
+	if (snapshot.lobby != g_lobby || generation != g_generation)
+		Forget(snapshot.lobby, generation);
 
 	if (snapshot.lobby == 0 || !NetGate::MayTouchRoom(snapshot))
 		return;
@@ -199,6 +226,25 @@ bool ModPresence::PeerHasMod(uint64_t id)
 
 	ReleaseSRWLockShared(&g_lock);
 	return hasMod;
+}
+
+bool ModPresence::PeerHasGekko(uint64_t id)
+{
+	if (id == 0)
+		return false;
+
+	bool hasGekko = false;
+
+	AcquireSRWLockShared(&g_lock);
+
+	for (int i = 0; i < g_roomSize; ++i)
+	{
+		if (g_members[i].id == id)
+			hasGekko = g_members[i].hasGekko;
+	}
+
+	ReleaseSRWLockShared(&g_lock);
+	return hasGekko;
 }
 
 bool ModPresence::RoomAgrees(const char* stages)

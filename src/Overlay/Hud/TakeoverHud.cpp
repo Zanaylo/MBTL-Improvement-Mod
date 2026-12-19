@@ -1,5 +1,6 @@
 #include "Overlay/Hud/TakeoverHud.h"
 
+#include "Core/interfaces.h"
 #include "Overlay/Hud/HudCanvas.h"
 #include "Replay/ReplayPlayback.h"
 #include "Replay/ReplayTakeover.h"
@@ -64,6 +65,9 @@ void DrawActive(const HudCanvas& canvas, const TakeoverSession& session)
 
 void Render(IDirect3DDevice9* device)
 {
+	if (g_settings.streamerMode)
+		return;
+
 	const TakeoverSession& session = ReplayTakeover::Session();
 
 	if (!session.IsRunning() || ReplayPlayback::IsPaused())

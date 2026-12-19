@@ -13,6 +13,7 @@
 #include "Palette/ColorPartTable.h"
 #include "Palette/EffectPaint.h"
 #include "Palette/EffectTable.h"
+#include "Palette/ImportedName.h"
 #include "Palette/PaletteChoice.h"
 #include "Palette/PaletteControl.h"
 #include "Palette/PaletteLibrary.h"
@@ -1131,7 +1132,10 @@ bool PaletteWindow::Save(int player)
 	PaletteChoice::NoteWorn(player, file.c_str());
 
 	Apply(player);
-	return PalettePair::KeepWorn(player, file, content->info);
+
+	const bool partnerKept = PalettePair::KeepWorn(player, file, content->info);
+	PaletteChoice::KeepLook(player);
+	return partnerKept;
 }
 
 void PaletteWindow::ApplyImportedColours(int player, const uint8_t* colours)
@@ -1217,14 +1221,14 @@ void PaletteWindow::CompleteImportPng(int player, const std::string& path)
 
 	ApplyImportedColours(player, colours);
 
-	const size_t slash = path.find_last_of("\\/");
-	std::string stem = path.substr(slash == std::string::npos ? 0 : slash + 1);
-	const size_t dot = stem.find_last_of('.');
+	strncpy_s(side.name, ImportedName::After(side.sub, side.name, path).c_str(), _TRUNCATE);
 
-	if (dot != std::string::npos)
-		stem.resize(dot);
+	if (side.sub != 0)
+	{
+		sprintf_s(side.status, "Imported into %s. Save to keep it.", SubPaletteLabel::Of(side.sub));
+		return;
+	}
 
-	strncpy_s(side.name, stem.c_str(), _TRUNCATE);
 	side.chosen = -1;
 	sprintf_s(side.status, "Imported '%s'. Save to keep it as a .pal.", side.name);
 }

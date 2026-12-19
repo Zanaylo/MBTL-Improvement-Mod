@@ -154,7 +154,7 @@ int HitboxOverlay::Classify(const HitboxData::Box& box, uint8_t invulnerability)
 
 bool HitboxOverlay::ShouldDraw()
 {
-	if (!IsAvailable() || !GameState::IsOnlineKnown() || GameState::IsOnline())
+	if (g_settings.streamerMode || !IsAvailable() || !GameState::IsOnlineKnown() || GameState::IsOnline())
 		return false;
 
 	if (GameState::IsGamePaused() && !g_settings.drawWhilePaused)

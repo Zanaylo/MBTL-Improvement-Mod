@@ -2,7 +2,6 @@
 
 #include "Core/logger.h"
 #include "Core/utils.h"
-#include "Network/PaletteHub/PaletteHubFiles.h"
 #include "Network/SteamInterfaces.h"
 #include "Overlay/ComboNav.h"
 #include "Overlay/UiScale.h"
@@ -16,6 +15,7 @@
 #include "Palette/PaletteFile.h"
 #include "Palette/PaletteLibrary.h"
 #include "Palette/PaletteSearch.h"
+#include "Palette/PaletteTwins.h"
 
 #include <Windows.h>
 
@@ -39,8 +39,10 @@ constexpr const char* kRemovePopup = "##remove-online-palette";
 constexpr const char* kRemovePackPopup = "##remove-online-pack";
 constexpr const char* kReportPopup = "##report-online-palette";
 constexpr const char* kUpdatePopup = "###update-online-palette";
+constexpr const char* kCreditPopup = "###credit-online-palette";
 constexpr const char* kPublishPopup = "###publish-online-palette";
 constexpr float kUpdatePopupWidth = 520.0f;
+constexpr float kCreditFieldWidth = 220.0f;
 constexpr float kUpdateGridHeight = 280.0f;
 constexpr float kPartnerListWidth = 520.0f;
 constexpr int kPartnerRows = 6;
@@ -79,6 +81,32 @@ bool ParseColours(const std::vector<uint8_t>& file, std::vector<uint8_t>& colour
 }
 
 template <typename Entry>
+void ReadBeside(Entry& entry)
+{
+	entry.partnerColours.clear();
+	entry.twinTitle.clear();
+	entry.twinCreator.clear();
+
+	if (!entry.item.companion.empty())
+		ParseColours(entry.item.companion, entry.partnerColours);
+
+	const std::unique_ptr<PaletteFile::Content> twin = std::make_unique<PaletteFile::Content>();
+
+	if (entry.item.twin.empty() || !PaletteFile::Parse(entry.item.twin, *twin))
+		return;
+
+	entry.partnerColours.assign(twin->pages[0], twin->pages[0] + PaletteFile::kBytes);
+	entry.twinTitle = twin->info.name;
+	entry.twinCreator = twin->info.creator;
+}
+
+int BesideOf(int chara)
+{
+	const int partner = Characters::PartnerOf(chara);
+	return partner >= 0 ? partner : Characters::TwinOf(chara);
+}
+
+template <typename Entry>
 std::vector<Entry> ToEntries(std::vector<PaletteHubProtocol::Item>& items, const std::vector<std::string>& names)
 {
 	std::vector<Entry> entries;
@@ -90,11 +118,9 @@ std::vector<Entry> ToEntries(std::vector<PaletteHubProtocol::Item>& items, const
 		if (!ParseColours(item.file, entry.colours))
 			continue;
 
-		if (!item.companion.empty())
-			ParseColours(item.companion, entry.partnerColours);
-
 		entry.chara = CharaOf(names, item.chara);
 		entry.item = std::move(item);
+		ReadBeside(entry);
 		entries.push_back(std::move(entry));
 	}
 
@@ -405,6 +431,7 @@ void OnlinePalettesView::StartPublish(int chara, const std::vector<LocalPalette>
 		std::string path;
 		std::string title;
 		std::string credit;
+		std::string twinPath;
 	};
 
 	std::vector<Source> sources;
@@ -412,7 +439,8 @@ void OnlinePalettesView::StartPublish(int chara, const std::vector<LocalPalette>
 
 	for (size_t i = 0; i < palettes.size(); ++i)
 	{
-		sources.push_back({ PaletteLibrary::PathOf(chara, palettes[i].file.c_str()), palettes[i].title, credits[i] });
+		sources.push_back({ PaletteLibrary::PathOf(chara, palettes[i].file.c_str()), palettes[i].title, credits[i],
+			m_includeTwin ? PaletteTwins::PathOf(chara, palettes[i].file) : std::string() });
 	}
 
 	const std::string charaName = Characters::Name(chara);
@@ -431,8 +459,11 @@ void OnlinePalettesView::StartPublish(int chara, const std::vector<LocalPalette>
 			PaletteHubProtocol::Item published;
 			PaletteHubProtocol::Error error;
 
-			if (!PaletteHubFiles::ReadUpload(source.path, paired, upload))
+			if (!PaletteHubFiles::ReadUpload(source.path, paired, upload) ||
+				(!source.twinPath.empty() && !ReadWholeFile(source.twinPath, upload.twin)))
+			{
 				++outcome.failed;
+			}
 			else if (client.Publish(token, upload, published, error))
 				++outcome.saved;
 			else if (error.code == PaletteHubMessages::kDuplicate)
@@ -462,15 +493,19 @@ void OnlinePalettesView::StartUpdate(const Entry& entry, const LocalPalette& rep
 	const std::string title = replacement.title;
 	const bool paired = Characters::PartnerOf(entry.chara) >= 0;
 	const std::string credit = m_credit.Resolve({ entry.item.credit }).front();
+	const std::string twinPath = m_includeTwin ? m_updateTwinPath : std::string();
+	const bool dropTwin = !m_includeTwin;
 
 	Run(Task::Update, "Updating palette...", PaletteHubSignIn::Required,
-		[id, charaName, path, title, credit, paired](const PaletteHubClient& client, const std::string& token,
+		[id, charaName, path, title, credit, paired, twinPath, dropTwin](const PaletteHubClient& client, const std::string& token,
 			Outcome& outcome, PaletteHubProgress&)
 	{
 		outcome.itemId = id;
 		PaletteHubProtocol::Upload upload{ charaName, title, {}, credit, {} };
+		upload.dropTwin = dropTwin;
 
-		if (!PaletteHubFiles::ReadUpload(path, paired, upload))
+		if (!PaletteHubFiles::ReadUpload(path, paired, upload) ||
+			(!twinPath.empty() && !ReadWholeFile(twinPath, upload.twin)))
 		{
 			outcome.error.code = PaletteHubMessages::kUnwritable;
 			outcome.error.message = "The palette file could not be read.";
@@ -478,6 +513,19 @@ void OnlinePalettesView::StartUpdate(const Entry& entry, const LocalPalette& rep
 		}
 
 		outcome.ok = client.Update(token, id, upload, outcome.updated, outcome.error);
+	});
+}
+
+void OnlinePalettesView::StartUpdateCredit(const Entry& entry)
+{
+	const std::string id = entry.item.id;
+	const std::string credit = m_creditText;
+
+	Run(Task::UpdateCredit, "Updating credits...", PaletteHubSignIn::Required,
+		[id, credit](const PaletteHubClient& client, const std::string& token, Outcome& outcome, PaletteHubProgress&)
+	{
+		outcome.itemId = id;
+		outcome.ok = client.UpdateCredit(token, id, credit, outcome.updated, outcome.error);
 	});
 }
 
@@ -525,6 +573,46 @@ void OnlinePalettesView::ApplyPublish(const Outcome& outcome)
 		StartLoad();
 }
 
+std::string OnlinePalettesView::DownloadSummary(const Outcome& outcome)
+{
+	if (outcome.twinLinks.empty())
+		return outcome.alreadyHad > 0 ? "You already have this palette." : "Saved to your palettes.";
+
+	const TwinLink& link = outcome.twinLinks.front();
+	const int twin = Characters::TwinOf(link.chara);
+
+	if (outcome.charas.count(twin) == 0)
+		return outcome.alreadyHad > 0 ? "You already have this palette." : "Saved to your palettes.";
+
+	return Formatted(outcome.alreadyHad > 0
+		? "You already had this palette. Saved its matching %s palette."
+		: "Saved to your palettes, with its matching %s palette.", Characters::Name(twin));
+}
+
+bool OnlinePalettesView::SaveTwin(const PaletteHubProtocol::Item& item, int chara, const std::string& file,
+	const std::string& twinFolder, PaletteHubFiles::LocalCopies& copies, Outcome& outcome)
+{
+	if (item.twin.empty() || twinFolder.empty())
+		return false;
+
+	std::string twinFile;
+	const PaletteHubFiles::SaveResult result = PaletteHubFiles::SaveTwin(twinFolder, item, copies, twinFile);
+
+	if (result == PaletteHubFiles::SaveResult::Failed)
+	{
+		LOG("palette hub: the palette matching '%s' could not be saved", file.c_str());
+		return false;
+	}
+
+	outcome.twinLinks.push_back({ chara, file, twinFile });
+
+	if (result == PaletteHubFiles::SaveResult::AlreadyHave)
+		return false;
+
+	outcome.charas.insert(Characters::TwinOf(chara));
+	return true;
+}
+
 void OnlinePalettesView::StartDownload(const Entry& entry)
 {
 	if (entry.chara < 0)
@@ -533,9 +621,11 @@ void OnlinePalettesView::StartDownload(const Entry& entry)
 	const std::string folder = PaletteLibrary::FolderFor(entry.chara);
 	const PaletteHubProtocol::Item item = entry.item;
 	const int chara = entry.chara;
+	const int twin = Characters::TwinOf(chara);
+	const std::string twinFolder = twin >= 0 ? PaletteLibrary::FolderFor(twin) : std::string();
 
 	Run(Task::Download, "Downloading...", PaletteHubSignIn::Optional,
-		[folder, item, chara](const PaletteHubClient& client, const std::string& token, Outcome& outcome,
+		[folder, item, chara, twinFolder](const PaletteHubClient& client, const std::string& token, Outcome& outcome,
 			PaletteHubProgress&)
 	{
 		PaletteHubFiles::LocalCopies copies;
@@ -553,6 +643,7 @@ void OnlinePalettesView::StartDownload(const Entry& entry)
 		}
 
 		outcome.ok = true;
+		SaveTwin(item, chara, file, twinFolder, copies, outcome);
 
 		if (result == PaletteHubFiles::SaveResult::AlreadyHave)
 		{
@@ -588,6 +679,7 @@ void OnlinePalettesView::StartDownloadPack()
 		outcome.downloads = pack.downloads;
 
 		PaletteHubFiles::LocalCopies copies;
+		std::set<std::pair<int, std::string>> savedAsTwin;
 
 		for (int page = 0; !progress.cancel; ++page)
 		{
@@ -604,10 +696,21 @@ void OnlinePalettesView::StartDownloadPack()
 				if (chara < 0)
 					continue;
 
-				const PaletteHubFiles::SaveResult result = PaletteHubFiles::Save(folders[chara], item, copies, file);
+				PaletteHubFiles::SaveResult result = PaletteHubFiles::Save(folders[chara], item, copies, file);
 
 				if (!file.empty())
 					outcome.packItems.push_back({ chara, file });
+
+				if (savedAsTwin.erase({ chara, file }) != 0)
+					result = PaletteHubFiles::SaveResult::Saved;
+
+				const int twin = Characters::TwinOf(chara);
+
+				if (twin >= 0 && result != PaletteHubFiles::SaveResult::Failed &&
+					SaveTwin(item, chara, file, folders[twin], copies, outcome))
+				{
+					savedAsTwin.insert({ twin, outcome.twinLinks.back().twinFile });
+				}
 
 				if (result == PaletteHubFiles::SaveResult::AlreadyHave)
 					++outcome.alreadyHad;
@@ -753,10 +856,13 @@ void OnlinePalettesView::TakeOutcome()
 void OnlinePalettesView::ApplyDownload(const Outcome& outcome)
 {
 	m_downloaded.insert(outcome.itemId);
-	m_libraryChanged = m_libraryChanged || outcome.saved > 0;
+	m_libraryChanged = m_libraryChanged || !outcome.charas.empty();
 
 	for (const int chara : outcome.charas)
 		PaletteLibrary::Rescan(chara);
+
+	for (const TwinLink& link : outcome.twinLinks)
+		PaletteTwins::LinkIfFree(link.chara, link.file, link.twinFile);
 }
 
 void OnlinePalettesView::ApplyOutcome(Outcome& outcome)
@@ -812,7 +918,7 @@ void OnlinePalettesView::ApplyOutcome(Outcome& outcome)
 				entry.item.downloads = outcome.downloads;
 		}
 
-		SetStatus(outcome.alreadyHad > 0 ? "You already have this palette." : "Saved to your palettes.", false);
+		SetStatus(DownloadSummary(outcome), false);
 		return;
 
 	case Task::DownloadPack:
@@ -841,11 +947,22 @@ void OnlinePalettesView::ApplyOutcome(Outcome& outcome)
 				entry.colours = std::move(colours);
 
 			entry.item = std::move(outcome.updated);
+			ReadBeside(entry);
 			break;
 		}
 
 		m_thumbnails.ForgetPalettes();
 		SetStatus("Palette updated.", false);
+		return;
+
+	case Task::UpdateCredit:
+		for (Entry& entry : m_entries)
+		{
+			if (entry.item.id == outcome.itemId)
+				entry.item.credit = outcome.updated.credit;
+		}
+
+		SetStatus("Credits updated.", false);
 		return;
 
 	case Task::Report:
@@ -1452,6 +1569,9 @@ void OnlinePalettesView::DrawDetails(float height, const std::vector<PaletteCata
 	if (!entry->item.description.empty())
 		ImGui::TextWrapped("%s", entry->item.description.c_str());
 
+	if (!entry->item.twin.empty() && entry->chara >= 0)
+		ImGui::TextDisabled("Comes with a matching %s palette.", Characters::Name(Characters::TwinOf(entry->chara)));
+
 	ImGui::TextDisabled("%s", Formatted("%llu download(s)", static_cast<unsigned long long>(entry->item.downloads)).c_str());
 
 	if (entry->item.reports > 0)
@@ -1475,7 +1595,7 @@ void OnlinePalettesView::DrawDetails(float height, const std::vector<PaletteCata
 
 void OnlinePalettesView::DrawEntrySheet(const Entry& entry)
 {
-	const int partner = Characters::PartnerOf(entry.chara);
+	const int partner = BesideOf(entry.chara);
 	const bool hasPartner = partner >= 0 && !entry.partnerColours.empty();
 
 	if (hasPartner)
@@ -1490,6 +1610,13 @@ void OnlinePalettesView::DrawEntrySheet(const Entry& entry)
 	}
 
 	const bool partnerShown = hasPartner && m_showPartner;
+
+	if (partnerShown && !entry.twinTitle.empty())
+		ImGui::TextWrapped("%s", entry.twinTitle.c_str());
+
+	if (partnerShown && !entry.twinCreator.empty())
+		ImGui::TextDisabled("Credits: %s", entry.twinCreator.c_str());
+
 	const std::vector<uint8_t>& colours = partnerShown ? entry.partnerColours : entry.colours;
 
 	if (!m_thumbnails.DrawSheet(partnerShown ? partner : entry.chara, colours.data(), ImGui::GetContentRegionAvail().x))
@@ -1564,6 +1691,8 @@ void OnlinePalettesView::DrawEntryActions(const Entry& entry,
 		m_updateFile.clear();
 		m_updateTitle.clear();
 		m_updatePartner.clear();
+		m_updateTwinPath.clear();
+		m_includeTwin = true;
 		m_credit.Prefill({ entry.item.credit });
 		ImGui::OpenPopup(kUpdatePopup);
 	}
@@ -1578,11 +1707,60 @@ void OnlinePalettesView::DrawEntryActions(const Entry& entry,
 	ImGui::SameLine();
 	ImGui::BeginDisabled(m_job.IsBusy());
 
+	if (ImGui::Button("Credits..."))
+	{
+		strncpy_s(m_creditText, entry.item.credit.c_str(), _TRUNCATE);
+		ImGui::OpenPopup(kCreditPopup);
+	}
+
+	ImGui::EndDisabled();
+
+	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+		ImGui::SetTooltip("%s", "Changes only the credits. The palette and its downloads stay the same.");
+
+	DrawCreditPopup(entry);
+
+	ImGui::SameLine();
+	ImGui::BeginDisabled(m_job.IsBusy());
+
 	if (ImGui::Button("Delete"))
 		ImGui::OpenPopup(kRemovePopup);
 
 	ImGui::EndDisabled();
 	DrawConfirm(kRemovePopup, "Delete this palette from the online library?", "Delete", Task::Remove);
+}
+
+void OnlinePalettesView::PickReplacement(int chara, const PaletteCatalog::Palette& palette)
+{
+	m_updateFile = palette.file;
+	m_updateTitle = palette.title;
+	m_updatePartner = palette.companionTitle;
+	m_updateTwinPath = PaletteTwins::PathOf(chara, palette.file);
+}
+
+void OnlinePalettesView::DrawUpdateTwin(const Entry& entry)
+{
+	if (m_updateTwinPath.empty() && entry.item.twin.empty())
+		return;
+
+	ImGui::Checkbox(Formatted(m_updateTwinPath.empty()
+		? "Keep the online matching %s palette"
+		: "Include the matching %s palette", Characters::Name(Characters::TwinOf(entry.chara))).c_str(), &m_includeTwin);
+}
+
+void OnlinePalettesView::DrawPublishTwins()
+{
+	if (m_publishTwins == 0)
+		return;
+
+	const char* const twin = Characters::Name(Characters::TwinOf(m_publishChara));
+	const bool single = m_publishPalettes.size() == 1;
+
+	ImGui::Checkbox((single ? Formatted("Include the matching %s palette", twin)
+		: Formatted("Include the %d matching %s palette(s)", m_publishTwins, twin)).c_str(), &m_includeTwin);
+
+	UiText::Muted("Players who download it get both. To list it under %s too, publish it from there.", twin);
+	ImGui::Spacing();
 }
 
 void OnlinePalettesView::DrawUpdatePopup(const Entry& entry,
@@ -1629,9 +1807,7 @@ void OnlinePalettesView::DrawUpdatePopup(const Entry& entry,
 				}
 			}
 
-			m_updateFile = initial->file;
-			m_updateTitle = initial->title;
-			m_updatePartner = initial->companionTitle;
+			PickReplacement(entry.chara, *initial);
 		}
 
 		if (ImGui::BeginChild("##updatechoices", ImVec2(0.0f, Ui::Scaled(kUpdateGridHeight)), ImGuiChildFlags_Borders))
@@ -1651,11 +1827,7 @@ void OnlinePalettesView::DrawUpdatePopup(const Entry& entry,
 				const ImVec2 corner = ImGui::GetCursorScreenPos();
 
 				if (ImGui::InvisibleButton("local", cell))
-				{
-					m_updateFile = palette.file;
-					m_updateTitle = palette.title;
-					m_updatePartner = palette.companionTitle;
-				}
+					PickReplacement(entry.chara, palette);
 
 				const bool hovered = ImGui::IsItemHovered();
 				const bool picked = _stricmp(m_updateFile.c_str(), palette.file.c_str()) == 0;
@@ -1675,6 +1847,7 @@ void OnlinePalettesView::DrawUpdatePopup(const Entry& entry,
 	if (!m_updateFile.empty() && PartnerPalettePicker::Draw(entry.chara, m_updateFile, m_updatePartner))
 		m_libraryChanged = true;
 
+	DrawUpdateTwin(entry);
 	m_credit.Draw();
 	ImGui::Spacing();
 
@@ -1684,6 +1857,37 @@ void OnlinePalettesView::DrawUpdatePopup(const Entry& entry,
 	if (ImGui::Button("Update"))
 	{
 		StartUpdate(entry, { m_updateFile, m_updateTitle, {}, m_updatePartner });
+		ImGui::CloseCurrentPopup();
+	}
+
+	ImGui::EndDisabled();
+	ImGui::SameLine();
+
+	if (ImGui::Button("Cancel"))
+		ImGui::CloseCurrentPopup();
+
+	ImGui::EndPopup();
+}
+
+void OnlinePalettesView::DrawCreditPopup(const Entry& entry)
+{
+	const std::string title = std::string("Edit credits") + kCreditPopup;
+
+	if (!ImGui::BeginPopupModal(title.c_str(), nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+		return;
+
+	ImGui::TextUnformatted(Formatted("Original author of \"%s\"", entry.item.name.c_str()).c_str());
+
+	Ui::SetItemWidth(kCreditFieldWidth);
+	ImGui::InputText("##credittext", m_creditText, sizeof(m_creditText));
+	ImGui::TextDisabled("Leave it empty to show only the uploader, %s.", entry.item.author.c_str());
+	ImGui::Spacing();
+
+	ImGui::BeginDisabled(entry.item.credit == m_creditText);
+
+	if (ImGui::Button("Save"))
+	{
+		StartUpdateCredit(entry);
 		ImGui::CloseCurrentPopup();
 	}
 
@@ -1763,6 +1967,7 @@ void OnlinePalettesView::DrawPublishPopup()
 
 	ImGui::Spacing();
 	const bool partnerMissing = DrawMissingPartners();
+	DrawPublishTwins();
 	m_credit.Draw();
 	ImGui::Spacing();
 	ImGui::BeginDisabled(partnerMissing);
@@ -1821,9 +2026,14 @@ void OnlinePalettesView::DrawPublishButton(int chara, const std::vector<LocalPal
 		m_publishChara = chara;
 		m_publishPalettes = palettes;
 		m_partnerAsked.clear();
+		m_includeTwin = true;
+		m_publishTwins = 0;
 
 		for (const LocalPalette& palette : palettes)
 		{
+			if (!PaletteTwins::PathOf(chara, palette.file).empty())
+				++m_publishTwins;
+
 			if (palette.partner.empty())
 				m_partnerAsked.insert(palette.file);
 		}

@@ -5,6 +5,7 @@
 
 #include <imgui.h>
 
+#include <atomic>
 #include <memory>
 
 class WindowManager : public IDeviceListener
@@ -24,6 +25,7 @@ public:
 	bool WantsInputCapture() const;
 
 	WindowContainer* GetContainer() { return m_container.get(); }
+	HWND GetWindow() const { return m_window; }
 
 	void OpenUpdateNotifier();
 
@@ -38,11 +40,22 @@ private:
 	bool Initialize(HWND window, IDirect3DDevice9* device);
 	void Render();
 	void PollInput();
+	void RestoreDeviceObjects();
 	void ScaleToBackBuffer();
 	bool GetBackBufferScale(float& outX, float& outY) const;
+	bool GameMonitorRect(RECT& outMonitor) const;
 	LPARAM ScaleMousePosition(LPARAM lParam) const;
+	void FeedOverlayMouse(float scaleX, float scaleY);
+	bool OverlayMousePosition(float scaleX, float scaleY, ImVec2& outPosition) const;
+	bool MonitorMousePosition(POINT cursor, ImVec2& outPosition) const;
+	void FeedOverlayButtons() const;
 	void ApplyScale(float scale);
 	void ObserveFocus(UINT message, WPARAM wParam);
+	void NoteFocusEvidence();
+	bool FocusEvidenceIsFresh(DWORD now) const;
+	bool LooksFocused(DWORD now) const;
+	void RefreshFocus();
+	void WatchWindowProc();
 	void InstallWindowProc(HWND window);
 	void RemoveWindowProc();
 	void AnnounceUpdate();
@@ -52,7 +65,14 @@ private:
 	bool m_deviceObjectsValid = false;
 	bool m_overlayActive = false;
 	bool m_interactive = false;
+	bool m_softwareCursor = false;
+	bool m_swappedButtons = false;
 	bool m_hasFocus = true;
+	bool m_focusFromSystem = false;
+	bool m_windowProcWarned = false;
+	std::atomic<DWORD> m_focusEvidenceAt{ 0 };
+	DWORD m_focusCheckedAt = 0;
+	DWORD m_restoreTriedAt = 0;
 	float m_fontScale = 1.0f;
 	float m_appliedScale = 0.0f;
 	float m_appliedFontSize = 0.0f;

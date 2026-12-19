@@ -1,6 +1,7 @@
 #include "Overlay/Window/StageFieldsWindow.h"
 
 #include "Overlay/ComboNav.h"
+#include "Overlay/StageCameraBinds.h"
 #include "Overlay/UiScale.h"
 #include "Overlay/UiText.h"
 
@@ -152,6 +153,12 @@ void StageFieldsWindow::Draw()
 	{
 		if (!InGroup(kRows[i], group))
 		{
+			if (strcmp(group, "Camera") == 0)
+			{
+				ImGui::Spacing();
+				StageCameraBinds::Draw();
+			}
+
 			group = kRows[i].group;
 			DrawGroupHeader(group);
 		}

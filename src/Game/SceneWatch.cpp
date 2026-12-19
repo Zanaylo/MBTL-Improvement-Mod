@@ -12,6 +12,7 @@ constexpr int kMaxLogged = 48;
 
 uint32_t g_settled = SceneWatch::kNone;
 uint32_t g_first = SceneWatch::kNone;
+uint32_t g_hub = SceneWatch::kNone;
 uint32_t g_candidate = SceneWatch::kNone;
 unsigned g_held = 0;
 uint32_t g_changes = 0;
@@ -44,6 +45,9 @@ void SceneWatch::OnFrame()
 	g_settled = scene;
 	++g_changes;
 
+	if (scene == GameOffsets::MainMenu::kSceneMainMenu || scene == GameOffsets::MainMenu::kSceneNetwork)
+		g_hub = scene;
+
 	if (g_first == kNone)
 		g_first = scene;
 
@@ -62,6 +66,11 @@ uint32_t SceneWatch::Current()
 uint32_t SceneWatch::First()
 {
 	return g_first;
+}
+
+uint32_t SceneWatch::LastHub()
+{
+	return g_hub;
 }
 
 uint32_t SceneWatch::Changes()

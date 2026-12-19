@@ -226,6 +226,27 @@ void SteamLink::Measure(uint64_t peer)
 	if (peer == 0)
 		return;
 
+	static constexpr DWORD kHeartbeatMs = 30000;
+	static uint64_t lastPeer = 0;
+	static int lastState = -1;
+	static int lastRelay = -1;
+	static int lastErr = -1;
+	static DWORD lastLogMs = 0;
+
+	const DWORD now = GetTickCount();
+	const bool degraded = (sample.messagesRead && (sample.qualityLocal < 0.98f || sample.qualityRemote < 0.98f)) ||
+		sample.sessionError != 0;
+	const bool changed = peer != lastPeer || sample.messagesState != lastState ||
+		(sample.usingRelay ? 1 : 0) != lastRelay || sample.sessionError != lastErr;
+	if (!changed && !degraded && lastLogMs != 0 && now - lastLogMs < kHeartbeatMs)
+		return;
+
+	lastPeer = peer;
+	lastState = sample.messagesState;
+	lastRelay = sample.usingRelay ? 1 : 0;
+	lastErr = sample.sessionError;
+	lastLogMs = now;
+
 	NetLog::Write("steam %llu p2p %s%s, relay %d, queued %d B %d pkt, error %d | messages state %d ping %d "
 		"quality %.2f/%.2f out %.0f in %.0f pkt/s pending %d/%d | relay network %s",
 		static_cast<unsigned long long>(peer), sample.p2pRead ? (sample.connectionActive ? "active" : "inactive") : "unread",

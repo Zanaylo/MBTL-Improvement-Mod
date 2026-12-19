@@ -29,5 +29,6 @@ namespace ModPresence
 	bool MemberAt(int index, Member& out);
 
 	bool PeerHasMod(uint64_t id);
+	bool PeerHasGekko(uint64_t id);
 	bool RoomAgrees(const char* stages);
 }

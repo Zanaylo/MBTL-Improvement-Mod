@@ -13,6 +13,7 @@
 #include "Palette/Characters.h"
 #include "Palette/PaletteLibrary.h"
 #include "Palette/PaletteLocalPacks.h"
+#include "Palette/PaletteTwins.h"
 #include "Palette/PaletteSearch.h"
 
 #include <imgui_internal.h>
@@ -272,7 +273,9 @@ std::vector<PalettePackPublisher::Source> PalettePackPublisher::SelectedSources(
 				continue;
 
 			sources.push_back({ chara, palette.title, PaletteLibrary::PathOf(character.chara, palette.file.c_str()),
-				palette.info.creator, Characters::PartnerOf(character.chara) >= 0 });
+				palette.info.creator, Characters::PartnerOf(character.chara) >= 0,
+				IsIncluded(Characters::TwinOf(character.chara), PaletteTwins::Of(character.chara, palette.file))
+					? PaletteTwins::PathOf(character.chara, palette.file) : std::string() });
 		}
 	}
 
@@ -325,6 +328,9 @@ void PalettePackPublisher::StartPublish(const std::vector<PaletteCatalog::Charac
 			for (size_t i = first; i < end; ++i)
 			{
 				PaletteHubProtocol::Upload upload{ sources[i].chara, sources[i].title, {}, credits[i], {} };
+
+				if (!sources[i].twinPath.empty())
+					ReadWholeFile(sources[i].twinPath, upload.twin);
 
 				if (PaletteHubFiles::ReadUpload(sources[i].path, sources[i].paired, upload))
 					uploads.push_back(std::move(upload));

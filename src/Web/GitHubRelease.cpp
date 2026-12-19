@@ -134,6 +134,7 @@ bool GitHubRelease::ParseLatest(const std::string& json, Release& out, std::stri
 		asset.name = entry->MemberString("name");
 		asset.url = entry->MemberString("browser_download_url");
 		asset.size = entry->MemberUnsigned("size");
+		asset.id = entry->MemberUnsigned("id");
 
 		if (asset.name.empty() || asset.url.empty())
 			continue;

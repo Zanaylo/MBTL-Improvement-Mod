@@ -12,6 +12,7 @@ namespace ModChannel
 
 	constexpr uint16_t kKindPalette = 1;
 	constexpr uint16_t kKindHello = 2;
+	constexpr uint16_t kKindRoomWatch = 3;
 
 	constexpr int kMaxBytes = 6144;
 
@@ -31,6 +32,7 @@ namespace ModChannel
 	bool SendToPeer(const void* data, int size, DWORD ttlMs, const char* label);
 	bool ProbePeer(const void* data, int size, DWORD ttlMs, const char* label);
 	bool SendTo(uint64_t to, const void* data, int size, DWORD ttlMs, const char* label);
+	bool SendDirectTo(uint64_t to, const void* data, int size, DWORD ttlMs, const char* label);
 
 	void Flush(const NetLink::Snapshot& snapshot);
 	void Receive();

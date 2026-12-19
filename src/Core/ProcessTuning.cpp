@@ -1,5 +1,6 @@
 #include "Core/ProcessTuning.h"
 
+#include "Core/Compat.h"
 #include "Core/interfaces.h"
 #include "Core/logger.h"
 
@@ -23,13 +24,68 @@ struct PowerThrottlingState
 };
 
 using SetProcessInformation_t = BOOL(WINAPI*)(HANDLE, int, void*, DWORD);
+using AvSetMmThreadCharacteristicsW_t = HANDLE(WINAPI*)(LPCWSTR, LPDWORD);
+using AvRevertMmThreadCharacteristics_t = BOOL(WINAPI*)(HANDLE);
 
 bool g_initialized = false;
 bool g_timerPeriodHeld = false;
 bool g_throttlingOptedOut = false;
 DWORD g_lastReassertTick = 0;
 
+HANDLE g_mmcssHandle = nullptr;
+DWORD g_mmcssThreadId = 0;
+bool g_mmcssResolved = false;
+AvSetMmThreadCharacteristicsW_t g_avSetMmThreadCharacteristics = nullptr;
+AvRevertMmThreadCharacteristics_t g_avRevertMmThreadCharacteristics = nullptr;
+
 HWND g_window = nullptr;
+
+void ResolveAvrt()
+{
+	if (g_mmcssResolved)
+		return;
+
+	g_mmcssResolved = true;
+
+	const HMODULE avrt = LoadLibraryA("avrt.dll");
+	if (avrt == nullptr)
+		return;
+
+	g_avSetMmThreadCharacteristics = reinterpret_cast<AvSetMmThreadCharacteristicsW_t>(
+		GetProcAddress(avrt, "AvSetMmThreadCharacteristicsW"));
+	g_avRevertMmThreadCharacteristics = reinterpret_cast<AvRevertMmThreadCharacteristics_t>(
+		GetProcAddress(avrt, "AvRevertMmThreadCharacteristics"));
+}
+
+void RegisterMmcss()
+{
+	if (g_mmcssHandle != nullptr)
+		return;
+
+	ResolveAvrt();
+	if (g_avSetMmThreadCharacteristics == nullptr)
+		return;
+
+	DWORD taskIndex = 0;
+	g_mmcssHandle = g_avSetMmThreadCharacteristics(L"Games", &taskIndex);
+	if (g_mmcssHandle != nullptr)
+	{
+		g_mmcssThreadId = GetCurrentThreadId();
+		LOG("Process tuning: game thread registered with MMCSS Games");
+	}
+}
+
+void RevertMmcss()
+{
+	if (g_mmcssHandle == nullptr)
+		return;
+
+	if (g_avRevertMmThreadCharacteristics != nullptr)
+		g_avRevertMmThreadCharacteristics(g_mmcssHandle);
+
+	g_mmcssHandle = nullptr;
+	g_mmcssThreadId = 0;
+}
 
 SetProcessInformation_t ResolveSetProcessInformation()
 {
@@ -122,7 +178,7 @@ void ProcessTuning::Apply()
 	else
 		ReleaseTimerPeriod();
 
-	if (g_settings.powerThrottlingOptOut)
+	if (g_settings.powerThrottlingOptOut && !Compat::SafeMode())
 		OptOutOfThrottling();
 	else
 		ReleaseThrottlingOptOut();
@@ -135,6 +191,21 @@ void ProcessTuning::SetWindow(HWND window)
 
 	g_window = window;
 	Apply();
+}
+
+void ProcessTuning::OnGameThread()
+{
+	const bool wanted = g_settings.gameThreadPriority && !Compat::SafeMode();
+
+	if (wanted)
+	{
+		if (g_mmcssHandle == nullptr)
+			RegisterMmcss();
+		return;
+	}
+
+	if (g_mmcssHandle != nullptr && GetCurrentThreadId() == g_mmcssThreadId)
+		RevertMmcss();
 }
 
 void ProcessTuning::Reassert()
@@ -160,8 +231,14 @@ bool ProcessTuning::OptedOutOfThrottling()
 	return g_throttlingOptedOut;
 }
 
+bool ProcessTuning::HasGameThreadPriority()
+{
+	return g_mmcssHandle != nullptr;
+}
+
 void ProcessTuning::Shutdown()
 {
+	RevertMmcss();
 	ReleaseTimerPeriod();
 	ReleaseThrottlingOptOut();
 

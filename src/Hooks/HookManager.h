@@ -20,6 +20,9 @@ namespace HookManager
 	bool CreateAndEnableHook(void* target, void* detour, void** original, const char* label);
 	bool SetHookEnabled(void* target, bool enabled);
 	bool EnableAllHooks();
+	void* SkipJmpChain(void* target, int* outHops = nullptr);
+	void StartIntegrityWatchdog();
+	void StopIntegrityWatchdog();
 
 	void Snapshot(std::vector<Hook>& out);
 }

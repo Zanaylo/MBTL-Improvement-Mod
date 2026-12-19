@@ -6,6 +6,7 @@
 #include <Windows.h>
 
 #include <cstring>
+#include <memory>
 
 namespace {
 
@@ -218,4 +219,19 @@ PaletteHubFiles::SaveResult PaletteHubFiles::Save(const std::string& folder, con
 
 	copies.Add(folder, outFile, item.file);
 	return SaveResult::Saved;
+}
+
+PaletteHubFiles::SaveResult PaletteHubFiles::SaveTwin(const std::string& folder, const PaletteHubProtocol::Item& item,
+	LocalCopies& copies, std::string& outFile)
+{
+	const std::unique_ptr<PaletteFile::Content> content = std::make_unique<PaletteFile::Content>();
+
+	if (!PaletteFile::Parse(item.twin, *content))
+		return SaveResult::Failed;
+
+	PaletteHubProtocol::Item twin;
+	twin.name = content->info.name[0] != '\0' ? content->info.name : item.name;
+	twin.file = item.twin;
+
+	return Save(folder, twin, copies, outFile);
 }

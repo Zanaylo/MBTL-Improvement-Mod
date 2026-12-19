@@ -12,12 +12,18 @@ struct AddonManifest
 	std::string version;
 	std::string author;
 	std::string description;
+	std::string entry;
 	std::string nativeDll;
 	std::string url;
+	std::string assets;
+	std::vector<std::string> modules;
 	std::vector<std::string> games;
 	std::vector<AddonSetting> settings;
 
 	static AddonManifest Parse(const std::string& text, const std::string& fallbackId);
 	bool IsNative() const { return !nativeDll.empty(); }
+	bool IsLua() const { return !entry.empty(); }
+	bool IsModule() const { return !modules.empty(); }
+	bool IsAssetPack() const { return !assets.empty(); }
 	bool Supports(const std::string& game) const;
 };

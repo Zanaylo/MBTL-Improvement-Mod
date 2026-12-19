@@ -724,6 +724,9 @@ void EnsureFont(IDirect3DDevice9* device)
 
 void Render(IDirect3DDevice9* device)
 {
+	if (g_settings.streamerMode)
+		return;
+
 	const bool countdownVisible = FrameStepper::GetResumeCountdown() > 0 ||
 		(g_leadInRemainingFn != nullptr && g_leadInRemainingFn() > 0);
 

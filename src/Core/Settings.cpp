@@ -1,5 +1,7 @@
 #include "Core/Settings.h"
 
+#include "Core/ConfigBoot.h"
+#include "Core/IniStore.h"
 #include "Core/interfaces.h"
 #include "Core/utils.h"
 
@@ -15,18 +17,20 @@ constexpr char kMissing[] = "\x01missing\x01";
 constexpr DWORD kValueBytes = 1024;
 
 std::string g_path;
+bool g_streamerFrozen = false;
+bool g_streamerFrozenValue = false;
 
 bool HasKey(const char* section, const char* key)
 {
 	char buffer[32] = {};
-	GetPrivateProfileStringA(section, key, kMissing, buffer, sizeof(buffer), g_path.c_str());
+	Ini::GetString(section, key, kMissing, buffer, sizeof(buffer), g_path.c_str());
 	return std::strcmp(buffer, kMissing) != 0;
 }
 
 std::string ReadString(const char* section, const char* key, const char* fallback)
 {
 	char buffer[kValueBytes] = {};
-	GetPrivateProfileStringA(section, key, fallback, buffer, kValueBytes, g_path.c_str());
+	Ini::GetString(section, key, fallback, buffer, kValueBytes, g_path.c_str());
 	return buffer;
 }
 
@@ -35,7 +39,7 @@ void EnsureKey(const char* section, const char* key, const std::string& value)
 	if (HasKey(section, key))
 		return;
 
-	WritePrivateProfileStringA(section, key, value.c_str(), g_path.c_str());
+	Ini::Write(section, key, value.c_str(), g_path.c_str());
 }
 
 std::string FloatText(float value)
@@ -48,7 +52,7 @@ std::string FloatText(float value)
 int ReadInt(const char* section, const char* key, int fallback)
 {
 	EnsureKey(section, key, std::to_string(fallback));
-	return static_cast<int>(GetPrivateProfileIntA(section, key, fallback, g_path.c_str()));
+	return static_cast<int>(Ini::GetInt(section, key, fallback, g_path.c_str()));
 }
 
 float ReadFloat(const char* section, const char* key, float fallback)
@@ -77,6 +81,7 @@ const std::string& Settings::IniPath()
 void Settings::Load()
 {
 	IniPath();
+	ConfigBoot::Prepare();
 
 #define SETTING_INT(member, section, key, fallback) g_settings.member = ReadInt(section, key, fallback);
 #define SETTING_BOOL(member, section, key, fallback) g_settings.member = ReadInt(section, key, fallback) != 0;
@@ -89,11 +94,22 @@ void Settings::Load()
 #undef SETTING_FLOAT
 #undef SETTING_STRING
 #undef SETTING_KEY
+
+	if (!g_streamerFrozen)
+	{
+		g_streamerFrozenValue = g_settings.streamerMode;
+		g_streamerFrozen = true;
+	}
+}
+
+bool Settings::IsStreamerModeFrozen()
+{
+	return g_streamerFrozen ? g_streamerFrozenValue : g_settings.streamerMode;
 }
 
 void Settings::SaveInt(const char* section, const char* key, int value)
 {
-	WritePrivateProfileStringA(section, key, std::to_string(value).c_str(), IniPath().c_str());
+	Ini::Write(section, key, std::to_string(value).c_str(), IniPath().c_str());
 }
 
 void Settings::SaveBool(const char* section, const char* key, bool value)
@@ -103,12 +119,12 @@ void Settings::SaveBool(const char* section, const char* key, bool value)
 
 void Settings::SaveFloat(const char* section, const char* key, float value)
 {
-	WritePrivateProfileStringA(section, key, FloatText(value).c_str(), IniPath().c_str());
+	Ini::Write(section, key, FloatText(value).c_str(), IniPath().c_str());
 }
 
 void Settings::SaveString(const char* section, const char* key, const char* value)
 {
-	WritePrivateProfileStringA(section, key, value, IniPath().c_str());
+	Ini::Write(section, key, value, IniPath().c_str());
 }
 
 void Settings::SaveKey(const char* section, const char* key, const KeyBind& bind)
@@ -122,7 +138,7 @@ std::string Settings::ReadSection(const char* section)
 
 	for (;;)
 	{
-		const DWORD read = GetPrivateProfileSectionA(section, &buffer[0],
+		const DWORD read = Ini::GetSection(section, &buffer[0],
 			static_cast<DWORD>(buffer.size()), IniPath().c_str());
 
 		if (read < buffer.size() - 2)

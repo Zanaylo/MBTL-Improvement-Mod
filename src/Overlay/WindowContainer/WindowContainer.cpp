@@ -81,6 +81,15 @@ bool WindowContainer::AnyInteractiveWindowOpen() const
 	return false;
 }
 
+void WindowContainer::CloseInteractive()
+{
+	for (const std::unique_ptr<IWindow>& window : m_windows)
+	{
+		if (window->IsOpen() && window->IsInteractive())
+			window->Close();
+	}
+}
+
 IWindow* WindowContainer::GetWindow(WindowType type) const
 {
 	if (type < 0 || type >= WindowType_COUNT)

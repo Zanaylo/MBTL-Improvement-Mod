@@ -2,6 +2,7 @@
 
 #include "Addons/AddonHostTable.h"
 #include "Addons/AddonManager.h"
+#include "Core/interfaces.h"
 #include "D3D9/DeviceListener.h"
 #include "Overlay/Hud/HudCanvas.h"
 #include "Training/GameState.h"
@@ -10,7 +11,7 @@ namespace {
 
 void DrawHud(IDirect3DDevice9* device)
 {
-	if (!AddonHostTable::HasHud() || !GameState::IsBattleRunning())
+	if (g_settings.streamerMode || !AddonHostTable::HasHud() || !GameState::IsBattleRunning())
 		return;
 
 	const HudCanvas canvas(device);

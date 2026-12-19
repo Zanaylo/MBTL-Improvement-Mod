@@ -61,6 +61,7 @@ bool ReadItem(const Json::Value& value, PaletteHubProtocol::Item& out)
 		return false;
 
 	ReadBytes(value, "companion", out.companion);
+	ReadBytes(value, "twin", out.twin);
 
 	out.chara = value.MemberString("chara");
 	out.name = value.MemberString("name");
@@ -153,7 +154,10 @@ std::string UploadFields(const PaletteHubProtocol::Upload& upload)
 	if (!upload.companion.empty())
 		fields += ",\"companion\":" + Json::Quote(Base64::Encode(upload.companion));
 
-	return fields;
+	if (!upload.twin.empty())
+		return fields + ",\"twin\":" + Json::Quote(Base64::Encode(upload.twin));
+
+	return upload.dropTwin ? fields + ",\"twin\":null" : fields;
 }
 
 }
@@ -343,6 +347,11 @@ std::string PaletteHubProtocol::PublishBody(const Upload& upload)
 	return "{" + UploadFields(upload) + "}";
 }
 
+std::string PaletteHubProtocol::CreditBody(const std::string& credit)
+{
+	return "{\"credit\":" + Json::Quote(credit) + "}";
+}
+
 std::string PaletteHubProtocol::CreatePackBody(const std::string& name, const std::string& description)
 {
 	return "{\"name\":" + Json::Quote(name) + ",\"description\":" + Json::Quote(description) + "}";
@@ -401,6 +410,11 @@ std::string PaletteHubProtocol::PopularPath(const std::string& chara)
 std::string PaletteHubProtocol::ItemPath(const std::string& id)
 {
 	return "/v1/palettes/" + UrlEncode(id);
+}
+
+std::string PaletteHubProtocol::CreditPath(const std::string& id)
+{
+	return ItemPath(id) + "/credit";
 }
 
 std::string PaletteHubProtocol::DownloadPath(const std::string& id)

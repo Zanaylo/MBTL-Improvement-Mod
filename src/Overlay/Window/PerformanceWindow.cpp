@@ -5,8 +5,12 @@
 #include "Core/Settings.h"
 #include "Core/interfaces.h"
 #include "Core/utils.h"
+#include "D3D9/D3D9LowLatency.h"
 #include "D3D9/DeviceHooks.h"
 #include "D3D9/PresentTuning.h"
+#include "D3D9/RenderTargetPool.h"
+#include "Game/AsyncCgFree.h"
+#include "Game/Display/DisplaySync.h"
 #include "Game/GameOffsets.h"
 #include "Overlay/UiScale.h"
 #include "Overlay/UiText.h"
@@ -29,6 +33,10 @@ constexpr float kDefaultWidth = 780.0f;
 constexpr float kDefaultHeight = 600.0f;
 constexpr DWORD kRefreshIntervalMs = 250;
 constexpr double kFrameMs = 1000.0 / 60.0;
+constexpr float kDisplaySyncLeadMinMs = 1.0f;
+constexpr float kDisplaySyncLeadMaxMs = 15.0f;
+constexpr float kDisplaySyncBiasMinMs = 0.0f;
+constexpr float kDisplaySyncBiasMaxMs = 12.0f;
 constexpr const char* kVideo = "Video";
 constexpr const char* kGraphics = "Graphics";
 constexpr const char* kAutomatic = "Automatic (same as the desktop)";
@@ -73,6 +81,63 @@ const Option kOptions[] = {
 		"The game pauses for 1 ms after every frame. After Alt+Tab, Windows can stretch that pause to 15.6 ms, "
 		"which drops a frame.\n\nThis moves the game's short pauses to a precise timer that Windows does not "
 		"stretch. No CPU cost, and no game code is changed.",
+	},
+	{
+		&g_settings.gameThreadPriority,
+		"GameThreadPriority",
+		"Boost game thread scheduling (MMCSS)",
+		"Keeps the game thread from being preempted by background apps.",
+		"Registers the game's render thread with Windows Multimedia Class Scheduler (Games) so frame deadlines "
+		"are less likely to slip under CPU load. Default: on.",
+	},
+	{
+		&g_settings.skipPostPresentSleep,
+		"SkipPostPresentSleep",
+		"Skip redundant post-frame sleep",
+		"Removes ~1-2 ms of jitter between Present and the next input read.",
+		"The engine calls Sleep(1) after Present even though its frame limiter already paces every frame. "
+		"Skipping it while the window is visible tightens frame pacing and DelayBias. Default: on.",
+	},
+	{
+		&g_settings.hybridFrameWait,
+		"HybridFrameWait",
+		"Use a hybrid high-resolution frame wait",
+		"Replaces the engine's 100% CPU busy-wait loop with a high-res timer and short final spin.",
+		"Uses a high-resolution Windows waitable timer until 1.5 ms before the frame deadline, then finishes "
+		"with a yielded spin loop for microsecond accuracy without burning a full CPU core. Default: on.",
+	},
+	{
+		&g_settings.d3d9LowLatency,
+		"D3D9LowLatency",
+		"Cap Direct3D 9 GPU render queue (1 frame)",
+		"Eliminates 1-2 frames of hidden driver queue delay when running on Direct3D 9.",
+		"Synchronizes with the GPU event query right after Present on Direct3D 9 so the driver cannot stack "
+		"2-3 pre-rendered frames ahead of the screen. Inactive on Direct3D 12 (which already caps latency to 1 "
+		"frame). Default: on.",
+	},
+	{
+		&g_settings.displaySync,
+		"DisplaySync",
+		"Line frames up with the screen",
+		"Smoother motion with vsync off, without adding input lag.",
+		"Times every frame to reach the screen just before it refreshes, so no frame is shown twice or skipped. "
+		"Needs a 60 Hz, 120 Hz, 180 Hz, or 240 Hz screen. Game default: off.",
+	},
+	{
+		&g_settings.asyncCgFree,
+		"AsyncCgFree",
+		"Free sprite memory in the background",
+		"Removes the ~65-80 ms freeze when leaving a match.",
+		"The game frees thousands of sprite heap allocations one by one on the game thread at match exit. "
+		"This hands those frees to a background worker thread. Default: on.",
+	},
+	{
+		&g_settings.renderTargetPool,
+		"RenderTargetPool",
+		"Reuse battle render targets",
+		"Removes the freeze when entering a match or Training in Direct3D 9.",
+		"Keeps battle render targets and depth surfaces in a pool between matches instead of destroying and "
+		"recreating them every time a fight starts. Cleared automatically on device reset. Default: on.",
 	},
 };
 
@@ -316,6 +381,13 @@ void ApplyPreset(bool timer, bool throttling, bool pump, bool tuning)
 {
 	g_settings.timerResolution = timer;
 	g_settings.powerThrottlingOptOut = throttling;
+	g_settings.gameThreadPriority = timer;
+	g_settings.skipPostPresentSleep = timer;
+	g_settings.hybridFrameWait = timer;
+	g_settings.d3d9LowLatency = timer;
+	g_settings.displaySyncDelayBiasMs = timer ? 8.0f : 0.0f;
+	g_settings.asyncCgFree = timer;
+	g_settings.renderTargetPool = timer;
 	g_settings.pumpWait = pump;
 	g_settings.displayTuning = tuning;
 	g_settings.extraBackBuffer = false;
@@ -323,6 +395,13 @@ void ApplyPreset(bool timer, bool throttling, bool pump, bool tuning)
 
 	SaveVideo("TimerResolution", timer);
 	SaveVideo("PowerThrottlingOptOut", throttling);
+	SaveVideo("GameThreadPriority", timer);
+	SaveVideo("SkipPostPresentSleep", timer);
+	SaveVideo("HybridFrameWait", timer);
+	SaveVideo("D3D9LowLatency", timer);
+	Settings::SaveFloat(kVideo, "DisplaySyncDelayBiasMs", g_settings.displaySyncDelayBiasMs);
+	SaveVideo("AsyncCgFree", timer);
+	SaveVideo("RenderTargetPool", timer);
 	SaveVideo("PumpWait", pump);
 	SaveVideo("DisplayTuning", tuning);
 	SaveVideo("ExtraBackBuffer", false);
@@ -517,6 +596,15 @@ void PerformanceWindow::DrawWhatIsHappening()
 	if (g_settings.pumpWait)
 		ImGui::Text("Precise frame pause: %s", PumpWait::IsActive() ? "active" : "not active");
 
+	UiText::Muted("Display sync: %s", DisplaySync::GetStatusText());
+	if (g_settings.displaySyncDelayBiasMs > 0.0f)
+		UiText::Muted("Input delay reduction: %.1f ms active (asked %.1f ms)", DisplaySync::ActiveBiasMs(),
+			g_settings.displaySyncDelayBiasMs);
+	if (D3D9LowLatency::IsActive())
+		UiText::Muted("D3D9 GPU queue cap: active (sync %.2f ms)", D3D9LowLatency::LastWaitMs());
+	UiText::Muted("Async sprite free: %s", AsyncCgFree::StatusText());
+	UiText::Muted("Render target pool: %s", RenderTargetPool::StatusText());
+
 	if (present.Windowed)
 		Muted("In windowed mode Windows controls how frames are shown, so the display settings below do nothing.");
 
@@ -550,6 +638,35 @@ bool PerformanceWindow::DrawOptions()
 
 		ImGui::PopID();
 	}
+
+	if (g_settings.displaySync)
+	{
+		ImGui::Indent();
+		Ui::SetItemWidth(220.0f);
+		if (ImGui::SliderFloat("Present lead", &g_settings.displaySyncLeadMs, kDisplaySyncLeadMinMs,
+			kDisplaySyncLeadMaxMs, "%.1f ms"))
+		{
+			changed = true;
+		}
+		if (ImGui::IsItemDeactivatedAfterEdit())
+			Settings::SaveFloat(kVideo, "DisplaySyncLeadMs", g_settings.displaySyncLeadMs);
+		Help("How early before the display refresh the frame is handed to Windows. Lower means less lag; raise "
+			"if frames start missing their slot.");
+		ImGui::Unindent();
+	}
+
+	ImGui::Spacing();
+	Ui::SetItemWidth(220.0f);
+	if (ImGui::SliderFloat("Input delay reduction (DelayBias)", &g_settings.displaySyncDelayBiasMs,
+		kDisplaySyncBiasMinMs, kDisplaySyncBiasMaxMs, "%.1f ms"))
+	{
+		changed = true;
+	}
+	if (ImGui::IsItemDeactivatedAfterEdit())
+		Settings::SaveFloat(kVideo, "DisplaySyncDelayBiasMs", g_settings.displaySyncDelayBiasMs);
+	Help("Delays the start of the next frame after Present so your input is read closer to the screen refresh, "
+		"cutting up to ~12 ms of native engine input lag. Works on any refresh rate, with or without DisplaySync. "
+		"Automatically capped to keep a 1.5 ms safety margin.");
 
 	return changed;
 }
@@ -690,6 +807,8 @@ void PerformanceWindow::DrawPerformanceTab()
 
 	ProcessTuning::Apply();
 	PumpWait::Apply();
+	if (!g_settings.renderTargetPool)
+		RenderTargetPool::Flush();
 	Profiler::Reset();
 }
 

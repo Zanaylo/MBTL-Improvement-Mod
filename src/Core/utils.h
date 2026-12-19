@@ -12,11 +12,15 @@ HMODULE GetModModuleHandle();
 std::string GetGameDirectory();
 std::string GetModRootPath(const char* relative = "");
 std::string GetModRootPath(const std::string& relative);
+std::string GetModAssetPath(const std::string& relative = std::string());
 std::string Formatted(const char* format, ...);
 std::string GetSystemDirectoryPath();
 void CreateModDirectories();
 
 bool CreateDirectoryTree(const std::string& folder);
+bool SameFolder(const std::string& left, const std::string& right);
+bool CopyDirectoryTree(const std::string& from, const std::string& to, int& outFiles);
+bool RemoveDirectoryTree(const std::string& folder);
 bool ReadWholeFile(const std::string& path, std::vector<uint8_t>& out, size_t minimumSize = 0);
 bool WriteWholeFile(const std::string& path, const uint8_t* data, size_t size);
 bool WriteWholeFile(const std::string& path, const std::string& text);

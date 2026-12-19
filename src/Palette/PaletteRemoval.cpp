@@ -7,6 +7,7 @@
 #include "Palette/PaletteFile.h"
 #include "Palette/PaletteLibrary.h"
 #include "Palette/PalettePair.h"
+#include "Palette/PaletteTwins.h"
 
 #include <Windows.h>
 
@@ -38,6 +39,7 @@ bool PaletteRemoval::Remove(int chara, const std::string& file)
 	if (_stricmp(PaletteChoice::Remembered(chara), file.c_str()) == 0)
 		PaletteChoice::Forget(chara);
 
+	PaletteTwins::Forget(chara, file);
 	PaletteLibrary::Rescan(chara);
 
 	LOG("palette library: moved '%s' of %s to the Recycle Bin", file.c_str(), Characters::Name(chara));

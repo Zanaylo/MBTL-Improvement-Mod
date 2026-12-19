@@ -3,6 +3,8 @@
 #include "Core/Settings.h"
 #include "Core/interfaces.h"
 #include "Core/utils.h"
+#include "Network/GgpoLogCapture.h"
+#include "Network/NetLog.h"
 
 #include <windows.h>
 #include <share.h>
@@ -17,7 +19,8 @@
 
 namespace {
 
-constexpr size_t kKeptLogs = 20;
+constexpr size_t kKeptLogs = 5;
+constexpr size_t kFileLimit = 2 * 1024 * 1024;
 constexpr size_t kLineBytes = 2048;
 constexpr size_t kHistoryCapacity = 2048;
 
@@ -25,6 +28,8 @@ CRITICAL_SECTION g_lock;
 bool g_lockReady = false;
 FILE* g_file = nullptr;
 std::string g_filePath;
+size_t g_bytesWritten = 0;
+bool g_fileCapped = false;
 char g_lastLine[kLineBytes] = {};
 unsigned g_repeats = 0;
 LogRing g_history(kHistoryCapacity);
@@ -160,6 +165,10 @@ void OpenLogger()
 	{
 		g_file = _fsopen(fullPath.c_str(), "w", _SH_DENYWR);
 		g_filePath = g_file ? fullPath : "";
+		g_bytesWritten = 0;
+		g_fileCapped = false;
+		g_lastLine[0] = '\0';
+		g_repeats = 0;
 	}
 	LeaveCriticalSection(&g_lock);
 }
@@ -185,12 +194,23 @@ void SetLogging(bool enabled)
 		return;
 
 	g_settings.logging = enabled;
+	g_settings.netLog = enabled;
+	g_settings.netLogGgpo = false;
+	g_settings.logServedFiles = false;
+	g_settings.logMissingFiles = false;
 	Settings::SaveBool("Debug", "Logging", enabled);
+	Settings::SaveBool("Netplay", "NetworkLog", enabled);
+	Settings::SaveBool("Netplay", "CaptureGgpoLog", false);
+	Settings::SaveBool("ModFiles", "LogServedFiles", false);
+	Settings::SaveBool("ModFiles", "LogMissingFiles", false);
 
 	if (enabled)
 		OpenLogger();
 	else
 		CloseLogger();
+
+	NetLog::SetEnabled(enabled);
+	GgpoLogCapture::SetEnabled(false);
 }
 
 void WriteLog(const char* format, ...)
@@ -217,7 +237,7 @@ void WriteLog(const char* format, ...)
 	EnsureLock();
 	EnterCriticalSection(&g_lock);
 
-	if (!g_file)
+	if (!g_file || g_fileCapped)
 	{
 		LeaveCriticalSection(&g_lock);
 		return;
@@ -233,7 +253,17 @@ void WriteLog(const char* format, ...)
 	FlushRepeats();
 	strcpy_s(g_lastLine, message);
 
-	fprintf(g_file, "[%02u:%02u:%02u.%03u] %s\n", now.wHour, now.wMinute, now.wSecond, now.wMilliseconds, message);
+	const int written = fprintf(g_file, "[%02u:%02u:%02u.%03u] %s\n", now.wHour, now.wMinute, now.wSecond,
+		now.wMilliseconds, message);
+	if (written > 0)
+		g_bytesWritten += static_cast<size_t>(written);
+
+	if (g_bytesWritten >= kFileLimit)
+	{
+		fprintf(g_file, "[%02u:%02u:%02u.%03u] (log file reached 2 MB limit, stopping disk writes)\n",
+			now.wHour, now.wMinute, now.wSecond, now.wMilliseconds);
+		g_fileCapped = true;
+	}
 	fflush(g_file);
 
 	LeaveCriticalSection(&g_lock);

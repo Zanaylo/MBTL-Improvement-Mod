@@ -22,6 +22,8 @@ namespace PaletteOwner
 
 	bool Read(int seat, Owner& out);
 	int CharaNumber(int seat);
+	int PickedChara(int side);
 	bool HasPartner(int side);
 	int PartnerSeat(int seat);
+	int TwinSeat(int seat);
 }

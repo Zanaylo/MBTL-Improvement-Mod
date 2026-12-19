@@ -1,5 +1,6 @@
 #include "Stages/HiddenStages.h"
 
+#include "Core/IniStore.h"
 #include "Core/Settings.h"
 #include "Core/logger.h"
 #include "Stages/StageLibrary.h"
@@ -45,7 +46,7 @@ void Save()
 void HiddenStages::Load()
 {
 	char value[kValueBytes] = {};
-	GetPrivateProfileStringA(StageLibrary::kSection, kKey, "", value, kValueBytes, Settings::IniPath().c_str());
+	Ini::GetString(StageLibrary::kSection, kKey, "", value, kValueBytes, Settings::IniPath().c_str());
 
 	std::vector<int> unlocked;
 

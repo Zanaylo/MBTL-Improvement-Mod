@@ -1,8 +1,11 @@
 #include "Addons/AddonModule.h"
 #include "Core/Compat.h"
+#include "Core/ConfigBoot.h"
+#include "Core/IniStore.h"
 #include "Core/ProcessTuning.h"
 #include "Core/Profiler.h"
 #include "Core/Settings.h"
+#include "Core/WindowsPointer.h"
 #include "Core/crashdump.h"
 #include "Core/info.h"
 #include "Core/interfaces.h"
@@ -11,9 +14,13 @@
 #include "D3D9/D3D9Hooks.h"
 #include "D3D9/D3D9Proxy.h"
 #include "D3D9/DeviceHooks.h"
+#include "Game/AsyncCgFree.h"
 #include "Game/CharacterIndexGuard.h"
+#include "Game/Display/DisplaySync.h"
 #include "Game/GameAsserts.h"
+#include "Game/GameKeyboard.h"
 #include "Game/GameRestart.h"
+#include "Game/Menus/ExtendedColours.h"
 #include "Game/ColourSlots.h"
 #include "Game/HiddenCharacters.h"
 #include "Game/MemoryMap.h"
@@ -32,6 +39,7 @@
 #include "Overlay/WindowManager.h"
 #include "Palette/PaletteModule.h"
 #include "Performance/PerformanceModule.h"
+#include "Performance/PumpWait.h"
 #include "Replay/ReplayModule.h"
 #include "Stages/StageTable.h"
 #include "Stages/StagesModule.h"
@@ -42,6 +50,10 @@
 #include <windows.h>
 
 #include <string>
+#include <ctime>
+#include <cstdint>
+
+extern "C" IMAGE_DOS_HEADER __ImageBase;
 
 namespace {
 
@@ -169,6 +181,7 @@ void Stage_Overlay()
 {
 	ProcessTuning::Initialize();
 	Profiler::SetEnabled(g_settings.profiler);
+	WindowsPointer::Install();
 
 	DeviceHooks::AddListener(AddonModule::Listener());
 	DeviceHooks::AddListener(FrameMeterHud::Listener());
@@ -180,6 +193,20 @@ void Stage_Overlay()
 	D3D9Hooks::Install();
 }
 
+std::string LinkedAt()
+{
+	const auto* const base = reinterpret_cast<const uint8_t*>(&__ImageBase);
+	const auto* const headers = reinterpret_cast<const IMAGE_NT_HEADERS32*>(base + __ImageBase.e_lfanew);
+	const __time64_t linked = headers->FileHeader.TimeDateStamp;
+
+	tm utc = {};
+	_gmtime64_s(&utc, &linked);
+
+	char text[32] = {};
+	strftime(text, sizeof(text), "%Y-%m-%d %H:%M UTC", &utc);
+	return text;
+}
+
 void Install()
 {
 	CreateModDirectories();
@@ -187,7 +214,8 @@ void Install()
 	OpenLogger();
 	InstallCrashHandler();
 
-	LOG("%s %s starting, loaded as %s", MBTL_IM_NAME, MBTL_IM_VERSION, D3D9Proxy::LoadedAs());
+	LOG("%s %s (built %s) starting, loaded as %s", MBTL_IM_NAME, MBTL_IM_VERSION, LinkedAt().c_str(), D3D9Proxy::LoadedAs());
+	ConfigBoot::LogSummary();
 	Compat::Detect();
 
 	if (!HookManager::Initialize())
@@ -196,27 +224,40 @@ void Install()
 		return;
 	}
 
+	const bool streamer = Settings::IsStreamerModeFrozen();
+	if (streamer)
+		LOG("Streamer mode is active; suppressing custom files, stages, music, palettes, and roster edits");
+
 	RunStage("memory map", Stage_MemoryMap);
 	RunStage("stage table", Stage_StageTable);
-	RunStage("file overrides", Stage_FileOverrides);
-	RunStage("stages", StagesModule::Install);
-	RunStage("music", MusicModule::Install);
+	if (!streamer)
+	{
+		RunStage("file overrides", Stage_FileOverrides);
+		RunStage("stages", StagesModule::Install);
+		RunStage("music", MusicModule::Install);
+	}
 	RunStage("training", TrainingModule::Install);
 	RunStage("replay", ReplayModule::Install);
 	RunStage("network", NetworkModule::Install);
 	RunStage("performance", PerformanceModule::Install);
-	RunStage("palettes", PaletteModule::Install);
-	RunStage("hidden characters", HiddenCharacters::Install);
-	RunStage("colour slots", ColourSlots::Install);
+	if (!streamer)
+	{
+		RunStage("palettes", PaletteModule::Install);
+		RunStage("hidden characters", HiddenCharacters::Install);
+		RunStage("colour slots", ColourSlots::Install);
+		RunStage("extended colours", ExtendedColours::Install);
+	}
 	RunStage("save data guard", SaveDataGuard::Install);
 	RunStage("character index guard", CharacterIndexGuard::Install);
 	RunStage("game asserts", GameAsserts::Install);
 	RunStage("game restart", GameRestart::Install);
 	RunStage("screen shake", ScreenShake::Install);
+	RunStage("game keyboard", GameKeyboard::Install);
 	RunStage("update check", Stage_UpdateCheck);
 	RunStage("overlay", Stage_Overlay);
 
 	HookManager::EnableAllHooks();
+	HookManager::StartIntegrityWatchdog();
 	ImageScanner::ReleaseCallIndex();
 
 	LOG("Initialization finished");
@@ -257,6 +298,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reasonForCall, LPVOID reserved)
 
 	if (reserved)
 	{
+		Ini::FlushOnExit();
 		CloseLogger();
 		return TRUE;
 	}
@@ -273,7 +315,12 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reasonForCall, LPVOID reserved)
 
 	AddonModule::Shutdown();
 	NetworkModule::Shutdown();
+	DisplaySync::Shutdown();
+	PumpWait::Shutdown();
+	AsyncCgFree::Shutdown();
+	ProcessTuning::Shutdown();
 	HookManager::Shutdown();
+	Ini::FlushOnExit();
 
 	if (g_originalDinput)
 	{

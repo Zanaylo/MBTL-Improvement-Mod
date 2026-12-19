@@ -84,6 +84,9 @@ uintptr_t AddedBase(const uint8_t* from)
 	{
 		const uint8_t* const at = from + k;
 
+		if (ImageScanner::IsRelocated(at))
+			continue;
+
 		if (at[0] == Objects::kAddEax && ImageScanner::InData(ImageScanner::ReadDword(at + 1)))
 			return ImageScanner::ReadDword(at + 1);
 
@@ -108,7 +111,7 @@ std::vector<Indexed> IndexedArrays(const uint8_t* function)
 
 	for (size_t i = 0; i + Objects::kIndexerLength < length; ++i)
 	{
-		if (function[i] != Objects::kImul)
+		if (function[i] != Objects::kImul || ImageScanner::IsRelocated(function + i))
 			continue;
 
 		const uint8_t* const immediate = function + i + 1 + ModRmLength(function + i + 1);
@@ -192,8 +195,11 @@ uintptr_t ResolveBattleInfo()
 
 	for (size_t i = 0; i + Objects::kLoadEcxGlobalLength <= length; ++i)
 	{
-		if (std::memcmp(native + i, Objects::kLoadEcxGlobal, sizeof(Objects::kLoadEcxGlobal)) != 0)
+		if (ImageScanner::IsRelocated(native + i) ||
+			std::memcmp(native + i, Objects::kLoadEcxGlobal, sizeof(Objects::kLoadEcxGlobal)) != 0)
+		{
 			continue;
+		}
 
 		const uintptr_t mode = ImageScanner::ReadDword(native + i + sizeof(Objects::kLoadEcxGlobal));
 
@@ -229,7 +235,7 @@ uintptr_t ResolveCamera()
 
 	for (size_t i = 0; i + 1 + sizeof(uint32_t) <= length; ++i)
 	{
-		if (native[i] != CameraOffsets::kLoadEaxGlobal)
+		if (native[i] != CameraOffsets::kLoadEaxGlobal || ImageScanner::IsRelocated(native + i))
 			continue;
 
 		const uintptr_t value = ImageScanner::ReadDword(native + i + 1);

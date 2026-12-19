@@ -1,0 +1,44 @@
+#include <windows.h>
+#include "../../src/Core/info.h"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION MBTL_IM_VERSION_MAJOR, MBTL_IM_VERSION_MINOR, MBTL_IM_VERSION_PATCH, 0
+PRODUCTVERSION MBTL_IM_VERSION_MAJOR, MBTL_IM_VERSION_MINOR, MBTL_IM_VERSION_PATCH, 0
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEFLAGS 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "Zanaylo"
+            VALUE "FileDescription", "MBTL Mod Loader"
+            VALUE "FileVersion", MBTL_IM_VERSION
+            VALUE "InternalName", "MBTLModLoader"
+            VALUE "OriginalFilename", "MBTLModLoader.exe"
+            VALUE "ProductName", MBTL_IM_NAME
+            VALUE "ProductVersion", MBTL_IM_VERSION
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
+
+101 ICON "mbtl.ico"
+LOADER_RML RMLASSET "loader.rml"
+LOADER_RCSS RMLASSET "loader.rcss"
+MBTL_ICON_PNG RMLASSET "mbtl_icon.png"
+ARROW_UP_PNG RMLASSET "arrow_up.png"
+ARROW_DOWN_PNG RMLASSET "arrow_down.png"
+FONTS_BARLOW_REGULAR_TTF RMLASSET "fonts/Barlow-Regular.ttf"
+FONTS_BARLOW_MEDIUM_TTF RMLASSET "fonts/Barlow-Medium.ttf"
+FONTS_BARLOW_SEMIBOLD_TTF RMLASSET "fonts/Barlow-SemiBold.ttf"
+FONTS_BARLOWCONDENSED_MEDIUM_TTF RMLASSET "fonts/BarlowCondensed-Medium.ttf"
+FONTS_BARLOWCONDENSED_SEMIBOLD_TTF RMLASSET "fonts/BarlowCondensed-SemiBold.ttf"
+FONTS_BARLOWCONDENSED_BOLD_TTF RMLASSET "fonts/BarlowCondensed-Bold.ttf"
+FONTS_BARLOWCONDENSED_EXTRABOLD_TTF RMLASSET "fonts/BarlowCondensed-ExtraBold.ttf"

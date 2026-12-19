@@ -19,6 +19,8 @@
 namespace {
 
 constexpr const char* kManifestAsset = "manifest.json";
+constexpr const char* kMinimalSuffix = "-minimal.zip";
+constexpr size_t kSha256HexLength = 64;
 
 Web::Job g_job;
 std::atomic<bool> g_staged{ false };
@@ -96,10 +98,57 @@ std::string Stamp()
 	return text;
 }
 
+bool StartsWithNoCase(const std::string& text, const char* prefix)
+{
+	const size_t length = strlen(prefix);
+	return text.size() >= length && _strnicmp(text.c_str(), prefix, length) == 0;
+}
+
+bool EndsWithNoCase(const std::string& text, const char* suffix)
+{
+	const size_t length = strlen(suffix);
+	return text.size() >= length &&
+		_stricmp(text.c_str() + text.size() - length, suffix) == 0;
+}
+
+bool IsSafeRelativePath(const std::string& path)
+{
+	if (path.empty() || path[0] == '/' || path[0] == '\\' || path.find(':') != std::string::npos)
+		return false;
+
+	size_t cursor = 0;
+
+	while (cursor < path.size())
+	{
+		const size_t slash = path.find_first_of("/\\", cursor);
+		const size_t end = slash == std::string::npos ? path.size() : slash;
+
+		if (end - cursor == 2 && path[cursor] == '.' && path[cursor + 1] == '.')
+			return false;
+
+		cursor = slash == std::string::npos ? path.size() : slash + 1;
+	}
+
+	return true;
+}
+
 bool IsAllowedEntry(const std::string& name)
 {
-	return _stricmp(name.c_str(), MBTL_IM_ENTRY_DLL) == 0 ||
-		_stricmp(name.c_str(), MBTL_IM_UPDATER_EXE) == 0;
+	if (name.find('\0') != std::string::npos)
+		return false;
+
+	if (_stricmp(name.c_str(), MBTL_IM_ENTRY_DLL) == 0 ||
+		_stricmp(name.c_str(), MBTL_IM_UPDATER_EXE) == 0 ||
+		_stricmp(name.c_str(), MBTL_IM_MODLOADER_EXE) == 0)
+	{
+		return true;
+	}
+
+	if (!IsSafeRelativePath(name))
+		return false;
+
+	return StartsWithNoCase(name, MBTL_IM_ROOT_FOLDER "/Assets/") ||
+		StartsWithNoCase(name, MBTL_IM_ROOT_FOLDER "\\Assets\\");
 }
 
 bool ValidateZip(const std::string& path, std::string& outError)
@@ -139,11 +188,26 @@ bool ValidateZip(const std::string& path, std::string& outError)
 
 const GitHubRelease::Asset* PickPackage(const GitHubRelease::Release& release)
 {
+	const std::string minimalWanted = std::string(MBTL_IM_PACKAGE_PREFIX) + release.version + kMinimalSuffix;
+
+	if (const GitHubRelease::Asset* const exactMinimal = release.FindAsset(minimalWanted.c_str()))
+		return exactMinimal;
+
+	if (const GitHubRelease::Asset* const minimal = release.FindAssetEndingWith(kMinimalSuffix))
+		return minimal;
+
 	const std::string wanted = std::string(MBTL_IM_PACKAGE_PREFIX) + release.version + ".zip";
 
-	const GitHubRelease::Asset* asset = release.FindAsset(wanted.c_str());
+	if (const GitHubRelease::Asset* const exact = release.FindAsset(wanted.c_str()))
+		return exact;
 
-	return asset != nullptr ? asset : release.FindAssetEndingWith(".zip");
+	for (const GitHubRelease::Asset& asset : release.assets)
+	{
+		if (EndsWithNoCase(asset.name, ".zip") && asset.name.find("IM-Assets") == std::string::npos)
+			return &asset;
+	}
+
+	return release.FindAssetEndingWith(".zip");
 }
 
 bool ExpectedSha256(const GitHubRelease::Release& release, const std::string& assetName,
@@ -170,11 +234,32 @@ bool ExpectedSha256(const GitHubRelease::Release& release, const std::string& as
 	if (!Json::Parse(text, root) || !root.IsObject())
 		return false;
 
-	if (_stricmp(root.MemberString("assetName").c_str(), assetName.c_str()) != 0)
-		return false;
+	if (_stricmp(root.MemberString("assetName").c_str(), assetName.c_str()) == 0)
+	{
+		outSha = root.MemberString("sha256");
+		return outSha.size() == kSha256HexLength;
+	}
 
-	outSha = root.MemberString("sha256");
-	return outSha.size() == 64;
+	const Json::Value* const variants = root.Find("variants");
+
+	if (variants != nullptr && variants->IsArray())
+	{
+		for (size_t i = 0; i < variants->Count(); ++i)
+		{
+			const Json::Value* const entry = variants->At(i);
+
+			if (entry == nullptr || !entry->IsObject())
+				continue;
+
+			if (_stricmp(entry->MemberString("assetName").c_str(), assetName.c_str()) == 0)
+			{
+				outSha = entry->MemberString("sha256");
+				return outSha.size() == kSha256HexLength;
+			}
+		}
+	}
+
+	return false;
 }
 
 bool WriteHandoff(const GitHubRelease::Release& release, const std::string& stage,

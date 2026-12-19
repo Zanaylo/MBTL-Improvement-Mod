@@ -115,7 +115,7 @@ void EnsureFont(IDirect3DDevice9* device)
 
 void Render(IDirect3DDevice9* device)
 {
-	if (!ProrationHud::IsVisible() || device == nullptr || !GameState::AllowsTrainingTools() || !GameState::IsTraining())
+	if (g_settings.streamerMode || !ProrationHud::IsVisible() || device == nullptr || !GameState::AllowsTrainingTools() || !GameState::IsTraining())
 		return;
 
 	if (GameState::IsGamePaused())

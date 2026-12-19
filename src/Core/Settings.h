@@ -22,6 +22,7 @@ struct SettingsIni
 namespace Settings
 {
 	void Load();
+	bool IsStreamerModeFrozen();
 	const std::string& IniPath();
 
 	void SaveInt(const char* section, const char* key, int value);

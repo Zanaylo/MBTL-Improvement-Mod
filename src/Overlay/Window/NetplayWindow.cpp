@@ -1,6 +1,8 @@
 #include "Overlay/Window/NetplayWindow.h"
 
+#include "Core/Settings.h"
 #include "Core/interfaces.h"
+#include "Core/logger.h"
 #include "Network/GgpoLogCapture.h"
 #include "Network/InputDelay.h"
 #include "Network/InputDelayRule.h"
@@ -14,7 +16,10 @@
 #include "Network/NetWorker.h"
 #include "Network/OpponentLog.h"
 #include "Network/RollbackStats.h"
+#include "Network/RoomWatch/RoomWatchHost.h"
+#include "Network/RoomWatch/RoomWatchViewer.h"
 #include "Network/RoundTripSmoothing.h"
+#include "Network/SpectatorCatchUp.h"
 #include "Network/SteamLink.h"
 #include "Network/SteamNames.h"
 #include "Network/SteamWatch.h"
@@ -380,6 +385,29 @@ void NetplayWindow::DrawRoomTab()
 	DrawMods();
 
 	ImGui::Separator();
+	ImGui::TextUnformatted("Watching matches in progress");
+	UiText::Help("Adds 'Watch Match in Progress' to the in-game room menu when a match is already running.");
+
+	bool joinInProgress = g_settings.joinInProgress;
+	if (ImGui::Checkbox("Let room members join matches in progress", &joinInProgress))
+	{
+		g_settings.joinInProgress = joinInProgress;
+		Settings::SaveBool(kSection, "JoinInProgress", joinInProgress);
+	}
+
+	bool catchUp = g_settings.spectatorCatchUp;
+	if (ImGui::Checkbox("Fast-forward spectator catch-up", &catchUp))
+	{
+		g_settings.spectatorCatchUp = catchUp;
+		Settings::SaveBool(kSection, "SpectatorCatchUp", catchUp);
+	}
+
+	if (RoomWatchHost::IsHosting())
+		UiText::Good("Sharing this match (%d late watcher(s)).", RoomWatchHost::Watchers());
+	else if (RoomWatchViewer::IsBusy())
+		UiText::Good("Status: %s%s", RoomWatchViewer::StatusText(), SpectatorCatchUp::IsCatchingUp() ? " (catching up)" : "");
+
+	ImGui::Separator();
 	ImGui::TextUnformatted("Your opponent's mod");
 	UiText::Help("Shows if your opponent has the mod. Palettes are only sent to opponents who do.");
 
@@ -429,13 +457,16 @@ void NetplayWindow::DrawMods()
 void NetplayWindow::DrawNetworkLogTab()
 {
 	ImGui::TextUnformatted("Network log");
-	UiText::Help("Writes connection info to its own file in MBTL-IM\\Logs. Send it when you report a connection "
-		"problem.");
+	UiText::Help("Writes connection info to MBTL-IM\\Logs (capped at 2 MB). Controlled by the mod's main logging toggle.");
 
-	if (ImGui::Checkbox("Write network events to the log", &g_settings.netLog))
+	bool logging = LoggerEnabled();
+	if (IsLoggingForced())
 	{
-		NetLog::SetEnabled(g_settings.netLog);
-		Settings::SaveBool(kSection, "NetworkLog", g_settings.netLog);
+		UiText::Muted("Logging is forced on in this build.");
+	}
+	else if (ImGui::Checkbox("Write the mod's log", &logging))
+	{
+		SetLogging(logging);
 	}
 
 	if (NetLog::Path()[0] != '\0')
@@ -444,21 +475,8 @@ void NetplayWindow::DrawNetworkLogTab()
 	if (NetLog::Dropped() > 0)
 		UiText::Warn("%u line(s) were dropped because they came faster than the file was written.", NetLog::Dropped());
 
-	bool ggpo = GgpoLogCapture::IsEnabled();
-
-	if (ImGui::Checkbox("Include GGPO's lines", &ggpo))
-	{
-		GgpoLogCapture::SetEnabled(ggpo);
-		g_settings.netLogGgpo = GgpoLogCapture::IsEnabled();
-		Settings::SaveBool(kSection, "CaptureGgpoLog", g_settings.netLogGgpo);
-	}
-
-	UiText::Help("Adds GGPO's messages: syncing, lost packets, disconnects. Only needed for detailed reports. Stops "
-		"at 8 MB.");
-	UiText::Muted("%s", GgpoLogCapture::StatusText());
-
 	if (NetLog::IsOverBudget())
-		UiText::Warn("The network log reached 8 MB, so GGPO's lines have stopped. Other lines carry on.");
+		UiText::Warn("The network log reached the 2 MB limit for this session.");
 
 	ImGui::Separator();
 	ImGui::TextUnformatted("How the mod stays out of the connection");

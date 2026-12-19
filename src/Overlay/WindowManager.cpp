@@ -2,11 +2,14 @@
 
 #include "Core/KeyState.h"
 #include "Core/KeyboardCapture.h"
+#include "Core/PointerRule.h"
 #include "Core/ProcessTuning.h"
+#include "Core/WindowsPointer.h"
 #include "Core/info.h"
 #include "Core/interfaces.h"
 #include "Core/logger.h"
 #include "D3D9/DeviceHooks.h"
+#include "D3D9/GraphicsWrapper.h"
 #include "D3D9/TextureGraveyard.h"
 #include "Game/Menus/ButtonPrompts.h"
 #include "Overlay/Framework/DropRouter.h"
@@ -14,6 +17,7 @@
 #include "Overlay/HotkeyActions.h"
 #include "Overlay/Hud/Toast.h"
 #include "Overlay/NotificationBar.h"
+#include "Stages/StageCamera.h"
 #include "Overlay/OverlayFont.h"
 #include "Game/Menus/TrainingMenu.h"
 #include "Overlay/Native/TrainingMenuItems.h"
@@ -31,8 +35,45 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg
 namespace {
 
 constexpr float kReferenceFontSize = 13.0f;
-constexpr int kCursorSoftware = 1;
-constexpr int kCursorHardware = 2;
+constexpr DWORD kFocusRecheckMs = 250;
+constexpr DWORD kFocusEvidenceMs = 1000;
+constexpr DWORD kRestoreRetryMs = 2000;
+
+DWORD NonZeroTick()
+{
+	const DWORD now = GetTickCount();
+	return now != 0 ? now : 1;
+}
+
+bool IsFocusEvidence(UINT message)
+{
+	switch (message)
+	{
+	case WM_KEYDOWN: case WM_KEYUP:
+	case WM_SYSKEYDOWN: case WM_SYSKEYUP:
+	case WM_CHAR:
+	case WM_SETFOCUS:
+		return true;
+	default:
+		return false;
+	}
+}
+
+bool ButtonIsDown(int virtualKey)
+{
+	return (GetAsyncKeyState(virtualKey) & 0x8000) != 0;
+}
+
+bool ForegroundIsThisProcess()
+{
+	const HWND foreground = GetForegroundWindow();
+	if (foreground == nullptr)
+		return false;
+
+	DWORD processId = 0;
+	GetWindowThreadProcessId(foreground, &processId);
+	return processId == GetCurrentProcessId();
+}
 
 WNDPROC g_originalWndProc = nullptr;
 bool g_unicodeWindow = false;
@@ -95,6 +136,8 @@ LRESULT CallOriginal(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
 
 LRESULT CALLBACK ModWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
 {
+	WindowsPointer::OnWindowMessage();
+
 	bool handled = false;
 	const LRESULT result = WindowManager::GetInstance().HandleWindowMessage(window, message, wParam, lParam, handled);
 
@@ -103,13 +146,9 @@ LRESULT CALLBACK ModWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM 
 
 bool WantsSoftwareCursor()
 {
-	if (g_settings.overlayCursor == kCursorSoftware)
-		return true;
-
-	if (g_settings.overlayCursor == kCursorHardware)
-		return false;
-
-	return DeviceHooks::GetPresentParameters().Windowed == FALSE;
+	const auto mode = static_cast<PointerRule::OverlayPointer>(g_settings.overlayCursor);
+	return PointerRule::DrawsModPointer(mode, DeviceHooks::IsFullscreen(), GraphicsWrapper::IsPresent(),
+		WindowsPointer::IsKept());
 }
 
 }
@@ -137,6 +176,17 @@ void WindowManager::OnDeviceReady(IDirect3DDevice9* device, const D3DPRESENT_PAR
 		return;
 	}
 
+	HWND const currentWindow = DeviceHooks::Window();
+	if (currentWindow != nullptr && currentWindow != m_window)
+	{
+		RemoveWindowProc();
+		m_window = currentWindow;
+		m_windowProcWarned = false;
+		InstallWindowProc(currentWindow);
+		FileDrop::Attach(currentWindow);
+		ProcessTuning::SetWindow(currentWindow);
+	}
+
 	m_deviceObjectsValid = ImGui_ImplDX9_CreateDeviceObjects();
 
 	if (!m_deviceObjectsValid)
@@ -147,6 +197,8 @@ void WindowManager::OnDeviceLost()
 {
 	if (!m_initialized)
 		return;
+
+	StageCamera::SetActive(false);
 
 	ImGui_ImplDX9_InvalidateDeviceObjects();
 	m_deviceObjectsValid = false;
@@ -167,6 +219,7 @@ bool WindowManager::Initialize(HWND window, IDirect3DDevice9* device)
 
 	m_window = window;
 	m_device = device;
+	m_swappedButtons = GetSystemMetrics(SM_SWAPBUTTON) != 0;
 
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
@@ -205,7 +258,8 @@ bool WindowManager::Initialize(HWND window, IDirect3DDevice9* device)
 	FileDrop::Attach(window);
 	ProcessTuning::SetWindow(window);
 
-	m_hasFocus = GetForegroundWindow() == window;
+	m_hasFocus = ForegroundIsThisProcess();
+	m_focusCheckedAt = GetTickCount();
 	m_initialized = true;
 
 	NotificationBar::Add("%s %s loaded. Press %s to open the main window.", MBTL_IM_NAME, MBTL_IM_VERSION,
@@ -219,6 +273,8 @@ void WindowManager::Shutdown()
 {
 	if (!m_initialized)
 		return;
+
+	StageCamera::SetActive(false);
 
 	ProcessTuning::Shutdown();
 	RemoveWindowProc();
@@ -271,6 +327,27 @@ LRESULT WindowManager::HandleWindowMessage(HWND window, UINT message, WPARAM wPa
 	if (!m_initialized)
 		return 0;
 
+	if (StageCamera::IsActive())
+	{
+		if (message == WM_MOUSEWHEEL)
+		{
+			StageCamera::AddWheel(GET_WHEEL_DELTA_WPARAM(wParam));
+			outHandled = true;
+			return 0;
+		}
+		if (message == WM_SETCURSOR)
+		{
+			SetCursor(nullptr);
+			outHandled = true;
+			return TRUE;
+		}
+		if (IsKeyboardMessage(message) || IsMouseMessage(message))
+		{
+			outHandled = true;
+			return 1;
+		}
+	}
+
 	if (FileDrop::Handle(message, wParam))
 	{
 		outHandled = true;
@@ -289,6 +366,12 @@ LRESULT WindowManager::HandleWindowMessage(HWND window, UINT message, WPARAM wPa
 
 	if (!m_interactive)
 		return 0;
+
+	if (m_softwareCursor && message == WM_SETCURSOR)
+	{
+		outHandled = true;
+		return TRUE;
+	}
 
 	const ImGuiIO& io = ImGui::GetIO();
 
@@ -314,21 +397,95 @@ void WindowManager::ObserveFocus(UINT message, WPARAM wParam)
 {
 	if (message == WM_ACTIVATEAPP)
 	{
+		m_focusFromSystem = true;
 		m_hasFocus = wParam != 0;
 
-		if (m_hasFocus)
+		if (!m_hasFocus)
+			m_focusEvidenceAt.store(0, std::memory_order_relaxed);
+		else
 			ProcessTuning::Reassert();
 
 		return;
 	}
 
+	if (message == WM_KILLFOCUS)
+	{
+		m_focusEvidenceAt.store(0, std::memory_order_relaxed);
+		return;
+	}
+
 	if (message == WM_SETFOCUS)
 		ProcessTuning::Reassert();
+
+	if (IsFocusEvidence(message))
+		NoteFocusEvidence();
+}
+
+void WindowManager::NoteFocusEvidence()
+{
+	m_focusEvidenceAt.store(NonZeroTick(), std::memory_order_relaxed);
+
+	if (m_hasFocus)
+		return;
+
+	m_hasFocus = true;
+	LOG("WindowManager: a key reached the game window while the system reported another window in front");
+}
+
+bool WindowManager::FocusEvidenceIsFresh(DWORD now) const
+{
+	const DWORD at = m_focusEvidenceAt.load(std::memory_order_relaxed);
+	return at != 0 && now - at < kFocusEvidenceMs;
+}
+
+bool WindowManager::LooksFocused(DWORD now) const
+{
+	if (FocusEvidenceIsFresh(now))
+		return true;
+
+	if (m_focusFromSystem && m_hasFocus)
+		return true;
+
+	return ForegroundIsThisProcess();
+}
+
+void WindowManager::WatchWindowProc()
+{
+	if (m_window == nullptr)
+		return;
+
+	const LONG_PTR current = g_unicodeWindow ? GetWindowLongPtrW(m_window, GWLP_WNDPROC)
+		: GetWindowLongPtrA(m_window, GWLP_WNDPROC);
+
+	if (current == reinterpret_cast<LONG_PTR>(&ModWindowProc) || m_windowProcWarned)
+		return;
+
+	m_windowProcWarned = true;
+	LOG("WindowManager: the window procedure is now 0x%p instead of the mod's", reinterpret_cast<void*>(current));
+}
+
+void WindowManager::RefreshFocus()
+{
+	const DWORD now = GetTickCount();
+	if (now - m_focusCheckedAt < kFocusRecheckMs)
+		return;
+
+	m_focusCheckedAt = now;
+	WatchWindowProc();
+
+	const bool focused = LooksFocused(now);
+	if (focused == m_hasFocus)
+		return;
+
+	m_hasFocus = focused;
+	LOG("WindowManager: %s", focused ? "the game is in front" : "another program is in front");
 }
 
 void WindowManager::PollInput()
 {
-	if (!m_hasFocus && GetForegroundWindow() != m_window)
+	RefreshFocus();
+
+	if (!m_hasFocus && GetForegroundWindow() != m_window && !ForegroundIsThisProcess())
 	{
 		KeyState::Clear();
 		return;
@@ -341,6 +498,36 @@ void WindowManager::PollInput()
 		return;
 
 	HotkeyActions::Run(*m_container);
+}
+
+void WindowManager::RestoreDeviceObjects()
+{
+	const DWORD now = GetTickCount();
+
+	if (m_deviceObjectsValid || now - m_restoreTriedAt < kRestoreRetryMs)
+		return;
+
+	m_restoreTriedAt = now;
+
+	if (m_device == nullptr || m_device->TestCooperativeLevel() != D3D_OK)
+		return;
+
+	m_deviceObjectsValid = ImGui_ImplDX9_CreateDeviceObjects();
+	LOG("WindowManager: overlay device objects %s", m_deviceObjectsValid ? "restored" : "still could not be created");
+}
+
+bool WindowManager::GameMonitorRect(RECT& outMonitor) const
+{
+	const HMONITOR monitor = MonitorFromWindow(m_window, MONITOR_DEFAULTTONEAREST);
+	if (monitor == nullptr)
+		return false;
+
+	MONITORINFO info = { sizeof(MONITORINFO) };
+	if (GetMonitorInfoA(monitor, &info) == 0)
+		return false;
+
+	outMonitor = info.rcMonitor;
+	return true;
 }
 
 bool WindowManager::GetBackBufferScale(float& outX, float& outY) const
@@ -356,8 +543,14 @@ bool WindowManager::GetBackBufferScale(float& outX, float& outY) const
 	if (!GetClientRect(m_window, &client) || client.right <= 0 || client.bottom <= 0)
 		return false;
 
-	outX = static_cast<float>(present.BackBufferWidth) / static_cast<float>(client.right);
-	outY = static_cast<float>(present.BackBufferHeight) / static_cast<float>(client.bottom);
+	const bool exclusive = present.Windowed == FALSE;
+	RECT monitor = {};
+	if (exclusive && !GameMonitorRect(monitor))
+		return false;
+
+	outX = PointerRule::BackBufferScale(present.BackBufferWidth, client.right, monitor.right - monitor.left, exclusive);
+	outY = PointerRule::BackBufferScale(present.BackBufferHeight, client.bottom, monitor.bottom - monitor.top,
+		exclusive);
 
 	return outX != 1.0f || outY != 1.0f;
 }
@@ -376,32 +569,88 @@ LPARAM WindowManager::ScaleMousePosition(LPARAM lParam) const
 	return MAKELPARAM(static_cast<short>(x), static_cast<short>(y));
 }
 
+bool WindowManager::MonitorMousePosition(POINT cursor, ImVec2& outPosition) const
+{
+	RECT monitor = {};
+	if (!GameMonitorRect(monitor))
+		return false;
+
+	const ImGuiIO& io = ImGui::GetIO();
+	return PointerRule::MapMonitorPoint(cursor, monitor, io.DisplaySize.x, io.DisplaySize.y, outPosition.x,
+		outPosition.y);
+}
+
+bool WindowManager::OverlayMousePosition(float scaleX, float scaleY, ImVec2& outPosition) const
+{
+	POINT cursor = {};
+	if (GetCursorPos(&cursor) == 0)
+		return false;
+
+	POINT client = cursor;
+	RECT bounds = {};
+
+	if (m_window != nullptr && GetClientRect(m_window, &bounds) != 0 && bounds.right > 0 &&
+		bounds.bottom > 0 && ScreenToClient(m_window, &client) != 0 && client.x >= 0 &&
+		client.y >= 0 && client.x < bounds.right && client.y < bounds.bottom)
+	{
+		outPosition.x = client.x * scaleX;
+		outPosition.y = client.y * scaleY;
+		return true;
+	}
+
+	if (!m_softwareCursor || !m_hasFocus || !MonitorMousePosition(cursor, outPosition))
+		return false;
+
+	const ImGuiIO& io = ImGui::GetIO();
+	outPosition.x = ImClamp(outPosition.x, 0.0f, io.DisplaySize.x - 1.0f);
+	outPosition.y = ImClamp(outPosition.y, 0.0f, io.DisplaySize.y - 1.0f);
+	return true;
+}
+
+void WindowManager::FeedOverlayButtons() const
+{
+	if (!m_hasFocus)
+		return;
+
+	ImGuiIO& io = ImGui::GetIO();
+	io.AddMouseButtonEvent(0, ButtonIsDown(m_swappedButtons ? VK_RBUTTON : VK_LBUTTON));
+	io.AddMouseButtonEvent(1, ButtonIsDown(m_swappedButtons ? VK_LBUTTON : VK_RBUTTON));
+	io.AddMouseButtonEvent(2, ButtonIsDown(VK_MBUTTON));
+}
+
+void WindowManager::FeedOverlayMouse(float scaleX, float scaleY)
+{
+	if (!m_interactive)
+		return;
+
+	ImVec2 position = { -1.0f, -1.0f };
+	if (!OverlayMousePosition(scaleX, scaleY, position))
+		return;
+
+	ImGui::GetIO().AddMousePosEvent(position.x, position.y);
+
+	if (m_softwareCursor)
+		FeedOverlayButtons();
+}
+
 void WindowManager::ScaleToBackBuffer()
 {
-	float scaleX = 1.0f;
-	float scaleY = 1.0f;
-
-	if (!GetBackBufferScale(scaleX, scaleY))
+	const D3DPRESENT_PARAMETERS& present = DeviceHooks::GetPresentParameters();
+	if (present.BackBufferWidth == 0 || present.BackBufferHeight == 0)
 	{
 		ApplyScale(g_settings.uiScale);
 		return;
 	}
 
 	ImGuiIO& io = ImGui::GetIO();
-	const D3DPRESENT_PARAMETERS& present = DeviceHooks::GetPresentParameters();
-
-	RECT client = {};
-	POINT cursor = {};
-
-	if (GetClientRect(m_window, &client) && GetCursorPos(&cursor) && ScreenToClient(m_window, &cursor) &&
-		cursor.x >= 0 && cursor.y >= 0 && cursor.x < client.right && cursor.y < client.bottom)
-	{
-		io.AddMousePosEvent(cursor.x * scaleX, cursor.y * scaleY);
-	}
-
 	io.DisplaySize.x = static_cast<float>(present.BackBufferWidth);
 	io.DisplaySize.y = static_cast<float>(present.BackBufferHeight);
 
+	float scaleX = 1.0f;
+	float scaleY = 1.0f;
+
+	GetBackBufferScale(scaleX, scaleY);
+	FeedOverlayMouse(scaleX, scaleY);
 	ApplyScale(g_settings.uiScale * scaleX);
 }
 
@@ -425,13 +674,30 @@ void WindowManager::ApplyScale(float scale)
 
 void WindowManager::Render()
 {
-	if (!m_initialized || !m_deviceObjectsValid || IsIconic(m_window))
+	if (!m_initialized)
 	{
 		KeyboardCapture::ReleaseAll();
 		return;
 	}
 
 	PollInput();
+
+	if (IsIconic(m_window))
+	{
+		KeyboardCapture::ReleaseAll();
+		return;
+	}
+
+	if (!m_deviceObjectsValid)
+	{
+		RestoreDeviceObjects();
+		if (!m_deviceObjectsValid)
+		{
+			KeyboardCapture::ReleaseAll();
+			return;
+		}
+	}
+
 	AnnounceUpdate();
 
 	const bool horizontalTraining = TrainingMenu::ShouldDrawHorizontalOverlay();
@@ -439,7 +705,10 @@ void WindowManager::Render()
 	m_interactive = m_container->AnyInteractiveWindowOpen();
 
 	if (!m_interactive)
+	{
+		m_softwareCursor = false;
 		KeyboardCapture::ReleaseAll();
+	}
 
 	PlayerControl::Update();
 	TrainingMenuItems::OnFrame();
@@ -449,7 +718,8 @@ void WindowManager::Render()
 	if (!m_overlayActive && !NotificationBar::HasPending() && !Toast::IsShowing() && !horizontalTraining)
 		return;
 
-	ImGui::GetIO().MouseDrawCursor = m_interactive && WantsSoftwareCursor();
+	m_softwareCursor = m_interactive && WantsSoftwareCursor();
+	ImGui::GetIO().MouseDrawCursor = m_softwareCursor;
 
 	ImGui_ImplDX9_NewFrame();
 	ImGui_ImplWin32_NewFrame();
@@ -494,7 +764,7 @@ void WindowManager::OpenUpdateNotifier()
 
 void WindowManager::AnnounceUpdate()
 {
-	if (m_updateAnnounced || !UpdateCheck::HasNewer())
+	if (m_updateAnnounced || g_settings.streamerMode || !UpdateCheck::HasNewer())
 		return;
 
 	m_updateAnnounced = true;

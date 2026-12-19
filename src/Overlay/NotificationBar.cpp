@@ -33,7 +33,7 @@ void Measure(const std::string& text)
 
 void NotificationBar::Add(const char* format, ...)
 {
-	if (format == nullptr || !g_settings.notifications)
+	if (format == nullptr || !g_settings.notifications || g_settings.streamerMode)
 		return;
 
 	va_list args;
@@ -62,12 +62,18 @@ void NotificationBar::Clear()
 
 bool NotificationBar::HasPending()
 {
+	if (g_settings.streamerMode)
+		return false;
+
 	std::lock_guard<std::mutex> lock(g_mutex);
 	return !g_pending.empty();
 }
 
 void NotificationBar::Draw()
 {
+	if (g_settings.streamerMode)
+		return;
+
 	std::string text;
 	{
 		std::lock_guard<std::mutex> lock(g_mutex);

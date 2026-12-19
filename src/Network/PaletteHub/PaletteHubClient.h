@@ -24,6 +24,8 @@ public:
 		PaletteHubProtocol::Error& outError) const;
 	bool Update(const std::string& token, const std::string& id, const PaletteHubProtocol::Upload& upload,
 		PaletteHubProtocol::Item& out, PaletteHubProtocol::Error& outError) const;
+	bool UpdateCredit(const std::string& token, const std::string& id, const std::string& credit,
+		PaletteHubProtocol::Item& out, PaletteHubProtocol::Error& outError) const;
 	bool CountDownload(const std::string& token, const std::string& id, uint64_t& outDownloads,
 		PaletteHubProtocol::Error& outError) const;
 	bool Remove(const std::string& token, const std::string& id, PaletteHubProtocol::Error& outError) const;

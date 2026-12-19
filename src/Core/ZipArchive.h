@@ -89,5 +89,6 @@ namespace ZipArchive
 	bool Extract(const std::string& path, const std::string& intoFolder, int& outFiles,
 		char* status, int statusSize, Progress* progress = nullptr);
 
+	bool IsSafePath(const std::string& name);
 	bool MakeFolders(const std::string& path);
 }

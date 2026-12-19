@@ -1,5 +1,7 @@
 #include "Stages/StageCardArt.h"
 
+#include "Addons/AddonManager.h"
+#include "Core/info.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
 
@@ -50,6 +52,51 @@ std::string Ascii(const std::string& name)
 	return last == std::string::npos ? std::string() : out.substr(0, last + 1);
 }
 
+bool FileExists(const std::string& path)
+{
+	const DWORD attributes = GetFileAttributesA(path.c_str());
+	return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
+}
+
+std::string RelativeDiskPath(const std::string& path)
+{
+	std::string out = path;
+
+	for (char& c : out)
+	{
+		if (c == '/')
+			c = '\\';
+	}
+
+	return out;
+}
+
+bool FindOnDisk(const std::string& relative, std::string& outPath)
+{
+	const std::string diskRelative = RelativeDiskPath(relative);
+	const std::string assetPath = GetModAssetPath("Cards\\" + diskRelative);
+
+	if (FileExists(assetPath))
+	{
+		outPath = assetPath;
+		return true;
+	}
+
+	for (const std::string& addonFolder : AddonManager::EnabledFolders())
+	{
+		const std::string candidate = addonFolder + "\\Cards\\" + diskRelative;
+
+		if (FileExists(candidate))
+		{
+			outPath = candidate;
+			return true;
+		}
+	}
+
+	return false;
+}
+
+#if MBTL_IM_HAS_EMBEDS
 std::string ResourceName(const std::string& path)
 {
 	std::string out;
@@ -79,6 +126,7 @@ bool Embedded(const std::string& path, const uint8_t*& outData, DWORD& outSize)
 
 	return outData != nullptr && outSize != 0;
 }
+#endif
 
 int CopyFrom(const std::string& prefix, const std::string& target)
 {
@@ -86,15 +134,26 @@ int CopyFrom(const std::string& prefix, const std::string& target)
 
 	for (const char* picture : kPictures)
 	{
+		const std::string path = target + "\\" + picture;
+
+		if (GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES)
+			continue;
+
+		std::string source;
+
+		if (FindOnDisk(prefix + picture, source))
+		{
+			copied += CopyFileA(source.c_str(), path.c_str(), FALSE) != FALSE ? 1 : 0;
+			continue;
+		}
+
+#if MBTL_IM_HAS_EMBEDS
 		const uint8_t* data = nullptr;
 		DWORD size = 0;
 
-		const std::string path = target + "\\" + picture;
-
-		if (GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES || !Embedded(prefix + picture, data, size))
-			continue;
-
-		copied += WriteWholeFile(path, data, size) ? 1 : 0;
+		if (Embedded(prefix + picture, data, size))
+			copied += WriteWholeFile(path, data, size) ? 1 : 0;
+#endif
 	}
 
 	return copied;

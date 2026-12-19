@@ -5,11 +5,16 @@
 #include "Core/info.h"
 #include "Core/interfaces.h"
 #include "Core/keycodes.h"
+#include "Core/logger.h"
 #include "Game/ColourSlots.h"
 #include "Game/HiddenCharacters.h"
 #include "Game/Menus/ButtonPrompts.h"
+#include "Game/Menus/ExtendedColours.h"
 #include "Game/Menus/TrainingPageOrder.h"
 #include "Game/ScreenShake.h"
+#include "Overlay/Hud/Toast.h"
+#include "Overlay/NotificationBar.h"
+#include "Overlay/StageCameraBinds.h"
 #include "Overlay/UiScale.h"
 #include "Overlay/UiText.h"
 #include "Overlay/WindowManager.h"
@@ -82,6 +87,7 @@ void ConfigPanel::CancelCapture()
 {
 	m_capture = -1;
 	KeyboardCapture::SetKeyCaptureActive(false);
+	StageCameraBinds::CancelCapture();
 }
 
 void ConfigPanel::DrawGeneralTab()
@@ -94,11 +100,13 @@ void ConfigPanel::DrawGeneralTab()
 
 	ImGui::SeparatorText("Logging");
 
-	SaveBoolOnChange("Log every file loaded from mods", g_settings.logServedFiles, "ModFiles", "LogServedFiles");
-	SaveBoolOnChange("Log files the game looked for in mod folders but did not find", g_settings.logMissingFiles,
-		"ModFiles", "LogMissingFiles");
+	bool logging = LoggerEnabled();
+	if (IsLoggingForced())
+		UiText::Muted("Logging is forced on in this build.");
+	else if (ImGui::Checkbox("Write the mod's log", &logging))
+		SetLogging(logging);
 
-	UiText::Muted("Changes are saved to %s right away.", Settings::IniPath().c_str());
+	UiText::Muted("Changes are saved to MBTL-IM\\Config right away.");
 }
 
 void ConfigPanel::DrawMenusTab()
@@ -147,6 +155,36 @@ void ConfigPanel::DrawOverlayOptions()
 {
 	ImGui::SeparatorText("Overlay");
 
+	if (ImGui::Checkbox("Streamer mode", &g_settings.streamerMode))
+	{
+		Settings::SaveBool(kOverlay, "StreamerMode", g_settings.streamerMode);
+		if (g_settings.streamerMode)
+		{
+			NotificationBar::Clear();
+			Toast::Clear();
+		}
+	}
+
+	if (ImGui::IsItemHovered())
+	{
+		ImGui::SetTooltip("Hides all mod and add-on visuals on screen (GekkoNet status, toasts, top bar, "
+			"update popups, HUD overlays) and disables custom music, stages, colours, and mod files while "
+			"keeping netcode active. Press %s 4 times quickly to open this window while on.",
+			KeyBinds::Format(g_settings.toggleOverlayKey).c_str());
+	}
+
+	if (g_settings.streamerMode)
+	{
+		UiText::Muted("Press %s 4 times quickly to open this window while Streamer mode is on.",
+			KeyBinds::Format(g_settings.toggleOverlayKey).c_str());
+	}
+
+	if (g_settings.streamerMode != Settings::IsStreamerModeFrozen())
+	{
+		UiText::Warn("Restart the game to finish hiding or restoring in-game menu tabs, custom music, stages, "
+			"colours, and mods.");
+	}
+
 	SaveBoolOnChange("Keep hitboxes visible when the game is paused", g_settings.drawWhilePaused, kOverlay,
 		"DrawWhileGamePaused");
 	SaveBoolOnChange("Show notifications", g_settings.notifications, kOverlay, "Notifications");
@@ -169,8 +207,13 @@ void ConfigPanel::DrawOverlayOptions()
 		Settings::SaveInt(kOverlay, "Cursor", g_settings.overlayCursor);
 
 	if (ImGui::IsItemHovered())
-		ImGui::SetTooltip("Automatic: the overlay draws its own cursor in exclusive fullscreen, where Windows "
-			"hides it.");
+		ImGui::SetTooltip("Automatic: uses the Windows cursor when kept visible, or draws the overlay's own cursor "
+			"in fullscreen and under graphics wrappers.");
+
+	SaveBoolOnChange("Keep the Windows cursor visible", g_settings.keepWindowsPointer, kOverlay, "KeepWindowsPointer");
+
+	if (ImGui::IsItemHovered())
+		ImGui::SetTooltip("Stops the game from hiding the Windows mouse cursor in fullscreen. Takes effect on restart.");
 }
 
 void ConfigPanel::DrawMenuOptions()
@@ -317,10 +360,26 @@ void ConfigPanel::DrawRosterOptions()
 	DrawColourSlotOptions();
 }
 
+void ConfigPanel::DrawExtendedColourOptions()
+{
+	ImGui::BeginDisabled(!ExtendedColours::IsAvailable());
+	SaveBoolOnChange("EX colours in character select", g_settings.paletteExtendedSlots, "Palette", "ExtendedSlots");
+	ImGui::EndDisabled();
+
+	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+		ImGui::SetTooltip("%s", "Your saved palettes come after the game's last colour as EX01, EX02 and so on, in the "
+			"order of the palette library. The match starts with the colour you pick. Online, players without the "
+			"mod see Color 1.");
+
+	if (!ExtendedColours::IsAvailable())
+		UiText::Warn("%s", "EX colours are not supported on this game version.");
+}
+
 void ConfigPanel::DrawColourSlotOptions()
 {
 	ImGui::SeparatorText("Colours");
 
+	DrawExtendedColourOptions();
 	SaveBoolOnChange("Unlock unused colour slots", g_settings.unlockColourSlots, "Roster", "UnlockColourSlots");
 
 	if (ImGui::IsItemHovered())
@@ -359,8 +418,13 @@ void ConfigPanel::DrawKeybindsTab()
 		ImGui::EndTable();
 	}
 
+	ImGui::Spacing();
+	ImGui::SeparatorText("Camera mode");
+	StageCameraBinds::Draw();
+	ImGui::Spacing();
+
 	ImGui::TextDisabled("%s", m_capture >= 0 ? "Press the key you want, or Escape to cancel."
-		: "Changes are saved to MBTL_IM.ini right away.");
+		: "Changes are saved to MBTL-IM\\Config\\Keybinds.ini right away.");
 
 	DrawConflicts();
 }

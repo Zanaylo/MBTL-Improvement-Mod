@@ -26,6 +26,9 @@ struct ReplayAddresses
 	uint32_t roundStride = 0;
 	uint32_t streamsOffset = 0;
 	uintptr_t padButtons = 0;
+	uintptr_t padResetButtons = 0;
+	uintptr_t keyResetBinds = 0;
+	uintptr_t keyState = 0;
 };
 
 namespace ReplayMap

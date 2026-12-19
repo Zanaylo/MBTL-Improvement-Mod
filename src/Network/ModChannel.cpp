@@ -9,9 +9,9 @@
 namespace {
 
 constexpr int kMaxRoutes = 8;
-constexpr int kOutboxSlots = 8;
-constexpr int kInboxSlots = 8;
-constexpr int kSendsPerFlush = 4;
+constexpr int kOutboxSlots = 16;
+constexpr int kInboxSlots = 32;
+constexpr int kSendsPerFlush = 8;
 constexpr int kReadsPerReceive = 32;
 constexpr int kLabelBytes = 24;
 
@@ -262,6 +262,11 @@ bool ModChannel::ProbePeer(const void* data, int size, DWORD ttlMs, const char* 
 }
 
 bool ModChannel::SendTo(uint64_t to, const void* data, int size, DWORD ttlMs, const char* label)
+{
+	return Enqueue(false, false, to, data, size, ttlMs, label);
+}
+
+bool ModChannel::SendDirectTo(uint64_t to, const void* data, int size, DWORD ttlMs, const char* label)
 {
 	return Enqueue(false, false, to, data, size, ttlMs, label);
 }

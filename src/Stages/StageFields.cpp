@@ -39,7 +39,7 @@ struct Field
 
 constexpr Field kFields[] = {
 	{ "Scale", 0x6C, 3, true, 0.0f, 1000.0f },
-	{ "Position", 0x78, 3, true, -1000.0f, 1000.0f },
+	{ "Position", 0x78, 3, true, -100000.0f, 100000.0f },
 	{ "FOV", 0x84, 1, true, 1.0f, 150.0f },
 	{ "VanishingPoint", 0x88, 1, true, -2.0f, 2.0f },
 	{ "ViewRotationX", 0x8C, 1, true, -90.0f, 90.0f },

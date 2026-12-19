@@ -21,6 +21,7 @@ private:
 	void DrawStepOptions();
 	void DrawRosterOptions();
 	void DrawColourSlotOptions();
+	void DrawExtendedColourOptions();
 	void DrawKeybindsTab();
 	void DrawFunctionRow();
 	void DrawBindRow(Hotkeys::Action action);

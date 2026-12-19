@@ -1,12 +1,15 @@
 #include "D3D9/D3D9Hooks.h"
 
 #include "Core/logger.h"
+#include "Core/utils.h"
 #include "D3D9/D3D9Proxy.h"
 #include "D3D9/DeviceHooks.h"
 #include "D3D9/Direct3D12/Direct3D12.h"
 #include "D3D9/Direct3D12/Presenter.h"
 #include "D3D9/PresentTuning.h"
 #include "Hooks/HookManager.h"
+
+#include <intrin.h>
 
 #include <cstring>
 
@@ -24,9 +27,30 @@ Direct3DCreate9Ex_t oDirect3DCreate9Ex = nullptr;
 CreateDevice_t oCreateDevice = nullptr;
 bool g_createDeviceHooked = false;
 
+bool IsTinyProbeRequest(const D3DPRESENT_PARAMETERS* parameters)
+{
+	return parameters != nullptr &&
+		parameters->BackBufferWidth > 0 && parameters->BackBufferWidth < 320 &&
+		parameters->BackBufferHeight > 0 && parameters->BackBufferHeight < 240;
+}
+
 HRESULT STDMETHODCALLTYPE HookedCreateDevice(IDirect3D9* self, UINT adapter, D3DDEVTYPE type, HWND focus,
 	DWORD behavior, D3DPRESENT_PARAMETERS* parameters, IDirect3DDevice9** device)
 {
+	if (DeviceHooks::IsInstalled() ||
+		(!IsInGameModule(reinterpret_cast<uintptr_t>(_ReturnAddress())) && IsTinyProbeRequest(parameters)))
+	{
+		const HRESULT secondary = oCreateDevice(self, adapter, type, focus, behavior, parameters, device);
+		LOG("CreateDevice: secondary device left untouched (0x%08lX, device=0x%p, focus=0x%p, %ux%u, tracking=0x%p)",
+			static_cast<unsigned long>(secondary),
+			device != nullptr ? static_cast<void*>(*device) : nullptr,
+			static_cast<void*>(focus),
+			parameters != nullptr ? parameters->BackBufferWidth : 0,
+			parameters != nullptr ? parameters->BackBufferHeight : 0,
+			static_cast<void*>(DeviceHooks::Device()));
+		return secondary;
+	}
+
 	if (parameters == nullptr)
 		return oCreateDevice(self, adapter, type, focus, behavior, parameters, device);
 
@@ -46,6 +70,14 @@ HRESULT STDMETHODCALLTYPE HookedCreateDevice(IDirect3D9* self, UINT adapter, D3D
 		result = oCreateDevice(self, adapter, type, focus, behavior, parameters, device);
 	}
 
+	if (FAILED(result) && parameters->MultiSampleType != D3DMULTISAMPLE_NONE)
+	{
+		parameters->MultiSampleType = D3DMULTISAMPLE_NONE;
+		parameters->MultiSampleQuality = 0;
+		result = oCreateDevice(self, adapter, type, focus, behavior, parameters, device);
+		LOG("CreateDevice without back buffer multisampling: 0x%08lX", static_cast<unsigned long>(result));
+	}
+
 	if (FAILED(result) || device == nullptr || *device == nullptr)
 	{
 		LOG("CreateDevice failed: 0x%08lX", static_cast<unsigned long>(result));
@@ -55,6 +87,7 @@ HRESULT STDMETHODCALLTYPE HookedCreateDevice(IDirect3D9* self, UINT adapter, D3D
 	LOG("CreateDevice: %ux%u windowed=%d format=%d focus=0x%p", parameters->BackBufferWidth,
 		parameters->BackBufferHeight, parameters->Windowed, parameters->BackBufferFormat, static_cast<void*>(focus));
 
+	DeviceHooks::SetGameFullscreen(!asked.Windowed);
 	DeviceHooks::Install(*device, *parameters, focus);
 
 	if (!asked.Windowed)

@@ -10,5 +10,6 @@ namespace SceneWatch
 
 	uint32_t Current();
 	uint32_t First();
+	uint32_t LastHub();
 	uint32_t Changes();
 }

@@ -26,13 +26,6 @@ protected:
 	void OnClosed() override;
 
 private:
-	enum class Order
-	{
-		OldestFirst,
-		NewestFirst,
-		ByName,
-	};
-
 	static constexpr int kSeats = PaletteOwner::kSeats;
 
 	void StartScan();
@@ -99,7 +92,6 @@ private:
 	int m_previewSub = 0;
 	bool m_previewPartner = false;
 	bool m_showPartner = false;
-	Order m_order = Order::OldestFirst;
 
 	int m_activeChara = -1;
 	const PaletteCatalog::Character* m_selectedCharacter = nullptr;

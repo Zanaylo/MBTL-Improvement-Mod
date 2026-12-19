@@ -24,6 +24,11 @@ void ToastQueue::Update(float seconds)
 		[](const Toast& toast) { return toast.age >= kShowSeconds; }), m_toasts.begin() + shown);
 }
 
+void ToastQueue::Clear()
+{
+	m_toasts.clear();
+}
+
 int ToastQueue::Take(Shown* out, int capacity) const
 {
 	const int count = (std::min)(ShownCount(), capacity);

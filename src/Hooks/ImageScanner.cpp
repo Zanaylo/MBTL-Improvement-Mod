@@ -408,8 +408,22 @@ uint8_t* AddressIn(uint32_t value)
 	return ImageScanner::InCode(address, 1) ? address : nullptr;
 }
 
+bool IsCodeRelocSite(const uint8_t* at)
+{
+	return g_codeRelocs.empty() ||
+		std::binary_search(g_codeRelocs.begin(), g_codeRelocs.end(), const_cast<uint8_t*>(at));
+}
+
+uint8_t* RelocatedCodeAt(const uint8_t* site)
+{
+	return IsCodeRelocSite(site) ? AddressIn(ImageScanner::ReadDword(site)) : nullptr;
+}
+
+// Relocated native pointers can contain opcode bytes such as 0x68 (e.g. MBTL.exe at 0x280000 -> 0x0068xxxx).
 uint8_t* NativeBefore(const uint8_t* push)
 {
+	EnsureRelocIndex();
+
 	for (size_t i = 1; i <= kNativeWindow; ++i)
 	{
 		const uint8_t* const at = push - i;
@@ -417,12 +431,20 @@ uint8_t* NativeBefore(const uint8_t* push)
 		if (!Inside(g_code, at, kStoreFarLength))
 			return nullptr;
 
+		if (IsRelocByte(at))
+			continue;
+
+		uint8_t* target = nullptr;
+
 		if (at[0] == kPushImm)
-			return AddressIn(ImageScanner::ReadDword(at + 1));
-		if (at[0] == kStoreLocal && at[1] == kStoreNearModRm)
-			return AddressIn(ImageScanner::ReadDword(at + kStoreNearValueAt));
-		if (at[0] == kStoreLocal && at[1] == kStoreFarModRm)
-			return AddressIn(ImageScanner::ReadDword(at + kStoreFarValueAt));
+			target = RelocatedCodeAt(at + 1);
+		else if (at[0] == kStoreLocal && !IsRelocByte(at + 1) && at[1] == kStoreNearModRm)
+			target = RelocatedCodeAt(at + kStoreNearValueAt);
+		else if (at[0] == kStoreLocal && !IsRelocByte(at + 1) && at[1] == kStoreFarModRm)
+			target = RelocatedCodeAt(at + kStoreFarValueAt);
+
+		if (target != nullptr)
+			return target;
 	}
 
 	return nullptr;
@@ -514,6 +536,12 @@ bool ImageScanner::InData(uintptr_t address)
 
 	const uintptr_t limit = reinterpret_cast<uintptr_t>(g_base) + nt->OptionalHeader.SizeOfImage;
 	return address >= reinterpret_cast<uintptr_t>(g_data.begin) && address < limit;
+}
+
+bool ImageScanner::IsRelocated(const uint8_t* address)
+{
+	EnsureRelocIndex();
+	return IsRelocByte(address);
 }
 
 uint32_t ImageScanner::ReadDword(const uint8_t* address)
@@ -631,13 +659,18 @@ std::vector<uint8_t*> ImageScanner::CallTargets(const uint8_t* function)
 
 std::vector<uint8_t*> ImageScanner::CallsCleanedBy(const uint8_t* function, const uint8_t* cleanup, size_t count)
 {
+	EnsureRelocIndex();
+
 	std::vector<uint8_t*> targets;
 	const size_t length = FunctionLength(function);
 
 	for (size_t i = 0; i + kCallLength + count <= length; ++i)
 	{
-		if (function[i] != kCall || std::memcmp(function + i + kCallLength, cleanup, count) != 0)
+		if (function[i] != kCall || OverlapsReloc(function + i, kCallLength) ||
+			std::memcmp(function + i + kCallLength, cleanup, count) != 0)
+		{
 			continue;
+		}
 
 		uint8_t* const target = CallTargetAt(function + i);
 

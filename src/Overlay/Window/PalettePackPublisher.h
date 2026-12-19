@@ -43,6 +43,7 @@ private:
 		std::string path;
 		std::string creator;
 		bool paired = false;
+		std::string twinPath;
 	};
 
 	using Job = PaletteHubJob<Outcome>;

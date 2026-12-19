@@ -1,5 +1,6 @@
 #include "Overlay/Hud/ReplayTimelineHud.h"
 
+#include "Core/interfaces.h"
 #include "Overlay/Hud/HudCanvas.h"
 #include "Replay/ReplayTakeover.h"
 #include "Replay/ReplayTimelineWatch.h"
@@ -50,7 +51,7 @@ void DrawTimeline(const HudCanvas& canvas, const ReplayTimeline& timeline, int f
 
 void Render(IDirect3DDevice9* device)
 {
-	if (!ReplayTimelineWatch::IsShown() || ReplayTakeover::Session().IsRunning())
+	if (g_settings.streamerMode || !ReplayTimelineWatch::IsShown() || ReplayTakeover::Session().IsRunning())
 		return;
 
 	const HudCanvas canvas(device);

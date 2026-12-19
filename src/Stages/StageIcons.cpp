@@ -1,6 +1,8 @@
 #include "Stages/StageIcons.h"
 
+#include "Addons/AddonManager.h"
 #include "Core/Settings.h"
+#include "Core/info.h"
 #include "Core/interfaces.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
@@ -45,6 +47,7 @@ struct Pack
 {
 	bool read = false;
 	uint32_t stamp = 0;
+	std::vector<uint8_t> owned;
 	std::map<std::string, Card> cards;
 };
 
@@ -97,6 +100,22 @@ bool Written(const std::string& path, FILETIME& out)
 	return true;
 }
 
+bool DiskPack(std::vector<uint8_t>& out)
+{
+	if (ReadWholeFile(GetModAssetPath("StageIcons\\stage-icons.pack"), out, kHeader))
+		return true;
+
+	for (const std::string& addonFolder : AddonManager::EnabledFolders())
+	{
+		if (ReadWholeFile(addonFolder + "\\StageIcons\\stage-icons.pack", out, kHeader))
+			return true;
+	}
+
+	out.clear();
+	return false;
+}
+
+#if MBTL_IM_HAS_EMBEDS
 bool Resource(const uint8_t*& data, size_t& size)
 {
 	const HMODULE module = GetModModuleHandle();
@@ -110,6 +129,7 @@ bool Resource(const uint8_t*& data, size_t& size)
 	size = SizeofResource(module, found);
 	return data != nullptr && size >= kHeader;
 }
+#endif
 
 void ReadIndex(const uint8_t* data, size_t size)
 {
@@ -145,9 +165,29 @@ const Pack& Bundle()
 	const uint8_t* data = nullptr;
 	size_t size = 0;
 
-	if (!Resource(data, size) || std::memcmp(data, kMagic, sizeof(kMagic)) != 0 || Dword(data + kVersionAt) != kVersion)
+	if (DiskPack(g_pack.owned))
+	{
+		data = g_pack.owned.data();
+		size = g_pack.owned.size();
+	}
+#if MBTL_IM_HAS_EMBEDS
+	else if (!Resource(data, size))
 	{
 		LOG("StageIcons: the mod carries no stage card pack");
+		return g_pack;
+	}
+#else
+	else
+	{
+		LOG("StageIcons: the mod carries no stage card pack");
+		return g_pack;
+	}
+#endif
+
+	if (std::memcmp(data, kMagic, sizeof(kMagic)) != 0 || Dword(data + kVersionAt) != kVersion)
+	{
+		LOG("StageIcons: the mod carries no stage card pack");
+		g_pack.owned.clear();
 		return g_pack;
 	}
 

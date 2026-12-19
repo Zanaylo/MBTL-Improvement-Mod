@@ -386,6 +386,8 @@ bool Start(HWND window, const D3D12_RESOURCE_DESC& source)
 		return false;
 	}
 
+	SetThreadPriority(g_thread, THREAD_PRIORITY_ABOVE_NORMAL);
+
 	g_running = true;
 
 	char text[160] = {};

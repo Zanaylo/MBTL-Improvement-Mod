@@ -42,6 +42,7 @@ int g_pendingSide = 0;
 uint32_t g_scene = 0;
 bool g_available = false;
 bool g_loggedFirstInput = false;
+bool g_resetKeyWasDown = false;
 volatile uint8_t g_roundsHeld = 0;
 const char* g_status = "not set up yet";
 
@@ -61,8 +62,21 @@ void End(const char* reason)
 	LOG("ReplayTakeover: ended, %s (%u player frame(s), %u round over(s))", reason, g_stats.playerFrames,
 		g_stats.roundOvers);
 	g_pending = TakeoverAction::None;
+	g_resetKeyWasDown = false;
 	g_session.Abort();
 	FollowSession();
+}
+
+bool PollTrainingReset(bool paused)
+{
+	const bool keyDown = TakeoverPads::ResetKeyDown(g_stats.pad);
+	const bool keyEdge = keyDown && !g_resetKeyWasDown;
+	g_resetKeyWasDown = keyDown;
+
+	if (paused)
+		return false;
+
+	return keyEdge || TakeoverPads::ResetButtonPressed(g_stats.pad);
 }
 
 bool LoadSnapshot()
@@ -96,6 +110,7 @@ void Start(void* seek)
 	g_stats.seekSteps = seekSteps;
 	g_stats.snapshotFrame = g_snapshot.Frame();
 	g_scene = CurrentScene();
+	g_resetKeyWasDown = TakeoverPads::ResetKeyDown(pad);
 	FollowSession();
 
 	LOG("ReplayTakeover: %dP taken at replay frame %d, %d stream(s), pad %d (slots were %d / %d), scene %u",
@@ -158,14 +173,21 @@ void __fastcall HookedSeekStep(void* seek, void*)
 	if ((!waiting && !g_session.IsRunning()) || !ReplayPlayback::IsPlaying())
 	{
 		g_pending = TakeoverAction::None;
+		g_resetKeyWasDown = false;
 		ReplayTransport::RunSeekStep(seek, oSeekStep);
 		return;
 	}
 
-	if (ReplayPlayback::IsPaused())
+	const bool paused = ReplayPlayback::IsPaused();
+	const bool resetPressed = PollTrainingReset(paused);
+
+	if (paused)
 		return;
 
-	if (waiting)
+	if (!waiting && g_session.IsRunning() && resetPressed)
+		g_pending = TakeoverAction::Restart;
+
+	if (g_pending != TakeoverAction::None)
 		RunPending(seek);
 	else if (g_session.IsStandby())
 		TickStandby();

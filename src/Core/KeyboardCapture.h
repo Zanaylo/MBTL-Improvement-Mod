@@ -8,6 +8,7 @@ namespace KeyboardCapture
 	void DecayKeyCapture();
 
 	void ReleaseAll();
+	void SetCameraMode(bool active);
 
 	bool IsKeyCaptureActive();
 	bool OwnsKeyboard();

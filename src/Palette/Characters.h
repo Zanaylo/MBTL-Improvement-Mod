@@ -9,5 +9,7 @@ namespace Characters
 
 	int PartnerOf(int chara);
 	int MainOf(int chara);
+	int TwinOf(int chara);
+	int MemberOf(int picked, int member);
 	bool InLibrary(int chara);
 }

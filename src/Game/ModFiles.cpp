@@ -26,7 +26,7 @@ using ReaderLoad_t = int(__fastcall*)(void*, void*, int, int, int);
 using FileExists_t = int(__fastcall*)(const char*);
 
 constexpr DWORD kSettleMs = 500;
-constexpr int kWatchedFolders = 2;
+constexpr int kWatchedFolders = 3;
 constexpr uint64_t kVersionMix = 0x100000001B3ull;
 constexpr const char* kComposedSuffix = "|composed";
 
@@ -58,7 +58,7 @@ volatile long g_served = 0;
 volatile long g_own = 0;
 char g_status[160] = "not started";
 
-HANDLE g_watch[kWatchedFolders] = { INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE };
+HANDLE g_watch[kWatchedFolders] = { INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE };
 DWORD g_stirredAt = 0;
 bool g_stirred = false;
 bool g_packsStirred = false;
@@ -351,7 +351,7 @@ bool Stirred()
 			continue;
 
 		FindNextChangeNotification(g_watch[i]);
-		g_packsStirred = g_packsStirred || i == 1;
+		g_packsStirred = g_packsStirred || i > 0;
 		stirred = true;
 	}
 
@@ -382,6 +382,8 @@ bool ModFiles::Initialize()
 
 	Watch(0, g_root);
 	Watch(1, ModPacks::Root());
+	if (GetFileAttributesA(ModPacks::GameModsRoot().c_str()) != INVALID_FILE_ATTRIBUTES)
+		Watch(2, ModPacks::GameModsRoot());
 
 	g_fromMemory = reinterpret_cast<ReaderFromMemory_t>(functions.readerFromMemory);
 	g_load = reinterpret_cast<ReaderLoad_t>(functions.readerLoad);
@@ -443,13 +445,29 @@ void ModFiles::Rescan()
 
 void ModFiles::OnFrame()
 {
+	if (ModPacks::AdoptScan())
+	{
+		Rebuild();
+		LOG("ModFiles: %s", g_status);
+	}
+
 	if (Stirred())
 		return;
 
 	if (!g_stirred || GetTickCount() - g_stirredAt < kSettleMs)
 		return;
 
-	LOG("ModFiles: a mod folder changed");
+	g_stirred = false;
+
+	if (g_packsStirred)
+	{
+		g_packsStirred = false;
+		LOG("ModFiles: a mod folder changed");
+		ModPacks::RequestScan();
+		return;
+	}
+
+	LOG("ModFiles: your mods folder changed");
 	Rescan();
 }
 

@@ -129,6 +129,17 @@ bool PaletteHubClient::Update(const std::string& token, const std::string& id, c
 	return PaletteHubProtocol::ParseItem(answer, out) || BadAnswer(outError);
 }
 
+bool PaletteHubClient::UpdateCredit(const std::string& token, const std::string& id, const std::string& credit,
+	PaletteHubProtocol::Item& out, PaletteHubProtocol::Error& outError) const
+{
+	std::string answer;
+
+	if (!Call("PUT", PaletteHubProtocol::CreditPath(id), token, PaletteHubProtocol::CreditBody(credit), answer, outError))
+		return false;
+
+	return PaletteHubProtocol::ParseItem(answer, out) || BadAnswer(outError);
+}
+
 bool PaletteHubClient::CountDownload(const std::string& token, const std::string& id, uint64_t& outDownloads,
 	PaletteHubProtocol::Error& outError) const
 {

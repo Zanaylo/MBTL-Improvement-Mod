@@ -4,4 +4,5 @@
   </Configurations>
   <Project Path="MBTL_IM.vcxproj" Id="3d7a2c51-8e4b-4f19-b6a0-5c2e9d1f7a84" />
   <Project Path="MBTLIMUpdater.vcxproj" Id="6a1d9c3e-4b7f-4e25-8d90-2f6c1b8e5a37" />
+  <Project Path="MBTLModLoader.vcxproj" Id="9a2e5c41-7b1d-4e83-a904-3f6c8d12e5b1" />
 </Solution>

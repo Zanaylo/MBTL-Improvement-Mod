@@ -23,6 +23,7 @@ namespace ImageScanner
 
 	bool InCode(const uint8_t* address, size_t length);
 	bool InData(uintptr_t address);
+	bool IsRelocated(const uint8_t* address);
 	uint32_t ReadDword(const uint8_t* address);
 
 	std::vector<uint8_t*> FindBytes(ImageSection where, const uint8_t* bytes, size_t length);

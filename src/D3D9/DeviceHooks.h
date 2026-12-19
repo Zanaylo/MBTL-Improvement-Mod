@@ -13,6 +13,8 @@ namespace DeviceHooks
 
 	bool Install(IDirect3DDevice9* device, const D3DPRESENT_PARAMETERS& parameters, HWND window);
 	bool IsInstalled();
+	void SetGameFullscreen(bool fullscreen);
+	bool IsFullscreen();
 
 	IDirect3DDevice9* Device();
 	HWND Window();

@@ -1,6 +1,7 @@
 #include "Network/NetLog.h"
 
 #include "Core/info.h"
+#include "Core/logger.h"
 #include "Core/utils.h"
 
 #include <windows.h>
@@ -15,9 +16,9 @@ namespace {
 
 constexpr int kRecords = 4096;
 constexpr int kTextBytes = 232;
-constexpr int kKeepFiles = 10;
+constexpr int kKeepFiles = 5;
 constexpr DWORD kFlushMs = 250;
-constexpr LONG kBudgetBytes = 8 * 1024 * 1024;
+constexpr LONG kBudgetBytes = 2 * 1024 * 1024;
 
 struct Record
 {
@@ -38,6 +39,7 @@ volatile LONG g_enabled = 0;
 volatile LONG g_dropped = 0;
 volatile LONG g_reportedDropped = 0;
 volatile LONG g_writtenBytes = 0;
+bool g_capped = false;
 
 bool g_initialized = false;
 HANDLE g_thread = nullptr;
@@ -168,12 +170,18 @@ void Flush()
 
 	const int taken = Take();
 
-	if ((taken > 0 || g_dropped != g_reportedDropped) && OpenFile())
+	if ((taken > 0 || g_dropped != g_reportedDropped) && !g_capped && OpenFile())
 	{
 		char stamp[16] = {};
 
 		for (int i = 0; i < taken; ++i)
 		{
+			if (g_writtenBytes >= kBudgetBytes)
+			{
+				fprintf(g_file, "(network log reached 2 MB limit, stopping disk writes)\n");
+				g_capped = true;
+				break;
+			}
 			Stamp(g_batch[i].tick, stamp, sizeof(stamp));
 			const int written = fprintf(g_file, "[%s] %5lu %s\n", stamp, g_batch[i].thread, g_batch[i].text);
 			InterlockedExchangeAdd(&g_writtenBytes, written > 0 ? written : 0);
@@ -245,7 +253,7 @@ void NetLog::Shutdown()
 
 bool NetLog::IsEnabled()
 {
-	return g_enabled != 0;
+	return LoggerEnabled() || IsLoggingForced();
 }
 
 void NetLog::SetEnabled(bool enabled)
@@ -255,7 +263,7 @@ void NetLog::SetEnabled(bool enabled)
 
 void NetLog::Write(const char* format, ...)
 {
-	if (g_enabled == 0 || format == nullptr)
+	if (!IsEnabled() || g_writtenBytes >= kBudgetBytes || format == nullptr)
 		return;
 
 	va_list args;
@@ -266,7 +274,7 @@ void NetLog::Write(const char* format, ...)
 
 void NetLog::WriteV(const char* prefix, const char* format, va_list args)
 {
-	if (g_enabled == 0 || format == nullptr)
+	if (!IsEnabled() || g_writtenBytes >= kBudgetBytes || format == nullptr)
 		return;
 
 	char text[kTextBytes] = {};

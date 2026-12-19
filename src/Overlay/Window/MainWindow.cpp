@@ -10,6 +10,7 @@
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "D3D9/DeviceHooks.h"
+#include "D3D9/TextureGraveyard.h"
 #include "Game/ModFiles.h"
 #include "Game/ModPacks.h"
 #include "Music/BgmControl.h"
@@ -89,7 +90,7 @@ void MainWindow::ReleaseLogo()
 {
 	if (m_logo != nullptr)
 	{
-		m_logo->Release();
+		TextureGraveyard::Bury(m_logo);
 		m_logo = nullptr;
 	}
 
@@ -331,9 +332,8 @@ void MainWindow::DrawOnlineTab()
 
 void MainWindow::DrawModTab()
 {
-	DrawModsSection();
-	DrawAddonsSection();
 	DrawAddonButtons();
+	DrawModsSection();
 }
 
 void MainWindow::DrawDebugTab()
@@ -602,8 +602,25 @@ void MainWindow::DrawModsSection()
 		return;
 
 	LauncherTitle("Mods", WindowType_Mods);
-	Description("Folders in MBTL-IM\\Packs that replace game files. Turn each one on or off without restarting.");
-	UiText::Good("%d of %d mod(s) on. %s", ModPacks::EnabledCount(), ModPacks::Count(), ModFiles::StatusText());
+	Description("Folders and zips in MBTL-IM\\Packs and mods, plus add-ons in MBTL-IM\\Addons.");
+
+	if (ModPacks::Count() > 0)
+	{
+		UiText::Good("%d of %d mod(s) on, %d file(s).", ModPacks::EnabledCount(), ModPacks::Count(),
+			ModPacks::FileCount());
+	}
+
+	if (AddonManager::Count() > 0)
+		UiText::Good("%d of %d add-on(s) loaded.", AddonManager::LoadedCount(), AddonManager::Count());
+
+	if (ModPacks::IssueCount() > 0)
+		UiText::Warn("%d problem(s) need attention. The mods marked (!) say why.", ModPacks::IssueCount());
+
+	for (const AddonManager::Record& record : AddonManager::All())
+	{
+		if (!record.error.empty())
+			UiText::Warn("%s: %s.", record.manifest.name.c_str(), record.error.c_str());
+	}
 }
 
 void MainWindow::DrawAddonsSection()

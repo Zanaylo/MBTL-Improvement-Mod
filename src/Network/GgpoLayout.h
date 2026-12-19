@@ -18,9 +18,13 @@ namespace GgpoLayout
 	bool Resolve();
 	bool IsResolved();
 	uintptr_t BackendTable();
+	uintptr_t SpectatorTable();
 
 	bool IsPlayerBackend(uintptr_t backend);
+	bool IsSpectatorBackend(uintptr_t backend);
 	uint8_t* AddPlayerFunction();
+	uint8_t* SpectatorPollFunction();
+	uint8_t* SpectatorSyncInputFunction();
 
 	int PlayerCount(uintptr_t backend);
 	int SpectatorCount(uintptr_t backend);

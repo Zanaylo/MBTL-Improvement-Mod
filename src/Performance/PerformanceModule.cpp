@@ -6,6 +6,7 @@
 #include "D3D9/Post/PostChain.h"
 #include "D3D9/Post/SceneUpscale.h"
 #include "D3D9/Post/ShaderPack.h"
+#include "Game/AsyncCgFree.h"
 #include "Game/GameOffsets.h"
 #include "Performance/EngineQuality.h"
 #include "Performance/InputLagMeter.h"
@@ -104,6 +105,7 @@ void PerformanceModule::Install()
 		PumpWait::Install();
 
 	PumpWait::Apply();
+	AsyncCgFree::Install();
 
 	DeviceHooks::AddListener(&g_listener);
 	DeviceHooks::AddFilter(&g_filter);

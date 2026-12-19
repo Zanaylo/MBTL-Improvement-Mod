@@ -9,6 +9,7 @@ constexpr int kKeyCaptureHoldFrames = 2;
 
 std::atomic<int> g_textInputHold{ 0 };
 std::atomic<int> g_keyCaptureHold{ 0 };
+std::atomic<bool> g_cameraMode{ false };
 
 }
 
@@ -43,6 +44,11 @@ void KeyboardCapture::ReleaseAll()
 	g_keyCaptureHold.store(0, std::memory_order_relaxed);
 }
 
+void KeyboardCapture::SetCameraMode(bool active)
+{
+	g_cameraMode.store(active, std::memory_order_relaxed);
+}
+
 bool KeyboardCapture::IsKeyCaptureActive()
 {
 	return g_keyCaptureHold.load(std::memory_order_relaxed) > 0;
@@ -50,6 +56,7 @@ bool KeyboardCapture::IsKeyCaptureActive()
 
 bool KeyboardCapture::OwnsKeyboard()
 {
-	return g_textInputHold.load(std::memory_order_relaxed) > 0 ||
+	return g_cameraMode.load(std::memory_order_relaxed) ||
+		g_textInputHold.load(std::memory_order_relaxed) > 0 ||
 		g_keyCaptureHold.load(std::memory_order_relaxed) > 0;
 }
