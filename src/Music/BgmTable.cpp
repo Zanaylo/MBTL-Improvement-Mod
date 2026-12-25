@@ -227,6 +227,17 @@ int BgmTable::Playing()
 	return CurrentId();
 }
 
+bool BgmTable::SetStream(void* track)
+{
+	return WriteMemory(MusicAnchors::Get().stream, &track, sizeof(track));
+}
+
+bool BgmTable::Unload()
+{
+	const int unloaded = 0;
+	return WriteMemory(MusicAnchors::Get().loaded, &unloaded, sizeof(unloaded));
+}
+
 bool BgmTable::HasStream()
 {
 	return ReadGlobal(MusicAnchors::Get().stream, 0) != 0;

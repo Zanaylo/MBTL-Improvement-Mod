@@ -25,6 +25,7 @@ namespace SteamInterfaces
 	uint64_t GetLobbyOwner(uint64_t lobby);
 	uint64_t GetLobbyMemberByIndex(uint64_t lobby, int index);
 	const char* GetLobbyMemberData(uint64_t lobby, uint64_t member, const char* key);
+	bool SetLobbyData(uint64_t lobby, const char* key, const char* value);
 	const char* GetLobbyData(uint64_t lobby, const char* key);
 
 	const char* StatusText();

@@ -6,7 +6,6 @@
 #include "Overlay/FrameMeterHud.h"
 #include "Overlay/WindowContainer/WindowContainer.h"
 #include "Palette/PaletteChoice.h"
-#include "Stages/StageCamera.h"
 #include "Training/BattleHud.h"
 #include "Training/CharacterDraw.h"
 #include "Training/FrameStepper.h"
@@ -59,9 +58,6 @@ void HandleOverlayToggle(const WindowContainer& windows)
 
 void HotkeyActions::Run(const WindowContainer& windows)
 {
-	if (g_settings.streamerMode && StageCamera::IsActive())
-		StageCamera::SetActive(false);
-
 	if (Hotkeys::Pressed(Hotkeys::Action_ToggleOverlay))
 		HandleOverlayToggle(windows);
 
@@ -112,6 +108,4 @@ void HotkeyActions::Run(const WindowContainer& windows)
 
 	if (Hotkeys::Repeating(Hotkeys::Action_StepForward, delay, interval))
 		FrameStepper::RequestStep(1);
-
-	StageCamera::OnFrame();
 }

@@ -4,8 +4,13 @@
 
 namespace RendererChoice
 {
-	extern const char* const kDirect3D9;
-	extern const char* const kDirect3D12;
+	enum class Renderer
+	{
+		Direct3D9,
+		Direct3D11,
+		Direct3D12,
+	};
 
-	bool IsDirect3D12(const std::string& saved);
+	Renderer Parse(const std::string& saved);
+	const char* SavedName(Renderer renderer);
 }

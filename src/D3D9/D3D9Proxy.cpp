@@ -3,7 +3,9 @@
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "D3D9/D3D9Hooks.h"
+#include "D3D9/Direct3D11/Direct3D11.h"
 #include "D3D9/Direct3D12/Direct3D12.h"
+#include "D3D9/WrapperRuntime.h"
 
 #include <windows.h>
 
@@ -42,6 +44,12 @@ void ResolveIdentity()
 
 void LoadRealRuntime()
 {
+	if (HMODULE const wrapper = WrapperRuntime::Load())
+	{
+		g_real = wrapper;
+		return;
+	}
+
 	const std::string path = GetSystemDirectoryPath() + kProxyName;
 	const HMODULE loaded = LoadLibraryA(path.c_str());
 
@@ -124,6 +132,12 @@ extern "C" IDirect3D9* WINAPI Direct3DCreate9(UINT sdkVersion)
 	const auto real = Real<IDirect3D9* (WINAPI*)(UINT)>("Direct3DCreate9", cache);
 	if (!real)
 		return nullptr;
+
+	if (IDirect3D9* const ours = Direct3D11::CreateDirect3D9(sdkVersion, real))
+	{
+		D3D9Hooks::OnDirect3D9Created(ours);
+		return ours;
+	}
 
 	IDirect3D9* const d3d9 = real(sdkVersion);
 	LOG("d3d9 proxy: Direct3DCreate9(sdk %u) -> 0x%p", sdkVersion, static_cast<void*>(d3d9));

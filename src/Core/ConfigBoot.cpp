@@ -34,12 +34,14 @@ std::string ShippedDefaults()
 #define SETTING_FLOAT(member, section, key, fallback) document.Set(section, key, FloatDefault(fallback));
 #define SETTING_STRING(member, section, key, fallback) document.Set(section, key, fallback);
 #define SETTING_KEY(member, section, key, fallback) document.Set(section, key, fallback);
+#define SETTING_PAD(member, section, key) document.Set(section, key, "");
 #include "Core/settings.def"
 #undef SETTING_INT
 #undef SETTING_BOOL
 #undef SETTING_FLOAT
 #undef SETTING_STRING
 #undef SETTING_KEY
+#undef SETTING_PAD
 
 	return document.Text();
 }

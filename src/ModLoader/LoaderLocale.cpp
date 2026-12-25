@@ -146,9 +146,9 @@ constexpr ModuleText kModules[FeatureCatalog::Id_COUNT] = {
 	{ "Music", "Custom music, soundpacks and per-stage / per-character rules.",
 	  "Música", "Músicas personalizadas, soundpacks e regras por stage/personagem.",
 	  "Música", "Música personalizada, soundpacks y reglas por escenario/personaje." },
-	{ "Graphics", "Output resolution, shaders, POTATO MODE, Direct3D 12 and frame pacing.",
-	  "Gráficos", "Resolução de saída, shaders, POTATO MODE, Direct3D 12 e frame pacing.",
-	  "Gráficos", "Resolución de salida, shaders, POTATO MODE, Direct3D 12 y frame pacing." },
+	{ "Graphics", "Output resolution, shaders, POTATO MODE, DirectX and frame pacing.",
+	  "Gráficos", "Resolução de saída, shaders, POTATO MODE, DirectX e frame pacing.",
+	  "Gráficos", "Resolución de salida, shaders, POTATO MODE, DirectX y frame pacing." },
 };
 
 LoaderLocale::Lang g_lang = LoaderLocale::Lang::En;

@@ -53,6 +53,12 @@ bool Resolve()
 	return g_playSound != nullptr && ImageScanner::InData(reinterpret_cast<uintptr_t>(g_manager));
 }
 
+void Play(int sound)
+{
+	if (g_playSound != nullptr)
+		g_playSound(g_manager, g_bank, sound, 0);
+}
+
 }
 
 bool GameSound::Install()
@@ -74,8 +80,10 @@ bool GameSound::Install()
 
 void GameSound::PlayConfirm()
 {
-	if (g_playSound == nullptr)
-		return;
+	Play(Off::kConfirmSound);
+}
 
-	g_playSound(g_manager, g_bank, Off::kConfirmSound, 0);
+void GameSound::PlayCursor()
+{
+	Play(Off::kCursorSound);
 }

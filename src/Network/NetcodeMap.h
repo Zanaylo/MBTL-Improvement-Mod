@@ -28,19 +28,30 @@ struct SaveStateSites
 	uint8_t* release = nullptr;
 };
 
+struct ReceiveSites
+{
+	uint8_t* ggpoCopy = nullptr;
+	uint8_t* matchCopy = nullptr;
+};
+
 struct NetcodeAddresses
 {
 	PacingSites pacing;
 	ConnectSites connect;
 	SaveStateSites saveState;
+	ReceiveSites receive;
 
+	uint8_t* packetSend = nullptr;
 	uint8_t* udpLog = nullptr;
 	uint8_t* protocolLog = nullptr;
 
 	uintptr_t active = 0;
 	uintptr_t pendingHolds = 0;
+	uintptr_t holdSpacing = 0;
 	uintptr_t holdLevel = 0;
 	uintptr_t inputDelay = 0;
+	uintptr_t matchStage = 0;
+	uintptr_t replaySaveMenu = 0;
 };
 
 namespace NetcodeMap

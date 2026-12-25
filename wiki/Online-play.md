@@ -9,7 +9,7 @@ Press F1, open **Online**, then **Netplay and rollback**.
 | **Rollback** | Ping, rollbacks and how far each side is behind. Also the faster match connection |
 | **Netcode** | Input delay and the options that decide how long your game waits for the opponent |
 | **Room** | Who in the room has the mod and GekkoNet |
-| **Network log** | A log to send when you report a connection problem |
+| **Network log** | Where the log is, and how the mod stays out of the connection |
 | **Opponents** | Everyone you played, with the last ping. Saved only on your PC |
 
 The netcode options work against anyone, with or without the mod. **Use Melty Blood's native netcode** turns them off.

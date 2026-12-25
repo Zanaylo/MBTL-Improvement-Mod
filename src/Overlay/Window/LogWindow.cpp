@@ -201,10 +201,7 @@ void LogWindow::DrawLoggingState()
 		return;
 	}
 
-	UiText::Warn("The log file is off. Session messages are still kept in memory here.");
-
-	if (ImGui::SmallButton("Turn log file on"))
-		SetLogging(true);
+	UiText::Warn("The log file could not be created in %s. Messages are only kept here.", GetModRootPath("Logs").c_str());
 }
 
 void LogWindow::DrawLevels()

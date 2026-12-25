@@ -11,6 +11,8 @@ struct MusicAddresses
 	uint8_t* stop = nullptr;
 	uint8_t* start = nullptr;
 	uint8_t* setVolume = nullptr;
+	uint8_t* load = nullptr;
+	uint8_t* destroy = nullptr;
 
 	uintptr_t table = 0;
 	uintptr_t stream = 0;

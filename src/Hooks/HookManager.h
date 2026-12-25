@@ -19,6 +19,7 @@ namespace HookManager
 	bool CreateApiHook(const wchar_t* module, const char* function, void* detour, void** original);
 	bool CreateAndEnableHook(void* target, void* detour, void** original, const char* label);
 	bool SetHookEnabled(void* target, bool enabled);
+	bool SetHooksEnabled(const std::vector<void*>& targets, bool enabled);
 	bool EnableAllHooks();
 	void* SkipJmpChain(void* target, int* outHops = nullptr);
 	void StartIntegrityWatchdog();

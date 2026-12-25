@@ -8,6 +8,7 @@
 #include "Overlay/Framework/DropRouter.h"
 #include "Overlay/UiScale.h"
 #include "Overlay/UiText.h"
+#include "Overlay/Widgets/GekkoNetInstall.h"
 #include "Overlay/Widgets/ListRow.h"
 
 #include <imgui.h>
@@ -75,6 +76,7 @@ void ModsPanel::Draw()
 
 	if (ImGui::BeginTabItem("Mods"))
 	{
+		GekkoNetInstall::Draw();
 		DrawTools();
 		DrawListTools();
 

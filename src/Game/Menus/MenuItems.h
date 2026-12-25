@@ -38,7 +38,7 @@ static_assert(sizeof(GameVector) == 0x0C, "GameVector is 12 bytes");
 namespace MenuItems
 {
 	constexpr int kNoId = -1;
-	constexpr int kMaxChoices = 16;
+	constexpr int kMaxChoices = 24;
 
 	using Push_t = void(__fastcall*)(void* vec, void* unused, const MenuItem* item);
 
@@ -52,9 +52,14 @@ namespace MenuItems
 		int value;
 		bool action;
 		bool enabled = true;
+		int choicesOf = kNoId;
+		bool moved = false;
 	};
 
 	MenuItem Blank();
 	bool Push(Push_t push, GameVector& items, const MenuItem& item);
 	bool Append(Push_t push, GameVector& items, const Spec& spec);
+	bool AppendLike(Push_t push, GameVector& items, const MenuItem& source, const Spec& spec);
+	bool Rename(MenuItem& item, const char* word);
+	int ChoiceIndexOf(const MenuItem& item, int choiceId);
 }

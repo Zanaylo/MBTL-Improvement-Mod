@@ -9,6 +9,7 @@
 #include "Music/BgmTable.h"
 #include "Music/BgmVolume.h"
 #include "Music/LibraryRemap.h"
+#include "Music/TrackLoader.h"
 #include "Training/GameState.h"
 
 #include <windows.h>
@@ -39,7 +40,6 @@ struct Pending
 	bool volume;
 };
 
-constexpr long kUnknownThread = 0;
 constexpr int kNoTrack = BgmTable::kNoTrack;
 constexpr int kNothingPlayed = 0;
 constexpr const char* kPlaybackNames[] = { "do nothing", "play", "stop", "let the game choose", "draw again" };
@@ -49,7 +49,6 @@ constexpr const char* kNoPlay = "the music player was not found on this game ver
 constexpr const char* kHookFailed = "the mod could not attach to the music player";
 constexpr const char* kWaiting = "ready. Play and Stop work once the game has played some music";
 constexpr const char* kOnPresent = "ready. Play and Stop work right away";
-constexpr const char* kOnSceneChange = "ready. Play and Stop take effect on the next screen change";
 constexpr const char* kNoCommands = "ready, but Play and Stop take effect on the next screen change";
 
 PlayBgm_t oPlayBgm = nullptr;
@@ -69,9 +68,8 @@ volatile long g_lastPlayed = kNoTrack;
 volatile long g_calls = 0;
 bool g_inBattle = false;
 
-volatile long g_gameThread = kUnknownThread;
-volatile long g_presentThread = kUnknownThread;
-volatile long g_threadsDiffer = 0;
+// The game loads music on a thread of its own while Play from the window runs on Present.
+SRWLOCK g_playerLock = SRWLOCK_INIT;
 
 volatile long g_queued = 0;
 SRWLOCK g_pendingLock = SRWLOCK_INIT;
@@ -88,62 +86,7 @@ void UpdateStatus()
 		return;
 	}
 
-	if (g_threadsDiffer != 0)
-	{
-		g_status = kOnSceneChange;
-		return;
-	}
-
-	if (g_gameThread == kUnknownThread || g_presentThread == kUnknownThread)
-	{
-		g_status = kWaiting;
-		return;
-	}
-
-	g_status = kOnPresent;
-}
-
-void CompareThreads()
-{
-	const long game = g_gameThread;
-	const long present = g_presentThread;
-
-	if (game != kUnknownThread && present != kUnknownThread && game != present)
-		InterlockedExchange(&g_threadsDiffer, 1);
-
-	UpdateStatus();
-}
-
-void NoteGameThread()
-{
-	const long thread = static_cast<long>(GetCurrentThreadId());
-	const long seen = InterlockedCompareExchange(&g_gameThread, thread, kUnknownThread);
-
-	if (seen == kUnknownThread)
-	{
-		LOG("BgmControl: PlayBgm runs on thread %lu", static_cast<unsigned long>(thread));
-		CompareThreads();
-		return;
-	}
-
-	if (seen == thread || g_threadsDiffer != 0)
-		return;
-
-	InterlockedExchange(&g_threadsDiffer, 1);
-	LOG("BgmControl: PlayBgm also ran on thread %lu, so Play and Stop from the window wait for the next scene change",
-		static_cast<unsigned long>(thread));
-	UpdateStatus();
-}
-
-void NotePresentThread()
-{
-	const long thread = static_cast<long>(GetCurrentThreadId());
-
-	if (InterlockedCompareExchange(&g_presentThread, thread, kUnknownThread) != kUnknownThread)
-		return;
-
-	LOG("BgmControl: Present runs on thread %lu", static_cast<unsigned long>(thread));
-	CompareThreads();
+	g_status = g_calls == 0 ? kWaiting : kOnPresent;
 }
 
 void Explain(const char* format, ...)
@@ -285,8 +228,25 @@ int StartTrack(int id, int fallback)
 
 void Restart(int id)
 {
+	const bool defer = TrackLoader::CanDefer();
+
 	g_stop();
+	TrackLoader::DeferNext(defer);
 	StartTrack(id, static_cast<int>(g_lastAsked));
+	TrackLoader::DeferNext(false);
+
+	if (!TrackLoader::IsLoading())
+		g_start();
+}
+
+void StartLoaded()
+{
+	void* const track = TrackLoader::Collect();
+
+	if (track == nullptr)
+		return;
+
+	BgmTable::SetStream(track);
 	g_start();
 }
 
@@ -297,12 +257,20 @@ void PlayPinned(int id)
 	Restart(id);
 }
 
+bool IsLoaded(int id)
+{
+	return g_playing == id && BgmTable::IsLoaded() && BgmTable::HasStream();
+}
+
 void StopNow()
 {
 	Unpin();
+	TrackLoader::Cancel();
 	InterlockedExchange(&g_playing, kNoTrack);
 	BgmVolume::SetCurrent(kNoTrack, kNoTrack);
 	g_stop();
+	// Training starts any loaded track again on the next frame.
+	BgmTable::Unload();
 	Explain("you pressed Stop. Music comes back on the next screen");
 }
 
@@ -318,7 +286,12 @@ void GiveBack()
 		return;
 	}
 
-	Restart(Choose(asked));
+	const int chosen = Choose(asked);
+
+	if (IsLoaded(chosen))
+		return;
+
+	Restart(chosen);
 }
 
 void DrawAgain()
@@ -422,10 +395,12 @@ void ReleaseOnSceneChange()
 	BgmControl::Release();
 }
 
-int __fastcall HookedPlayBgm(int id)
+int PlayForGame(int id)
 {
-	InterlockedIncrement(&g_calls);
-	NoteGameThread();
+	if (InterlockedIncrement(&g_calls) == 1)
+		UpdateStatus();
+
+	TrackLoader::Cancel();
 	AdoptQueued();
 	InterlockedExchange(&g_lastAsked, id);
 
@@ -438,6 +413,22 @@ int __fastcall HookedPlayBgm(int id)
 		SceneWatch::Current(), GameState::Mode(), GameState::SubMode(), GameState::LoadedCharacter(0),
 		GameState::LoadedCharacter(1));
 	return StartTrack(chosen, id);
+}
+
+int __fastcall HookedPlayBgm(int id)
+{
+	AcquireSRWLockExclusive(&g_playerLock);
+	const int result = PlayForGame(id);
+	ReleaseSRWLockExclusive(&g_playerLock);
+	return result;
+}
+
+void RunQueued()
+{
+	StartLoaded();
+
+	if (InterlockedExchange(&g_queued, 0) != 0)
+		Execute(TakePending());
 }
 
 }
@@ -547,16 +538,14 @@ void BgmControl::OnPresent()
 	if (!g_hooked)
 		return;
 
-	if (g_presentThread == kUnknownThread)
-		NotePresentThread();
-
 	ForgetDrawAfterBattle();
 	ReleaseOnSceneChange();
 
-	if (!RunsOnPresent() || InterlockedExchange(&g_queued, 0) == 0)
+	if (!RunsOnPresent() || !TryAcquireSRWLockExclusive(&g_playerLock))
 		return;
 
-	Execute(TakePending());
+	RunQueued();
+	ReleaseSRWLockExclusive(&g_playerLock);
 }
 
 void BgmControl::Remap(const std::vector<std::string>& before, const std::vector<std::string>& after)
@@ -652,14 +641,4 @@ void BgmControl::PendingText(char* out, size_t size)
 	}
 
 	sprintf_s(out, size, "Waiting to %s%s", kPlaybackNames[pending.playback], volume);
-}
-
-unsigned long BgmControl::GameThread()
-{
-	return static_cast<unsigned long>(g_gameThread);
-}
-
-unsigned long BgmControl::PresentThread()
-{
-	return static_cast<unsigned long>(g_presentThread);
 }

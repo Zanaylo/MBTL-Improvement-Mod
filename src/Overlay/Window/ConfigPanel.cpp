@@ -1,6 +1,7 @@
 #include "Overlay/Window/ConfigPanel.h"
 
 #include "Core/KeyboardCapture.h"
+#include "Core/PadState.h"
 #include "Core/Settings.h"
 #include "Core/info.h"
 #include "Core/interfaces.h"
@@ -86,6 +87,7 @@ void ConfigPanel::Draw()
 void ConfigPanel::CancelCapture()
 {
 	m_capture = -1;
+	m_padCapture = -1;
 	KeyboardCapture::SetKeyCaptureActive(false);
 	StageCameraBinds::CancelCapture();
 }
@@ -97,14 +99,6 @@ void ConfigPanel::DrawGeneralTab()
 
 	DrawUpdateOptions();
 	DrawOverlayOptions();
-
-	ImGui::SeparatorText("Logging");
-
-	bool logging = LoggerEnabled();
-	if (IsLoggingForced())
-		UiText::Muted("Logging is forced on in this build.");
-	else if (ImGui::Checkbox("Write the mod's log", &logging))
-		SetLogging(logging);
 
 	UiText::Muted("Changes are saved to MBTL-IM\\Config right away.");
 }
@@ -419,6 +413,8 @@ void ConfigPanel::DrawKeybindsTab()
 	}
 
 	ImGui::Spacing();
+	DrawPadSection();
+	ImGui::Spacing();
 	ImGui::SeparatorText("Camera mode");
 	StageCameraBinds::Draw();
 	ImGui::Spacing();
@@ -429,8 +425,91 @@ void ConfigPanel::DrawKeybindsTab()
 	DrawConflicts();
 }
 
+void ConfigPanel::DrawPadSection()
+{
+	if (m_padCapture >= 0)
+		CapturePad();
+
+	ImGui::SeparatorText("Controller");
+	UiText::Muted("Click Change, hold the buttons you want together, then release them.");
+
+	if (!ImGui::BeginTable("##padbinds", 3, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
+		ImGuiTableFlags_SizingStretchProp))
+	{
+		return;
+	}
+
+	ImGui::TableSetupColumn("Action");
+	ImGui::TableSetupColumn("Buttons");
+	ImGui::TableSetupColumn("");
+	ImGui::TableHeadersRow();
+
+	for (int i = 0; i < Hotkeys::Action_Count; ++i)
+	{
+		if (Hotkeys::TakesPad(static_cast<Hotkeys::Action>(i)))
+			DrawPadRow(static_cast<Hotkeys::Action>(i));
+	}
+
+	ImGui::EndTable();
+}
+
+void ConfigPanel::DrawPadRow(Hotkeys::Action action)
+{
+	const bool capturing = m_padCapture == action;
+	const std::string buttons = PadCombo::Format(capturing ? m_padCombo.Collected() : Hotkeys::Pad(action));
+	const char* const empty = capturing ? "press the buttons" : "none";
+
+	ImGui::TableNextRow();
+	ImGui::TableNextColumn();
+	ImGui::TextUnformatted(Hotkeys::Label(action));
+
+	ImGui::TableNextColumn();
+	ImGui::TextUnformatted(buttons.empty() ? empty : buttons.c_str());
+
+	ImGui::TableNextColumn();
+	ImGui::PushID("pad");
+	ImGui::PushID(action);
+
+	if (ImGui::SmallButton(capturing ? "Cancel" : "Change"))
+	{
+		CancelCapture();
+
+		if (!capturing)
+		{
+			m_padCapture = action;
+			m_padCombo.Begin();
+			KeyboardCapture::SetKeyCaptureActive(true);
+		}
+	}
+
+	ImGui::SameLine();
+
+	if (ImGui::SmallButton("Clear"))
+		Hotkeys::SetPad(action, 0);
+
+	ImGui::PopID();
+	ImGui::PopID();
+}
+
+void ConfigPanel::CapturePad()
+{
+	KeyboardCapture::SetKeyCaptureActive(true);
+
+	if (!Hotkeys::AnyPad())
+		PadState::Poll();
+
+	const PadCombo::Buttons combo = m_padCombo.Feed(PadState::Held());
+
+	if (combo == 0)
+		return;
+
+	Hotkeys::SetPad(static_cast<Hotkeys::Action>(m_padCapture), combo);
+	CancelCapture();
+}
+
 void ConfigPanel::BeginCapture(int row)
 {
+	m_padCapture = -1;
 	m_capture = m_capture == row ? -1 : row;
 	KeyboardCapture::SetKeyCaptureActive(m_capture >= 0);
 }

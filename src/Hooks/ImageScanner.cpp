@@ -627,6 +627,11 @@ size_t ImageScanner::FunctionLength(const uint8_t* start)
 	return static_cast<size_t>(end - start);
 }
 
+ImageSection ImageScanner::Body(uint8_t* function)
+{
+	return { function, FunctionLength(function) };
+}
+
 std::vector<uint8_t*> ImageScanner::CallSequence(const uint8_t* function)
 {
 	EnsureRelocIndex();

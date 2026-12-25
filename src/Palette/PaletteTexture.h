@@ -12,6 +12,7 @@ namespace PaletteTexture
 
 	IDirect3DTexture9* Own(uintptr_t owner);
 	IDirect3DTexture9* Shared(uintptr_t shared);
+	IDirect3DTexture9* InSlot(uintptr_t slot);
 
 	bool Read(IDirect3DTexture9* texture, uint8_t* outRgba);
 	bool Write(IDirect3DTexture9* texture, const uint8_t* rgba, uint32_t rowMask);

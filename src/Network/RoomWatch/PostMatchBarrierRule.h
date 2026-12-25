@@ -15,14 +15,23 @@ public:
 		ReloadRoomScreen
 	};
 
-	explicit PostMatchBarrierRule(uint32_t graceMs);
+	PostMatchBarrierRule(uint32_t graceMs, uint32_t graceWithPlayersInRoomMs);
 
-	Step Update(int task, bool roomScreenIsLight, uint32_t now);
+	static bool MaySkip(bool isRoomOwner, bool isSeated, bool ownerWaitsForThisMachine);
+
+	void Arm();
+	void Disarm();
+	bool IsArmed() const;
+
+	Step Update(int task, bool roomScreenIsLight, bool anotherMatchIsRunning, bool ownerWaitsForThisMachine, uint32_t now);
 	void Reset();
 
 private:
 	uint32_t m_graceMs;
+	uint32_t m_graceWithPlayersInRoomMs;
 	int m_task = 0;
 	uint32_t m_seenAt = 0;
+	bool m_armed = false;
 	bool m_steppedIn = false;
+	bool m_reloadedScreen = false;
 };

@@ -257,4 +257,5 @@ void AddonDetails::DrawSettings(const AddonManager::Record& record)
 
 		ImGui::PopID();
 	}
+
 }

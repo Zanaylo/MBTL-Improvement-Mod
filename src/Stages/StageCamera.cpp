@@ -1,8 +1,10 @@
 #include "Stages/StageCamera.h"
 
+#include "Core/Hotkeys.h"
 #include "Core/IniStore.h"
 #include "Core/KeyboardCapture.h"
 #include "Core/Settings.h"
+#include "Core/interfaces.h"
 #include "Core/keycodes.h"
 #include "Overlay/NotificationBar.h"
 #include "Overlay/WindowManager.h"
@@ -105,8 +107,8 @@ void ClearImGuiInput()
 
 bool IsFocused()
 {
-	const HWND window = WindowManager::GetInstance().GetWindow();
-	return window != nullptr && GetForegroundWindow() == window;
+	const WindowManager& manager = WindowManager::GetInstance();
+	return manager.GetWindow() != nullptr && manager.HasFocus();
 }
 
 bool ClientCenter(HWND window, POINT& outCenter, RECT& outClip)
@@ -275,11 +277,19 @@ void StageCamera::OnFrame()
 	}
 
 	const bool escEdge = KeyEdge(VK_ESCAPE, g_prevEsc);
+	const bool overlayEdge = Hotkeys::Pressed(Hotkeys::Action_ToggleOverlay);
 	const bool resetEdge = KeyEdge('R', g_prevReset);
 
-	if (toggleEdge || escEdge || !CanActivate() || !focused || OverlayIsOpen())
+	if (toggleEdge || escEdge || overlayEdge || !CanActivate() || !focused || OverlayIsOpen())
 	{
 		SetActive(false);
+		if (overlayEdge && !g_settings.streamerMode)
+		{
+			WindowContainer* const container = WindowManager::GetInstance().GetContainer();
+			IWindow* const main = container != nullptr ? container->GetWindow(WindowType_Main) : nullptr;
+			if (main != nullptr)
+				main->Open();
+		}
 		return;
 	}
 

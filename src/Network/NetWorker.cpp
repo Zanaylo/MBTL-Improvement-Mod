@@ -4,6 +4,7 @@
 #include "Network/ModPresence.h"
 #include "Network/NetLink.h"
 #include "Network/NetLog.h"
+#include "Network/RoomPalettes.h"
 #include "Network/SteamInterfaces.h"
 #include "Network/SteamLink.h"
 #include "Network/SteamNetwork.h"
@@ -63,6 +64,7 @@ constexpr NamedJob kJobs[] = {
 	{ "mod channel", &Channel },
 	{ "link measure", &Measure },
 	{ "room presence", &Presence },
+	{ "room palettes", &RoomPalettes::Tick },
 };
 
 void Run(const NamedJob& named, const NetLink::Snapshot& snapshot)

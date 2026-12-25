@@ -22,6 +22,7 @@
 #include "Overlay/UiText.h"
 #include "Overlay/Widgets/BoldText.h"
 #include "Overlay/Widgets/Cards.h"
+#include "Overlay/Widgets/GekkoNetInstall.h"
 #include "Overlay/Widgets/ModStyle.h"
 #include "Overlay/Widgets/WornPaletteLabel.h"
 #include "Overlay/Window/MainTabs.h"
@@ -332,6 +333,7 @@ void MainWindow::DrawOnlineTab()
 
 void MainWindow::DrawModTab()
 {
+	GekkoNetInstall::Draw();
 	DrawAddonButtons();
 	DrawModsSection();
 }
@@ -665,16 +667,8 @@ void MainWindow::DrawLogSection()
 	LauncherTitle("Log", WindowType_Log);
 	DrawLogCounts();
 
-	const bool forced = IsLoggingForced();
-	bool logging = forced || LoggerEnabled();
-
-	ImGui::BeginDisabled(forced);
-	if (ImGui::Checkbox("Write the mod's log", &logging))
-		SetLogging(logging);
-	ImGui::EndDisabled();
-
-	Description(forced ? "Always on in this build."
-		: "Keeps the full log in MBTL-IM\\Logs. Turn it on before sending a bug report.");
+	Description("Always on. Everything goes to one file per session in MBTL-IM\\Logs, kept for 3 days. "
+		"Send that file with any bug report.");
 }
 
 void MainWindow::DrawDebugViewSection()

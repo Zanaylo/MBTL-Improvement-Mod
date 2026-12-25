@@ -199,8 +199,8 @@ bool TrainingInputMap::Initialize()
 	g_addresses.enemyStatus = ResolveEnemyStatus(g_addresses.startRecording);
 
 	Anchors::Record("Resolve player input", reinterpret_cast<uintptr_t>(g_addresses.resolvePlayerInput),
-		"player control and dummy script");
-	Anchors::Record("Input pad slots", g_addresses.inputPadSlots, "player control routing");
+		"dummy script");
+	Anchors::Record("Input pad slots", g_addresses.inputPadSlots, "replay takeover");
 	Anchors::Record("Dummy recorder", g_addresses.recorder, "dummy recording slots");
 	Anchors::Record("Start recording", reinterpret_cast<uintptr_t>(g_addresses.startRecording),
 		"recording lead-in");

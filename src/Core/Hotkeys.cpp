@@ -1,6 +1,7 @@
 #include "Core/Hotkeys.h"
 
 #include "Core/KeyState.h"
+#include "Core/PadState.h"
 #include "Core/Settings.h"
 #include "Core/interfaces.h"
 
@@ -9,6 +10,7 @@
 namespace {
 
 constexpr const char* kSection = "Keybinds";
+constexpr const char* kPadSection = "PadKeybinds";
 constexpr const char* kFunctionKey = "FunctionKey";
 
 struct Entry
@@ -16,6 +18,7 @@ struct Entry
 	const char* label;
 	const char* key;
 	KeyBind* bind;
+	PadCombo::Buttons* pad = nullptr;
 };
 
 const Entry kEntries[Hotkeys::Action_Count] = {
@@ -30,10 +33,10 @@ const Entry kEntries[Hotkeys::Action_Count] = {
 	{ "Restart the game", "RestartGame", &g_settings.restartGameKey },
 	{ "Hide the HUD", "HideHud", &g_settings.hideHudKey },
 	{ "Hide the characters", "HideCharacters", &g_settings.hideCharactersKey },
-	{ "Save state", "SaveState", &g_settings.saveStateKey },
-	{ "Load state", "LoadState", &g_settings.loadStateKey },
-	{ "Previous save slot", "PreviousSaveSlot", &g_settings.prevSaveSlotKey },
-	{ "Next save slot", "NextSaveSlot", &g_settings.nextSaveSlotKey },
+	{ "Save state", "SaveState", &g_settings.saveStateKey, &g_settings.saveStatePad },
+	{ "Load state", "LoadState", &g_settings.loadStateKey, &g_settings.loadStatePad },
+	{ "Previous save slot", "PreviousSaveSlot", &g_settings.prevSaveSlotKey, &g_settings.prevSaveSlotPad },
+	{ "Next save slot", "NextSaveSlot", &g_settings.nextSaveSlotKey, &g_settings.nextSaveSlotPad },
 };
 
 const KeyBind kNoBind;
@@ -74,6 +77,36 @@ void Hotkeys::SetBind(Action action, const KeyBind& bind)
 	Settings::SaveKey(kSection, kEntries[action].key, bind);
 }
 
+bool Hotkeys::TakesPad(Action action)
+{
+	return Valid(action) && kEntries[action].pad != nullptr;
+}
+
+PadCombo::Buttons Hotkeys::Pad(Action action)
+{
+	return TakesPad(action) ? *kEntries[action].pad : 0;
+}
+
+void Hotkeys::SetPad(Action action, PadCombo::Buttons combo)
+{
+	if (!TakesPad(action))
+		return;
+
+	*kEntries[action].pad = combo;
+	Settings::SavePad(kPadSection, kEntries[action].key, combo);
+}
+
+bool Hotkeys::AnyPad()
+{
+	for (int i = 0; i < Action_Count; ++i)
+	{
+		if (Pad(static_cast<Action>(i)) != 0)
+			return true;
+	}
+
+	return false;
+}
+
 const KeyBind& Hotkeys::FunctionKey()
 {
 	return g_settings.functionKey;
@@ -89,7 +122,7 @@ void Hotkeys::SetFunctionKey(int virtualKey)
 bool Hotkeys::Pressed(Action action)
 {
 	const KeyBind& bind = Bind(action);
-	return GatePasses(bind) && KeyState::Pressed(bind.key);
+	return (GatePasses(bind) && KeyState::Pressed(bind.key)) || PadState::Pressed(Pad(action));
 }
 
 bool Hotkeys::Repeating(Action action, unsigned delayMs, unsigned intervalMs)

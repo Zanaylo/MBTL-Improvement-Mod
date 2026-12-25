@@ -8,6 +8,7 @@
 #include "Core/ZipArchive.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
+#include "Game/LocalizedFiles.h"
 #include "Game/ModLayout.h"
 
 #include <Windows.h>
@@ -824,15 +825,12 @@ void ModPacks::Apply(const std::vector<std::string>& order, const std::vector<st
 	Changed();
 }
 
-void ModPacks::Layer(FileIndex& into)
+void ModPacks::Layer(LocalizedFiles& into)
 {
 	for (size_t i = g_packs.size(); i-- > 0;)
 	{
-		if (!g_packs[i].info.enabled)
-			continue;
-
-		for (const FileIndex::Map::value_type& entry : g_packs[i].files.Entries())
-			into.Add(entry.first, entry.second);
+		if (g_packs[i].info.enabled)
+			into.AddLayer(g_packs[i].files);
 	}
 }
 

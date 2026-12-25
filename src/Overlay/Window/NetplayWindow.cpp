@@ -6,6 +6,7 @@
 #include "Network/GgpoLogCapture.h"
 #include "Network/InputDelay.h"
 #include "Network/InputDelayRule.h"
+#include "Network/InputSendMode.h"
 #include "Network/MatchConnectSpeed.h"
 #include "Network/ModChannel.h"
 #include "Network/ModHandshake.h"
@@ -20,6 +21,7 @@
 #include "Network/RoomWatch/RoomWatchViewer.h"
 #include "Network/RoundTripSmoothing.h"
 #include "Network/SpectatorCatchUp.h"
+#include "Network/StandbyRecovery.h"
 #include "Network/SteamLink.h"
 #include "Network/SteamNames.h"
 #include "Network/SteamWatch.h"
@@ -100,6 +102,18 @@ StartSplit SplitStart(int count)
 	return split;
 }
 
+void SetStayLevel(bool on)
+{
+	g_settings.versusCatchUp = on;
+	Settings::SaveBool(kSection, "VersusCatchUp", on);
+}
+
+void SetUnreliableInputs(bool on)
+{
+	g_settings.unreliableInputs = on;
+	Settings::SaveBool(kSection, "UnreliableInputs", on);
+}
+
 }
 
 NetplayWindow::NetplayWindow(const std::string& title, bool closable, ImGuiWindowFlags windowFlags)
@@ -167,6 +181,7 @@ void NetplayWindow::DrawRollbackTab()
 	DrawStartCapture();
 	ImGui::Separator();
 	DrawMatchConnect();
+	DrawStandbyRecovery();
 }
 
 void NetplayWindow::DrawRollbackNumbers()
@@ -300,11 +315,17 @@ void NetplayWindow::DrawNetcodeTab()
 	bool changed = DrawNetcodeOptions();
 
 	ImGui::Separator();
-	ImGui::BeginDisabled(NetcodeChoice::IsGameDefault(m_netcode));
+	DrawVersusCatchUp();
+	DrawUnreliableInputs();
+	ImGui::Separator();
+	ImGui::BeginDisabled(NetcodeChoice::IsGameDefault(m_netcode) && !g_settings.versusCatchUp &&
+		!g_settings.unreliableInputs);
 
 	if (ImGui::Button("Use Melty Blood's native netcode"))
 	{
 		m_netcode = NetcodeChoice::GameDefaults();
+		SetStayLevel(false);
+		SetUnreliableInputs(false);
 		changed = true;
 	}
 
@@ -312,6 +333,50 @@ void NetplayWindow::DrawNetcodeTab()
 
 	if (changed)
 		NetcodeChoice::Save(m_netcode);
+}
+
+void NetplayWindow::DrawVersusCatchUp()
+{
+	bool stayLevel = g_settings.versusCatchUp;
+
+	if (ImGui::Checkbox("Stay level with the opponent", &stayLevel))
+		SetStayLevel(stayLevel);
+
+	UiText::Help("Keeps both games on the same frame, so neither player gets most of the rollback. It works even if the "
+		"opponent has no mod, and replaces the two options about holds above. Restart the game after changing it. GekkoNet "
+		"matches use their own version.\nGame default: off.");
+}
+
+void NetplayWindow::DrawUnreliableInputs()
+{
+	if (!InputSendMode::IsInstalled())
+		return;
+
+	bool unreliable = g_settings.unreliableInputs;
+
+	if (ImGui::Checkbox("Don't hold inputs back when a packet is lost", &unreliable))
+		SetUnreliableInputs(unreliable);
+
+	UiText::Help("The game makes every later input wait until a lost packet is sent again. With this on, the next packet "
+		"covers the loss. It helps the opponent see your moves on time, and helps you when the opponent also has it on. "
+		"GekkoNet matches already work this way.\nGame default: off.");
+}
+
+void NetplayWindow::DrawStandbyRecovery()
+{
+	if (!StandbyRecovery::IsInstalled())
+		return;
+
+	bool recover = g_settings.standbyErrorRecovery;
+
+	if (ImGui::Checkbox("Keep searching after a matchmaking error", &recover))
+	{
+		StandbyRecovery::SetEnabled(recover);
+		Settings::SaveBool(kSection, "StandbyErrorRecovery", recover);
+	}
+
+	UiText::Help("While you wait for a ranked match in training, a search error puts you back in the queue instead of "
+		"ending the search. It gives up after 5 errors in a minute.\nGame default: off.");
 }
 
 void NetplayWindow::DrawInputDelay()
@@ -367,6 +432,7 @@ bool NetplayWindow::DrawNetcodeOptions()
 	UiText::Help("How often the game checks if you're ahead of the opponent and waits for them.\n"
 		"Game default: every 240 frames (4 s).");
 
+	ImGui::BeginDisabled(g_settings.versusCatchUp);
 	changed |= ImGui::Checkbox("Keep the game's follow-up holds", &m_netcode.timeSyncTail);
 	UiText::Help("After waiting once, the game keeps waiting a bit more for a while. Off removes those extra waits.\n"
 		"Game default: on.");
@@ -374,6 +440,7 @@ bool NetplayWindow::DrawNetcodeOptions()
 	changed |= ImGui::Checkbox("Hold for half the lead, as stock GGPO", &m_netcode.timeSyncHalveGap);
 	UiText::Help("The game waits out your whole lead, so both sides can end up taking turns waiting. This waits only "
 		"half, like normal GGPO.\nGame default: off.");
+	ImGui::EndDisabled();
 
 	return changed;
 }
@@ -457,26 +524,16 @@ void NetplayWindow::DrawMods()
 void NetplayWindow::DrawNetworkLogTab()
 {
 	ImGui::TextUnformatted("Network log");
-	UiText::Help("Writes connection info to MBTL-IM\\Logs (capped at 2 MB). Controlled by the mod's main logging toggle.");
+	UiText::Help("Connection info is part of the mod's log, on the lines that start with \"net\".");
 
-	bool logging = LoggerEnabled();
-	if (IsLoggingForced())
-	{
-		UiText::Muted("Logging is forced on in this build.");
-	}
-	else if (ImGui::Checkbox("Write the mod's log", &logging))
-	{
-		SetLogging(logging);
-	}
+	if (LoggerEnabled())
+		UiText::Muted("%s", GetLogFilePath().c_str());
 
-	if (NetLog::Path()[0] != '\0')
-		UiText::Muted("%s", NetLog::Path());
+	if (GetDroppedLogLines() > 0)
+		UiText::Warn("%u line(s) were dropped because they came faster than the file was written.", GetDroppedLogLines());
 
-	if (NetLog::Dropped() > 0)
-		UiText::Warn("%u line(s) were dropped because they came faster than the file was written.", NetLog::Dropped());
-
-	if (NetLog::IsOverBudget())
-		UiText::Warn("The network log reached the 2 MB limit for this session.");
+	if (IsLogFull())
+		UiText::Warn("The log reached its size limit for this session.");
 
 	ImGui::Separator();
 	ImGui::TextUnformatted("How the mod stays out of the connection");

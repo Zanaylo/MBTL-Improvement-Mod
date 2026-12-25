@@ -86,6 +86,6 @@ void DummyScriptGuideWindow::Draw()
 
 	ImGui::Spacing();
 	ImGui::TextWrapped("P2 also has a Slot (1-5), with Write to slot and Read from slot. Use Write to slot "
-		"when you want MBTL's own playback menu options (repeat, random, reversal). P1's Play runs through "
-		"Player Control directly.");
+		"when you want MBTL's own playback menu options (repeat, random, reversal). P1's Play drives "
+		"the character directly.");
 }

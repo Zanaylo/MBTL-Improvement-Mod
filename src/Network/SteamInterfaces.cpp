@@ -15,6 +15,7 @@ using GetSteamId_t = uint64_t(__cdecl*)(void*);
 using GetPersonaName_t = const char*(__cdecl*)(void*, uint64_t);
 using RequestUserInformation_t = bool(__cdecl*)(void*, uint64_t, bool);
 using SetLobbyMemberData_t = void(__cdecl*)(void*, uint64_t, const char*, const char*);
+using SetLobbyData_t = bool(__cdecl*)(void*, uint64_t, const char*, const char*);
 using GetNumLobbyMembers_t = int(__cdecl*)(void*, uint64_t);
 using GetLobbyOwner_t = uint64_t(__cdecl*)(void*, uint64_t);
 using GetLobbyMemberByIndex_t = uint64_t(__cdecl*)(void*, uint64_t, int);
@@ -41,6 +42,7 @@ GetSteamId_t g_getSteamId = nullptr;
 GetPersonaName_t g_getPersonaName = nullptr;
 RequestUserInformation_t g_requestUserInformation = nullptr;
 SetLobbyMemberData_t g_setLobbyMemberData = nullptr;
+SetLobbyData_t g_setLobbyData = nullptr;
 GetNumLobbyMembers_t g_getNumLobbyMembers = nullptr;
 GetLobbyOwner_t g_getLobbyOwner = nullptr;
 GetLobbyMemberByIndex_t g_getLobbyMemberByIndex = nullptr;
@@ -124,6 +126,7 @@ bool SteamInterfaces::Initialize()
 	g_getPersonaName = Resolve<GetPersonaName_t>("SteamAPI_ISteamFriends_GetFriendPersonaName");
 	g_requestUserInformation = Resolve<RequestUserInformation_t>("SteamAPI_ISteamFriends_RequestUserInformation");
 	g_setLobbyMemberData = Resolve<SetLobbyMemberData_t>("SteamAPI_ISteamMatchmaking_SetLobbyMemberData");
+	g_setLobbyData = Resolve<SetLobbyData_t>("SteamAPI_ISteamMatchmaking_SetLobbyData");
 	g_getNumLobbyMembers = Resolve<GetNumLobbyMembers_t>("SteamAPI_ISteamMatchmaking_GetNumLobbyMembers");
 	g_getLobbyOwner = Resolve<GetLobbyOwner_t>("SteamAPI_ISteamMatchmaking_GetLobbyOwner");
 	g_getLobbyMemberByIndex = Resolve<GetLobbyMemberByIndex_t>("SteamAPI_ISteamMatchmaking_GetLobbyMemberByIndex");
@@ -290,6 +293,26 @@ bool SteamInterfaces::SetLobbyMemberData(uint64_t lobby, const char* key, const 
 	}
 
 	return true;
+}
+
+bool SteamInterfaces::SetLobbyData(uint64_t lobby, const char* key, const char* value)
+{
+	if (!g_ready || g_setLobbyData == nullptr || lobby == 0 || key == nullptr || value == nullptr)
+		return false;
+
+	void* const matchmaking = Call(g_matchmaking);
+
+	if (matchmaking == nullptr)
+		return false;
+
+	__try
+	{
+		return g_setLobbyData(matchmaking, lobby, key, value);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		return false;
+	}
 }
 
 int SteamInterfaces::GetNumLobbyMembers(uint64_t lobby)

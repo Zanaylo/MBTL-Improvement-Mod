@@ -1,5 +1,6 @@
 #include "Training/SaveStates/TrainingSaveStates.h"
 
+#include "Core/interfaces.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "Game/Anchors.h"
@@ -9,7 +10,10 @@
 #include "Hooks/ImageScanner.h"
 #include "Palette/PaletteOwner.h"
 #include "Training/BattleMap.h"
+#include "Training/Dummy/PlayerControl.h"
 #include "Training/GameState.h"
+#include "Training/SaveStates/LeverRelease.h"
+#include "Training/SaveStates/RecordingState.h"
 #include "Training/SaveStates/SaveStateBlob.h"
 
 #include <windows.h>
@@ -74,6 +78,7 @@ using DeserializeHudOverlayFn = int(__stdcall*)(uint8_t* buffer);
 using DeserializePaniManagerFn = int(__fastcall*)(void* manager, void* unused, uint8_t* buffer);
 using DeserializePaniAnimeFn = int(__fastcall*)(void* anime, void* unused, uint8_t* buffer);
 using CheckTrainingResetInputFn = int(__cdecl*)();
+using ApplyDummySettingsFn = void(__fastcall*)(int side, int keepSlot);
 
 struct SaveAnchors
 {
@@ -131,6 +136,7 @@ struct SlotEntry
 	uint64_t sessionId = 0;
 	SaveStateBlob::Snapshot diskSnapshot;
 	std::vector<uint8_t> sessionData;
+	RecordingState recording;
 };
 
 struct SaveJob
@@ -161,6 +167,7 @@ DeserializeHudOverlayFn g_deserializeHudOverlayOriginal = nullptr;
 DeserializePaniManagerFn g_deserializePaniManagerOriginal = nullptr;
 DeserializePaniAnimeFn g_deserializePaniAnimeOriginal = nullptr;
 CheckTrainingResetInputFn g_resetInputOriginal = nullptr;
+ApplyDummySettingsFn g_applyDummySettingsOriginal = nullptr;
 
 bool g_installed = false;
 bool g_hooksEnabled = true;
@@ -172,6 +179,10 @@ std::atomic<int> g_pendingAutoActivateSlot{ kNoSlot };
 std::atomic<int> g_pendingSaveSlot{ kNoSlot };
 std::atomic<int> g_pendingLoadSlot{ kNoSlot };
 std::atomic<ULONGLONG> g_resetSuppressUntil{ 0 };
+std::atomic<int> g_shortcutDirection{ 0 };
+
+LeverRelease g_leverRelease;
+bool g_nativeLoadRunning = false;
 
 CaptureState g_capture;
 thread_local uint32_t t_activePaniOwner = 0;
@@ -184,6 +195,7 @@ uint64_t g_sessionId = 0;
 bool g_matchScanDone = false;
 bool g_userTouchedSlot = false;
 SlotEntry g_slots[TrainingSaveStates::kSlotCount];
+RecordingState g_nativeRecording;
 
 std::mutex g_ioMutex;
 std::condition_variable g_ioCv;
@@ -195,11 +207,6 @@ bool g_ioWorkerStarted = false;
 bool ValidSlot(int slot)
 {
 	return slot >= 0 && slot < TrainingSaveStates::kSlotCount;
-}
-
-bool IsTrainingOffline()
-{
-	return GameState::AllowsTrainingTools() && GameState::IsTraining();
 }
 
 uint32_t ReadDwordOrZero(uintptr_t address)
@@ -873,8 +880,17 @@ uint32_t ReadPaniManagerLiveOwner(const void* mgr)
 	}
 }
 
+bool IsNativeSave(const uint8_t* buffer)
+{
+	return g_anchors.nativeBuffer != nullptr && buffer >= g_anchors.nativeBuffer &&
+		buffer < g_anchors.nativeBuffer + SaveOff::kBufferSize;
+}
+
 int __stdcall HookedDeserializeHudOverlay(uint8_t* buffer)
 {
+	if (IsNativeSave(buffer))
+		g_nativeLoadRunning = true;
+
 	if (buffer != nullptr && g_anchors.hudOverlaySlots != 0)
 	{
 		for (int i = 0; i < SaveOff::kHudOverlaySlotCount; ++i)
@@ -1038,6 +1054,11 @@ bool ActivateSlotIntoNativeBuffer(int slot, bool clearValidOnMiss = true)
 
 	WriteFlag(g_anchors.activeFlag, 1);
 
+	{
+		std::lock_guard<std::mutex> lock(g_mutex);
+		g_nativeRecording = g_slots[slot].recording;
+	}
+
 	if (fromDisk)
 	{
 		LOG("TrainingSaveStates: preloaded slot %d from disk (%u bytes)",
@@ -1065,6 +1086,7 @@ void StartNewMatchLocked(int p1, int p2, const SaveStateBlob::Anchors& anchors, 
 		g_slots[i].sessionId = 0;
 		g_slots[i].diskSnapshot = {};
 		g_slots[i].sessionData.clear();
+		g_slots[i].recording = {};
 	}
 
 	g_selectedSlot.store(0, std::memory_order_release);
@@ -1798,6 +1820,7 @@ int __stdcall HookedSerializeBattleState(int mode, uint8_t* buffer, int unused)
 	g_capture.lastBattleObjectEnd = nullptr;
 	CaptureLiveAnchors(g_capture.anchors);
 
+	const RecordingState recording = RecordingStates::Capture();
 	const int written = g_serializeOriginal(mode, buffer, unused);
 
 	g_capture.active = false;
@@ -1840,6 +1863,8 @@ int __stdcall HookedSerializeBattleState(int mode, uint8_t* buffer, int unused)
 		slot.hasSessionData = true;
 		slot.sessionId = g_sessionId;
 		slot.sessionData = snapshot.data;
+		slot.recording = recording;
+		g_nativeRecording = recording;
 		slot.hasDiskFile = willPersist;
 		slot.hasDiskSnapshot = false;
 		slot.diskSnapshot = {};
@@ -1909,13 +1934,16 @@ int __cdecl HookedCheckTrainingResetInput()
 	if (now < g_resetSuppressUntil.load(std::memory_order_acquire))
 		return 0;
 
-	if (ReadTrainingHeldDirection() == SaveOff::kDirectionUpRight)
+	const int direction = g_settings.loadStateDirection;
+
+	if (direction != 0 && ReadTrainingHeldDirection() == direction)
 	{
 		const int slot = g_selectedSlot.load(std::memory_order_acquire);
 		if (!TrainingSaveStates::HasSlot(slot))
 			return result;
 
 		g_resetSuppressUntil.store(now + kPostLoadResetCooldownMs, std::memory_order_release);
+		g_shortcutDirection.store(direction, std::memory_order_release);
 		g_pendingLoadSlot.store(slot, std::memory_order_release);
 		return 0;
 	}
@@ -1923,9 +1951,31 @@ int __cdecl HookedCheckTrainingResetInput()
 	return result;
 }
 
+int IgnoreShortcutDirection(int player, int lever)
+{
+	if (!g_leverRelease.IsArmed() || player == PlayerControl::GetDummySide())
+		return lever;
+
+	return g_leverRelease.Filter(lever, ReadTrainingHeldDirection(), GameState::FrameCounter());
+}
+
+void __fastcall HookedApplyDummySettings(int side, int keepSlot)
+{
+	g_applyDummySettingsOriginal(side, keepSlot);
+
+	if (!g_nativeLoadRunning)
+		return;
+
+	g_nativeLoadRunning = false;
+	g_leverRelease.Arm(g_shortcutDirection.exchange(0, std::memory_order_acq_rel));
+
+	std::lock_guard<std::mutex> lock(g_mutex);
+	RecordingStates::Restore(g_nativeRecording);
+}
+
 void SetAllSaveHooksEnabled(bool enabled)
 {
-	uint8_t* const targets[] = {
+	HookManager::SetHooksEnabled({
 		g_anchors.serialize,
 		g_anchors.serializeActiveObjectTable,
 		g_anchors.serializeChara,
@@ -1937,18 +1987,13 @@ void SetAllSaveHooksEnabled(bool enabled)
 		g_anchors.deserializePaniManager,
 		g_anchors.deserializePaniAnime,
 		g_anchors.checkResetFn,
-	};
-
-	for (uint8_t* target : targets)
-	{
-		if (target != nullptr)
-			HookManager::SetHookEnabled(target, enabled);
-	}
+		RecordingStates::ApplyDummySettings(),
+	}, enabled);
 }
 
 void ParkHooksOutsideTraining()
 {
-	const bool wanted = IsTrainingOffline();
+	const bool wanted = GameState::IsOfflineTraining();
 	if (wanted == g_hooksEnabled)
 		return;
 
@@ -2034,7 +2079,7 @@ bool ResolveResetAnchors()
 	}
 
 	g_anchors.checkResetFn = resetFn;
-	Anchors::Record("Training reset input", reinterpret_cast<uintptr_t>(resetFn), "Up-Right + Reset load state");
+	Anchors::Record("Training reset input", reinterpret_cast<uintptr_t>(resetFn), "direction + Reset load state");
 	return true;
 }
 
@@ -2504,9 +2549,17 @@ bool TrainingSaveStates::Install()
 			reinterpret_cast<void*>(&HookedCheckTrainingResetInput),
 			reinterpret_cast<void**>(&g_resetInputOriginal), "TrainingSaveStates::CheckResetInput"))
 		{
-			LOG("TrainingSaveStates: Up-Right + Reset load state ready (reset=%p fetch=%p)",
+			PlayerControl::SetLeverFilter(&IgnoreShortcutDirection);
+			LOG("TrainingSaveStates: direction + Reset load state ready (reset=%p fetch=%p)",
 				g_anchors.checkResetFn, g_anchors.fetchPadByPlayerFn);
 		}
+	}
+
+	if (RecordingStates::Resolve())
+	{
+		HookManager::CreateHook(RecordingStates::ApplyDummySettings(),
+			reinterpret_cast<void*>(&HookedApplyDummySettings),
+			reinterpret_cast<void**>(&g_applyDummySettingsOriginal), "TrainingSaveStates::ApplyDummySettings");
 	}
 
 	EnsureIoWorkerStarted();
@@ -2524,7 +2577,7 @@ bool TrainingSaveStates::Install()
 
 bool TrainingSaveStates::IsAvailable()
 {
-	if (!g_installed || !IsTrainingOffline())
+	if (!g_installed || !GameState::IsOfflineTraining())
 		return false;
 
 	return PaletteOwner::CharaNumber(0) >= 0 && PaletteOwner::CharaNumber(1) >= 0;
@@ -2650,6 +2703,7 @@ bool TrainingSaveStates::ClearSlot(int slot)
 		g_slots[slot].sessionId = 0;
 		g_slots[slot].diskSnapshot = {};
 		g_slots[slot].sessionData.clear();
+		g_slots[slot].recording = {};
 		UpdateSlotMaskLocked();
 	}
 

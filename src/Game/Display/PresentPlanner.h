@@ -24,6 +24,8 @@ public:
 
 	explicit PresentPlanner(double maxRateMismatch);
 
+	static int64_t DeadlineAfterSkip(int64_t windowStartTicks, int64_t refreshTicks);
+
 	void SetLeadTicks(int64_t leadTicks);
 	void SetPhaseOffsetTicks(int64_t phaseOffsetTicks);
 	Plan Next(int64_t nowTicks, int64_t deadlineTicks, int64_t framePeriodTicks, const DisplayGrid& grid) const;

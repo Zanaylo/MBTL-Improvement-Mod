@@ -473,6 +473,12 @@ uint16_t DrawnInvuln(const PlayerState::State& state, State classified)
 	return invuln;
 }
 
+uint16_t DrawnStatus(const PlayerState::State& state, State classified)
+{
+	const uint16_t clash = state.clash ? PlayerState::kStatusClash : 0;
+	return DrawnInvuln(state, classified) | clash;
+}
+
 uint8_t DrawnAttackMark(const PlayerState::State& state)
 {
 	if (state.attackBoxes <= 0 || state.attackAttrs == 0)
@@ -811,7 +817,7 @@ void WriteFrame(int player, const PlayerState::State* state, State classified)
 	frame.teching = PlayerState::IsTeching(*state);
 	frame.airborne = PlayerState::IsAirborne(*state);
 	frame.pattern = state->pattern;
-	frame.invuln = DrawnInvuln(*state, classified);
+	frame.status = DrawnStatus(*state, classified);
 	frame.attackMark = DrawnAttackMark(*state);
 	frame.hitStart = g_tracked[player].hitStartThisTick;
 }
@@ -819,12 +825,13 @@ void WriteFrame(int player, const PlayerState::State* state, State classified)
 void Trace(int player, const PlayerState::State& state, State classified, bool recorded)
 {
 	LOG("meter: f%d %s p%d %-12s pat=%u cmd=%u mc=%08X %08X %08X %08X %08X stance=%u free=%d cn=%u cs=%u stop=%d "
-		"stun=%d react=%d guard=%d shield=%d armor=%d run=%d atk=%d prj=%d inv=%04X am=%02X",
+		"stun=%d react=%d guard=%d shield=%d armor=%d run=%d atk=%d prj=%d inv=%04X am=%02X clash=%d",
 		g_frame, recorded ? "rec " : "skip", player + 1, FrameMeter::GetStateName(classified), state.pattern, state.command,
 		state.moveCode[0], state.moveCode[1], state.moveCode[2], state.moveCode[3], state.moveCode[4], state.stance,
 		state.actionable ? 1 : 0, state.cancelNormal, state.cancelSpecial, state.hitstop, state.stunTimer,
 		state.inReaction ? 1 : 0, state.inGuard ? 1 : 0, state.shield ? 1 : 0, state.armor ? 1 : 0,
-		state.running ? 1 : 0, state.attackBoxes, state.projectileActive ? 1 : 0, state.invuln, state.attackAttrs);
+		state.running ? 1 : 0, state.attackBoxes, state.projectileActive ? 1 : 0, state.invuln, state.attackAttrs,
+		state.clash ? 1 : 0);
 }
 
 void NoteCommand(int player, const PlayerState::State& state, State classified)
@@ -1219,6 +1226,7 @@ const char* FrameMeter::GetMarkerName(Marker marker)
 	{
 	case Marker_Projectile: return "Projectile Active";
 	case Marker_Tech: return "Teching";
+	case Marker_Clash: return "Clash";
 	case Marker_FullInvuln: return "Full Invincibility";
 	case Marker_StrikeInvuln: return "Strike Invincibility";
 	case Marker_ThrowInvuln: return "Throw Invincibility";
@@ -1233,10 +1241,11 @@ const char* FrameMeter::GetMarkerName(Marker marker)
 	}
 }
 
-uint16_t FrameMeter::GetMarkerInvulnBit(Marker marker)
+uint16_t FrameMeter::GetMarkerStatusBit(Marker marker)
 {
 	switch (marker)
 	{
+	case Marker_Clash: return PlayerState::kStatusClash;
 	case Marker_FullInvuln: return PlayerState::Invuln_Full;
 	case Marker_StrikeInvuln: return PlayerState::Invuln_Strike;
 	case Marker_ThrowInvuln: return PlayerState::Invuln_Throw;
@@ -1257,6 +1266,7 @@ uint32_t FrameMeter::GetMarkerColor(Marker marker)
 	{
 	case Marker_Projectile: return Argb(240, 170, 40);
 	case Marker_Tech: return Argb(120, 240, 190);
+	case Marker_Clash: return Argb(60, 220, 230);
 	case Marker_FullInvuln: return Argb(255, 255, 255);
 	case Marker_StrikeInvuln: return Argb(60, 140, 255);
 	case Marker_ThrowInvuln: return Argb(255, 210, 74);
@@ -1265,7 +1275,7 @@ uint32_t FrameMeter::GetMarkerColor(Marker marker)
 	case Marker_BodyInvuln: return Argb(124, 224, 74);
 	case Marker_LegsInvuln: return Argb(180, 90, 255);
 	case Marker_DiveInvuln: return Argb(255, 79, 208);
-	case Marker_HighMidInvuln: return Argb(90, 200, 220);
+	case Marker_HighMidInvuln: return Argb(176, 132, 84);
 	case Marker_LowMidInvuln: return Argb(220, 60, 60);
 	default: return Argb(255, 255, 255);
 	}

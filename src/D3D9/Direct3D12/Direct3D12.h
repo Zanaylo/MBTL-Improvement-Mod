@@ -9,7 +9,7 @@ struct ID3D12Device;
 namespace Direct3D12
 {
 	bool IsChosen();
-	void Choose(bool on);
+	void GiveUp();
 
 	IDirect3D9* CreateDirect3D9(UINT sdkVersion);
 	bool IsRunning();

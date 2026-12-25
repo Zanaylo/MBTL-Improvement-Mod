@@ -114,12 +114,12 @@ bool CreateDeviceAndQueue()
 
 bool Direct3D12::IsChosen()
 {
-	return RendererChoice::IsDirect3D12(g_settings.renderer);
+	return RendererChoice::Parse(g_settings.renderer) == RendererChoice::Renderer::Direct3D12;
 }
 
-void Direct3D12::Choose(bool on)
+void Direct3D12::GiveUp()
 {
-	g_settings.renderer = on ? RendererChoice::kDirect3D12 : RendererChoice::kDirect3D9;
+	g_settings.renderer = RendererChoice::SavedName(RendererChoice::Renderer::Direct3D9);
 	Settings::SaveString(kSection, kKey, g_settings.renderer.c_str());
 }
 

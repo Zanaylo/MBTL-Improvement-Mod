@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Core/PadCombo.h"
+
 #include <windows.h>
 
 namespace XInputPads
@@ -29,5 +31,15 @@ namespace XInputPads
 		DWORD m_packet[kSlots] = {};
 		Pad m_previous[kSlots] = {};
 		bool m_hasPrevious[kSlots] = {};
+	};
+
+	class HeldReader
+	{
+	public:
+		PadCombo::Buttons Read();
+
+	private:
+		bool m_live[kSlots] = {};
+		DWORD m_retryTick[kSlots] = {};
 	};
 }

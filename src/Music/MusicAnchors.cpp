@@ -18,7 +18,8 @@ constexpr size_t kNotFound = static_cast<size_t>(-1);
 constexpr size_t kOperandBytes = 4;
 constexpr uint32_t kStoredOne = 1;
 constexpr uint32_t kStoredZero = 0;
-constexpr int kMostAnchors = 16;
+constexpr int kMostAnchors = 24;
+constexpr size_t kDestroyAt = 1;
 
 struct Body
 {
@@ -227,6 +228,12 @@ void ResolveCommands()
 	g_addresses.extension = played[extensionAt];
 	g_addresses.pathBuilder = played[extensionAt - 1];
 
+	if (extensionAt + 1 < played.size() && extensionAt > kDestroyAt + 1)
+	{
+		g_addresses.destroy = played[kDestroyAt];
+		g_addresses.load = played[extensionAt + 1];
+	}
+
 	const std::vector<uint8_t*> stopped = ImageScanner::CallSequence(stop);
 	uint8_t* const volume = stopped.empty() ? nullptr : stopped.back();
 
@@ -301,6 +308,8 @@ void RecordAll()
 	Name("PlayBgm", AddressOf(g_addresses.play), "the music hook");
 	Name("StopBgm", AddressOf(g_addresses.stop), "needed for Stop and Play from the window");
 	Name("StartBgm", AddressOf(g_addresses.start), "needed for Play from the window");
+	Name("Load track", AddressOf(g_addresses.load), "decodes the file, on the mod's thread for Play from the window");
+	Name("Destroy track", AddressOf(g_addresses.destroy), "");
 	Name("SetBgmVolume", AddressOf(g_addresses.setVolume), "keeps the per-track volume");
 	Name("BGM stream", g_addresses.stream, "");
 	Name("BGM track volume", g_addresses.trackVolume, "");

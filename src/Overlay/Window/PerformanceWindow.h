@@ -22,7 +22,9 @@ private:
 	bool DrawDisplayGroup();
 	bool DrawAdvanced();
 	bool DrawPresets();
+	void DrawDiagnostics();
 
+	bool DrawStageResolution();
 	bool DrawPotatoHeight();
 	bool DrawEmptyStage();
 	void DrawPotatoState();

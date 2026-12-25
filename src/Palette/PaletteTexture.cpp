@@ -100,14 +100,18 @@ bool Transfer(IDirect3DTexture9* texture, uint8_t* read, const uint8_t* write, u
 
 IDirect3DTexture9* PaletteTexture::Own(uintptr_t owner)
 {
-	uint32_t holder = 0;
-	return owner != 0 && TryRead(owner + Palette::kOwnerTexture, holder) ? FromHolder(holder) : nullptr;
+	return owner != 0 ? InSlot(owner + Palette::kOwnerTexture) : nullptr;
 }
 
 IDirect3DTexture9* PaletteTexture::Shared(uintptr_t shared)
 {
+	return shared != 0 ? InSlot(shared + Palette::kSharedTexture) : nullptr;
+}
+
+IDirect3DTexture9* PaletteTexture::InSlot(uintptr_t slot)
+{
 	uint32_t holder = 0;
-	return shared != 0 && TryRead(shared + Palette::kSharedTexture, holder) ? FromHolder(holder) : nullptr;
+	return TryRead(slot, holder) ? FromHolder(holder) : nullptr;
 }
 
 bool PaletteTexture::Read(IDirect3DTexture9* texture, uint8_t* outRgba)

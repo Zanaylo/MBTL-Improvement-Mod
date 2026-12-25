@@ -88,12 +88,14 @@ void Settings::Load()
 #define SETTING_FLOAT(member, section, key, fallback) g_settings.member = ReadFloat(section, key, fallback);
 #define SETTING_STRING(member, section, key, fallback) g_settings.member = ReadText(section, key, fallback);
 #define SETTING_KEY(member, section, key, fallback) g_settings.member = KeyBinds::Parse(ReadText(section, key, fallback));
+#define SETTING_PAD(member, section, key) g_settings.member = PadCombo::Parse(ReadText(section, key, ""));
 #include "Core/settings.def"
 #undef SETTING_INT
 #undef SETTING_BOOL
 #undef SETTING_FLOAT
 #undef SETTING_STRING
 #undef SETTING_KEY
+#undef SETTING_PAD
 
 	if (!g_streamerFrozen)
 	{
@@ -130,6 +132,11 @@ void Settings::SaveString(const char* section, const char* key, const char* valu
 void Settings::SaveKey(const char* section, const char* key, const KeyBind& bind)
 {
 	SaveString(section, key, KeyBinds::Format(bind).c_str());
+}
+
+void Settings::SavePad(const char* section, const char* key, PadCombo::Buttons combo)
+{
+	SaveString(section, key, PadCombo::Format(combo).c_str());
 }
 
 std::string Settings::ReadSection(const char* section)

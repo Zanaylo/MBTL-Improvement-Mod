@@ -15,6 +15,8 @@ namespace DeviceHooks
 	bool IsInstalled();
 	void SetGameFullscreen(bool fullscreen);
 	bool IsFullscreen();
+	void SetGameBackBufferFormat(D3DFORMAT format);
+	D3DFORMAT GameBackBufferFormat();
 
 	IDirect3DDevice9* Device();
 	HWND Window();

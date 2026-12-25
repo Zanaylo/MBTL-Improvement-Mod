@@ -22,10 +22,11 @@ private:
 	void DrawFreezeModeCombo();
 	void DrawAutoPauseControls();
 	void DrawTimingControls();
-	void DrawPlayerControlButton();
 	void DrawSaveStatesControls();
+	void DrawLoadShortcut();
 	void DrawQuickTrainingControls();
 	void DrawDummyScriptControls();
+	void DrawReversalControls();
 	void DrawExtras();
 	void DrawStageColourControls();
 	void DrawHitboxTypes();

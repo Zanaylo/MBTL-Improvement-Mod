@@ -34,6 +34,8 @@ namespace BgmTable
 	int CurrentId();
 	int Playing();
 	bool HasStream();
+	bool SetStream(void* track);
+	bool Unload();
 	bool IsLoaded();
 	bool IsStarted();
 	bool IsMuted();

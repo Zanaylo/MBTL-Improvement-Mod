@@ -6,6 +6,7 @@
 #include "Overlay/FrameMeterHud.h"
 #include "Overlay/Hud/HealthReadout.h"
 #include "Overlay/Hud/ProrationHud.h"
+#include "Overlay/Panels/ReversalControls.h"
 #include "Overlay/UiScale.h"
 #include "Overlay/UiText.h"
 #include "Overlay/Window/HitboxOverlay.h"
@@ -19,10 +20,12 @@
 #include "Training/CutInDraw.h"
 #include "Training/Dummy/DummyScript.h"
 #include "Training/Dummy/PlayerControl.h"
+#include "Training/Dummy/ReversalDelay.h"
 #include "Training/FrameMeter.h"
 #include "Training/FrameStepper.h"
 #include "Training/GameState.h"
 #include "Training/QuickTraining.h"
+#include "Training/SaveStates/LoadShortcut.h"
 #include "Training/SaveStates/TrainingSaveStates.h"
 
 #include <imgui.h>
@@ -34,6 +37,7 @@
 namespace {
 
 constexpr float kOptionWidth = 160.0f;
+constexpr float kShortcutWidth = 200.0f;
 constexpr const char* kFrameMeter = "FrameMeter";
 constexpr const char* kTraining = "Training";
 constexpr const char* kVideo = "Video";
@@ -218,28 +222,38 @@ void TrainingPanel::Draw()
 	DrawCutInControls();
 	ImGui::Spacing();
 	DrawFrameStepControls();
-	DrawPlayerControlButton();
 	DrawSaveStatesControls();
 	DrawQuickTrainingControls();
 	DrawAutoPauseControls();
 	DrawTimingControls();
 	DrawDummyScriptControls();
+	DrawReversalControls();
 	DrawExtras();
 	DrawHitboxTypes();
 	DrawFrameMeterOptions();
 	PersistAutoPause();
 }
 
-void TrainingPanel::DrawPlayerControlButton()
+void TrainingPanel::DrawLoadShortcut()
 {
-	if (!PlayerControl::IsAvailable())
-		return;
+	const int selected = LoadShortcut::Selected();
 
-	ImGui::Spacing();
-	DrawWindowButton(WindowType_PlayerControl, "Player control...", "Close player control");
+	ImGui::SetNextItemWidth(Ui::Scaled(kShortcutWidth));
 
-	if (ImGui::IsItemHovered())
-		ImGui::SetTooltip("Control P1, P2 or both from one controller, view live inputs and measure input lag.");
+	if (ImGui::BeginCombo("Load shortcut", LoadShortcut::At(selected).name))
+	{
+		for (int i = 0; i < LoadShortcut::kDirections; ++i)
+		{
+			if (ImGui::Selectable(LoadShortcut::At(i).name, i == selected))
+				LoadShortcut::Select(i);
+		}
+
+		ImGui::EndCombo();
+	}
+
+	UiText::Muted("The direction is ignored after the load until you release it.");
+	UiText::Muted("Every direction except Up-Right and Up-Left replaces one of the game's own position resets.");
+	UiText::Muted("Controller buttons for save and load: Config > Keybinds.");
 }
 
 void TrainingPanel::DrawSaveStatesControls()
@@ -296,7 +310,7 @@ void TrainingPanel::DrawSaveStatesControls()
 		TrainingSaveStates::ClearSlot(selected);
 	ImGui::EndDisabled();
 
-	UiText::Muted("Hold Up-Right + Training Reset to load the selected slot.");
+	DrawLoadShortcut();
 	ImGui::TreePop();
 }
 
@@ -526,6 +540,15 @@ void TrainingPanel::DrawDummyScriptControls()
 	ImGui::TreePop();
 }
 
+void TrainingPanel::DrawReversalControls()
+{
+	if (!ReversalDelay::IsAvailable() || !ImGui::TreeNode("Reversal action"))
+		return;
+
+	ReversalControls::Draw();
+	ImGui::TreePop();
+}
+
 void TrainingPanel::DrawExtras()
 {
 	if (!ImGui::TreeNode("Extras"))
@@ -634,8 +657,8 @@ void TrainingPanel::DrawFrameMeterOptions()
 	ImGui::SameLine();
 	SavedCheckbox("Hitstun, gap and flash", &g_settings.frameMeterTotals, "LineTotals",
 		"A line above and below the bars with totals for blockstun, hitstun, gaps, super flash and damage.");
-	SavedCheckbox("Invincibility Row", &g_settings.frameMeterAttributes, "AttributeRow",
-		"Thin row under each bar showing what the character is invulnerable to on each frame.");
+	SavedCheckbox("Status Row", &g_settings.frameMeterAttributes, "AttributeRow",
+		"Thin row under each bar showing what the character is invulnerable to and when it can clash.");
 	SavedCheckbox("Attack Row", &g_settings.frameMeterAttackRow, "AttackRow",
 		"Thin row above each bar showing Head, Foot or Air attack properties on active frames.");
 	SavedCheckbox("Place automatically", &g_settings.frameMeterAuto, "PlaceAutomatically",

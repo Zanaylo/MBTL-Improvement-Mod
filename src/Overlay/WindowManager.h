@@ -22,6 +22,7 @@ public:
 
 	bool IsInitialized() const { return m_initialized; }
 	bool IsInteractive() const { return m_interactive; }
+	bool HasFocus() const { return m_hasFocus; }
 	bool WantsInputCapture() const;
 
 	WindowContainer* GetContainer() { return m_container.get(); }

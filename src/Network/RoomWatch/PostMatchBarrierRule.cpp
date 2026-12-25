@@ -23,20 +23,63 @@ PostMatchBarrierRule::Step StepFor(int task, bool roomScreenIsLight)
 	}
 }
 
+// Log of 2026-12-24: after a match the room goes battle, leaving-battle (0x17), then barrier 1, so 0x17 is not the end.
+bool IsPostMatchClearedTask(int task)
+{
+	return task == Room::kRoomTaskIdle ||
+		task == Room::kRoomTaskWaitingForMatch;
 }
 
-PostMatchBarrierRule::PostMatchBarrierRule(uint32_t graceMs)
-	: m_graceMs(graceMs)
+}
+
+PostMatchBarrierRule::PostMatchBarrierRule(uint32_t graceMs, uint32_t graceWithPlayersInRoomMs)
+	: m_graceMs(graceMs), m_graceWithPlayersInRoomMs(graceWithPlayersInRoomMs)
 {
 }
 
-PostMatchBarrierRule::Step PostMatchBarrierRule::Update(int task, bool roomScreenIsLight, uint32_t now)
+bool PostMatchBarrierRule::MaySkip(bool isRoomOwner, bool isSeated, bool ownerWaitsForThisMachine)
 {
-	const Step step = StepFor(task, roomScreenIsLight);
+	if (isRoomOwner)
+		return false;
+
+	return !isSeated || !ownerWaitsForThisMachine;
+}
+
+void PostMatchBarrierRule::Arm()
+{
+	Reset();
+	m_armed = true;
+	m_reloadedScreen = false;
+}
+
+void PostMatchBarrierRule::Disarm()
+{
+	Reset();
+	m_armed = false;
+}
+
+bool PostMatchBarrierRule::IsArmed() const
+{
+	return m_armed;
+}
+
+PostMatchBarrierRule::Step PostMatchBarrierRule::Update(int task, bool roomScreenIsLight,
+	bool anotherMatchIsRunning, bool ownerWaitsForThisMachine, uint32_t now)
+{
+	if (!m_armed)
+	{
+		Reset();
+		return Step::None;
+	}
+
+	const Step step = StepFor(task, roomScreenIsLight && !m_reloadedScreen);
 
 	if (step == Step::None)
 	{
-		Reset();
+		if (IsPostMatchClearedTask(task))
+			Disarm();
+		else
+			Reset();
 		return Step::None;
 	}
 
@@ -47,10 +90,20 @@ PostMatchBarrierRule::Step PostMatchBarrierRule::Update(int task, bool roomScree
 		return Step::None;
 	}
 
-	if (!m_steppedIn && now - m_seenAt < m_graceMs)
+	const bool barrierMayOpen = ownerWaitsForThisMachine && !anotherMatchIsRunning;
+	const uint32_t grace = barrierMayOpen ? m_graceWithPlayersInRoomMs : m_graceMs;
+
+	if (!m_steppedIn && now - m_seenAt < grace)
 		return Step::None;
 
 	m_steppedIn = true;
+
+	if (step == Step::ReloadRoomScreen)
+		m_reloadedScreen = true;
+
+	if (step == Step::EnterIdle)
+		Disarm();
+
 	return step;
 }
 

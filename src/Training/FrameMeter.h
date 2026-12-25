@@ -28,6 +28,7 @@ namespace FrameMeter
 		Marker_Projectile,
 		Marker_Tech,
 
+		Marker_Clash,
 		Marker_FullInvuln,
 		Marker_StrikeInvuln,
 		Marker_ThrowInvuln,
@@ -53,7 +54,7 @@ namespace FrameMeter
 
 	constexpr int kPlayers = 2;
 	constexpr int kCapacity = 600;
-	constexpr int kFirstInvulnMarker = Marker_FullInvuln;
+	constexpr int kFirstStatusMarker = Marker_Clash;
 
 	constexpr int kComboStops = 8;
 	constexpr int kMinComboHits = 1;
@@ -112,7 +113,7 @@ namespace FrameMeter
 		State state;
 		bool projectileActive;
 		bool teching;
-		uint16_t invuln;
+		uint16_t status;
 		bool airborne;
 		uint16_t pattern;
 		uint8_t attackMark;
@@ -148,7 +149,7 @@ namespace FrameMeter
 	const char* GetStateName(State state);
 	uint32_t GetStateColor(State state);
 
-	uint16_t GetMarkerInvulnBit(Marker marker);
+	uint16_t GetMarkerStatusBit(Marker marker);
 	const char* GetMarkerName(Marker marker);
 	uint32_t GetMarkerColor(Marker marker);
 

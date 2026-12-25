@@ -57,7 +57,7 @@ int NoiseKind(const char* format)
 
 bool Swallow(const char* format)
 {
-	if (NetLog::IsOverBudget())
+	if (!NetLog::IsEnabled())
 		return true;
 
 	const int kind = NoiseKind(format);
@@ -146,7 +146,7 @@ void GgpoLogCapture::SetEnabled(bool enabled)
 		Switch(enabled);
 
 	g_enabled = enabled;
-	strncpy_s(g_status, enabled ? "on, GGPO's lines go to the network log" : "off", _TRUNCATE);
+	strncpy_s(g_status, enabled ? "on, GGPO's lines go to the log" : "off", _TRUNCATE);
 	NetLog::Write("ggpo log capture %s", enabled ? "on" : "off");
 }
 

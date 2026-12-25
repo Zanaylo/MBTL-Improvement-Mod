@@ -4,6 +4,9 @@
 #include "Core/logger.h"
 #include "Core/utils.h"
 
+#include <functional>
+
+// The same file in two languages often has the same size and date, so the path is part of the stamp.
 uint64_t FileCache::StampOf(const std::string& path)
 {
 	WIN32_FILE_ATTRIBUTE_DATA info = {};
@@ -15,7 +18,7 @@ uint64_t FileCache::StampOf(const std::string& path)
 		info.ftLastWriteTime.dwLowDateTime;
 	const uint64_t size = (static_cast<uint64_t>(info.nFileSizeHigh) << 32) | info.nFileSizeLow;
 
-	return written ^ (size * 0x9E3779B97F4A7C15ull);
+	return written ^ (size * 0x9E3779B97F4A7C15ull) ^ std::hash<std::string>()(path);
 }
 
 const std::vector<uint8_t>* FileCache::Find(const std::string& key, uint64_t stamp) const
@@ -65,7 +68,7 @@ const std::vector<uint8_t>* FileCache::Get(const std::string& key, const std::st
 	}
 
 	if (g_settings.logServedFiles)
-		LOG("Serving %s (%u bytes)", key.c_str(), static_cast<unsigned>(data.size()));
+		LOG("Serving %s from %s (%u bytes)", key.c_str(), path.c_str(), static_cast<unsigned>(data.size()));
 
 	return Keep(key, stamp, std::move(data));
 }

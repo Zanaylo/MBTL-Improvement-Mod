@@ -7,9 +7,9 @@
 #include "Overlay/Window/HitboxOverlay.h"
 #include "Training/BattleHud.h"
 #include "Training/CharacterDraw.h"
-#include "Training/Dummy/PlayerControl.h"
 #include "Training/FrameStepper.h"
 #include "Training/GameState.h"
+#include "Training/RapidBeat/RapidBeat.h"
 
 #include <atomic>
 
@@ -20,8 +20,9 @@ constexpr int kNoRequest = TrainingMenu::kNoValue;
 const char* const kToggleChoices[] = { "Off", "On" };
 constexpr int kToggleChoiceCount = static_cast<int>(sizeof(kToggleChoices) / sizeof(kToggleChoices[0]));
 
-const char* const kControlChoices[] = { "Normal", "Dummy", "Both" };
-constexpr int kControlChoiceCount = static_cast<int>(sizeof(kControlChoices) / sizeof(kControlChoices[0]));
+// The order is the game's own type number, as in character select.
+const char* const kRapidBeatChoices[] = { "On", "On (A+B)", "Off", "Air Off" };
+constexpr int kRapidBeatChoiceCount = static_cast<int>(sizeof(kRapidBeatChoices) / sizeof(kRapidBeatChoices[0]));
 
 const TrainingMenu::PageSpec kPage = {
 	"Improvement Mod",
@@ -67,14 +68,18 @@ void WriteFreezeFrame(int v)
 	FrameStepper::SetPaused(v != 0);
 }
 
-int ReadPlayerControl() { return static_cast<int>(PlayerControl::GetMode()); }
-void WritePlayerControl(int v)
-{
-	if (v >= 0 && v < kControlChoiceCount)
-		PlayerControl::SetMode(static_cast<PlayerControl::Mode>(v));
-}
+template <int Side>
+int ReadRapidBeat() { return RapidBeat::Type(Side); }
+template <int Side>
+void WriteRapidBeat(int v) { RapidBeat::Choose(Side, v); }
 
 const Binding kBindings[] = {
+	{ 0x1008, "Rapid Beat (P1)",
+		"Change player 1's Rapid Beat type without going back to character select.",
+		kRapidBeatChoices, kRapidBeatChoiceCount, &ReadRapidBeat<0>, &WriteRapidBeat<0> },
+	{ 0x1009, "Rapid Beat (P2)",
+		"Change player 2's Rapid Beat type without going back to character select.",
+		kRapidBeatChoices, kRapidBeatChoiceCount, &ReadRapidBeat<1>, &WriteRapidBeat<1> },
 	{ 0x1001, "Frame Meter Display",
 		"Show the live startup, active, recovery and advantage frame meter.",
 		kToggleChoices, kToggleChoiceCount, &ReadFrameMeter, &WriteFrameMeter },
@@ -96,9 +101,6 @@ const Binding kBindings[] = {
 	{ 0x1007, "Freeze Frame",
 		"Freeze battle simulation to step frame by frame with the step hotkey.",
 		kToggleChoices, kToggleChoiceCount, &ReadFreezeFrame, &WriteFreezeFrame },
-	{ 0x1008, "Player Control",
-		"Route your controller to your character, the dummy, or both at once.",
-		kControlChoices, kControlChoiceCount, &ReadPlayerControl, &WritePlayerControl },
 };
 
 constexpr int kBindingCount = static_cast<int>(sizeof(kBindings) / sizeof(kBindings[0]));

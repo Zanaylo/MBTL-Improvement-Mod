@@ -1,12 +1,16 @@
 #include "Overlay/Window/GraphicsPanel.h"
 
+#include "Core/AsyncFileDialog.h"
 #include "Core/Settings.h"
 #include "Core/interfaces.h"
+#include "D3D9/DgVoodoo.h"
+#include "D3D9/Dxvk.h"
 #include "D3D9/Post/PostChain.h"
 #include "D3D9/Post/PostOptions.h"
 #include "D3D9/Post/SceneUpscale.h"
 #include "D3D9/Post/ShaderPack.h"
 #include "D3D9/Post/UpscaleFilter.h"
+#include "D3D9/WrapperRuntime.h"
 #include "Overlay/ComboNav.h"
 #include "Overlay/UiScale.h"
 #include "Overlay/UiText.h"
@@ -14,16 +18,26 @@
 #include "Performance/Improvements.h"
 #include "Performance/PotatoMode.h"
 #include "Performance/StageColor.h"
+#include "Performance/StageResolution.h"
 
 #include <imgui.h>
 
+using UiText::Good;
 using UiText::Help;
 using UiText::Muted;
+using UiText::Warn;
 
 namespace {
 
 constexpr float kSliderWidth = 240.0f;
 constexpr const char* kGraphics = "Graphics";
+constexpr size_t kNoteSize = 256;
+
+AsyncFileDialog g_dgVoodooDialog;
+char g_dgVoodooNote[kNoteSize] = {};
+
+AsyncFileDialog g_dxvkDialog;
+char g_dxvkNote[kNoteSize] = {};
 
 bool RadioRow(const char* id, int count, const char* (*name)(int), int current, int& outChosen)
 {
@@ -73,8 +87,8 @@ void DrawUpscaleFilter()
 	}
 
 	Help("The game draws the fight at 1280x720 and stretches it to your window with a basic filter. This uses a "
-		"better filter for that stretch, so the picture is sharper.\n\nIt only works when the drawing size is "
-		"bigger than 1280x720, so raise the Improvements level first.");
+		"better filter for that stretch, so the picture is sharper.\n\nIt only works when the output "
+		"resolution is bigger than 1280x720.");
 
 	Muted("%s", UpscaleFilter::Describe(current));
 	Muted("%s", SceneUpscale::GetStatusText());
@@ -235,14 +249,61 @@ void DrawShaderPacks()
 	Muted("%s", ShaderPack::GetStatusText());
 }
 
+
+void DrawDgVoodooChoices()
+{
+	for (int i = 0; i < DgVoodoo::Choice_COUNT; ++i)
+	{
+		const DgVoodoo::Choice choice = static_cast<DgVoodoo::Choice>(i);
+		const int current = DgVoodoo::Chosen(choice);
+
+		Ui::SetItemWidth(kSliderWidth);
+
+		if (!ImGui::BeginCombo(DgVoodoo::ChoiceName(choice), DgVoodoo::ChoiceLabel(choice, current)))
+			continue;
+
+		for (int option = 0; option < DgVoodoo::ChoiceCount(choice); ++option)
+		{
+			if (ImGui::Selectable(DgVoodoo::ChoiceLabel(choice, option), option == current))
+				DgVoodoo::Choose(choice, option);
+		}
+
+		ImGui::EndCombo();
+	}
+
+	if (DgVoodoo::Chosen(DgVoodoo::Choice_Filtering) != 0)
+	{
+		Warn("Forcing a filter breaks the character colours. Keep it on Native.");
+	}
+
+	for (int i = 0; i < DgVoodoo::Flag_COUNT; ++i)
+	{
+		const DgVoodoo::Flag flag = static_cast<DgVoodoo::Flag>(i);
+		bool set = DgVoodoo::IsSet(flag);
+
+		if (ImGui::Checkbox(DgVoodoo::FlagName(flag), &set))
+			DgVoodoo::Set(flag, set);
+	}
+
+	int limit = DgVoodoo::FpsLimit();
+
+	Ui::SetItemWidth(kSliderWidth);
+
+	if (ImGui::SliderInt("Frame limit", &limit, 0, 360, limit == 0 ? "off" : "%d fps"))
+		DgVoodoo::SetFpsLimit(limit);
+
+	if (ImGui::IsItemDeactivatedAfterEdit())
+		DgVoodoo::Save();
+}
+
 }
 
 bool GraphicsPanel::DrawEverythingOff()
 {
 	if (!ImGui::Button("Everything off"))
 	{
-		Help("Turns off every graphics setting in the mod, on all tabs: drawing size, all shader effects, back "
-			"buffer multisampling, stage multisampling, the black background and POTATO MODE.");
+		Help("Turns off every graphics setting in the mod, on all tabs: output and stage resolution, all shader "
+			"effects, back buffer multisampling, stage multisampling, the black background and POTATO MODE.");
 		return false;
 	}
 
@@ -252,11 +313,13 @@ bool GraphicsPanel::DrawEverythingOff()
 	g_settings.disableBackBufferAa = false;
 	g_settings.plainStage = false;
 	g_settings.simpleStage = false;
+	g_settings.stageResolution = StageResolution::kGame;
 
 	Settings::SaveInt(kGraphics, "UpscaleFilter", 0);
 	Settings::SaveBool(kGraphics, "DisableBackBufferAA", false);
 	Settings::SaveBool(kGraphics, "PlainStage", false);
 	Settings::SaveBool(kGraphics, "SimpleStage", false);
+	Settings::SaveInt(kGraphics, "StageResolution", StageResolution::kGame);
 
 	StageColor::Apply();
 	EngineQuality::Apply();
@@ -275,14 +338,108 @@ void GraphicsPanel::DrawShadersTab()
 	ImGui::SameLine();
 	Muted("Nothing here affects gameplay, inputs or what your opponent sees.");
 
-	DrawUpscaleFilter();
-	DrawAntiAliasing();
 	DrawBloom();
-	DrawSharpening();
 	DrawLook();
 	DrawShaderPacks();
 
 	ImGui::Spacing();
-	ImGui::SeparatorText("Active now");
-	Muted("%s", PostChain::GetStatusText());
+	Muted("Upscale filter, antialiasing and sharpening are on the Improvements tab.");
+}
+
+void GraphicsPanel::DrawPictureQuality()
+{
+	DrawUpscaleFilter();
+	DrawAntiAliasing();
+	DrawSharpening();
+}
+
+void GraphicsPanel::DrawPostStatus()
+{
+	Muted("Shaders: %s", PostChain::GetStatusText());
+}
+
+void GraphicsPanel::DrawDgVoodoo()
+{
+	ImGui::SeparatorText("dgVoodoo");
+
+	std::string picked;
+
+	if (g_dgVoodooDialog.TakeResult(picked) && !picked.empty())
+		DgVoodoo::InstallFrom(picked, g_dgVoodooNote, sizeof(g_dgVoodooNote));
+
+	bool enabled = DgVoodoo::IsEnabled();
+
+	ImGui::BeginDisabled(!DgVoodoo::IsInstalled());
+
+	if (ImGui::Checkbox("Run the game through dgVoodoo", &enabled))
+		WrapperRuntime::UseDgVoodoo(enabled);
+
+	ImGui::EndDisabled();
+	ImGui::SameLine();
+
+	if (ImGui::Button("Pick the dgVoodoo folder...") && !g_dgVoodooDialog.IsRunning())
+		g_dgVoodooDialog.BeginFolder("Pick the folder you extracted dgVoodoo2 into");
+
+	Help("Download dgVoodoo2 yourself and extract it. Press \"Pick the dgVoodoo folder...\", tick "
+		"the box and restart the game. Every change here needs a restart.\n\n"
+		"The mod copies the dlls into MBTL-IM\\dgVoodoo and writes dgVoodoo.conf from these "
+		"options. Nothing in the game folder is touched.\n\n"
+		"Forcing texture filtering or anti-aliasing can break the character colours. Keep them on "
+		"Native or off unless you know you want them.\n\n"
+		"Only one Direct3D wrapper can run at a time; turning this on turns DXVK off.");
+
+	if (g_dgVoodooNote[0] != 0)
+		Muted("%s", g_dgVoodooNote);
+
+	if (DgVoodoo::IsRunning())
+		Good("%s", DgVoodoo::StatusText());
+	else
+		Muted("%s", DgVoodoo::StatusText());
+
+	if (!DgVoodoo::IsEnabled())
+		return;
+
+	ImGui::Indent();
+	DrawDgVoodooChoices();
+	ImGui::Unindent();
+}
+
+void GraphicsPanel::DrawDxvk()
+{
+	ImGui::SeparatorText("DXVK");
+
+	std::string picked;
+
+	if (g_dxvkDialog.TakeResult(picked) && !picked.empty())
+		Dxvk::InstallFrom(picked, g_dxvkNote, sizeof(g_dxvkNote));
+
+	bool enabled = Dxvk::IsEnabled();
+
+	ImGui::BeginDisabled(!Dxvk::IsInstalled());
+
+	if (ImGui::Checkbox("Run the game through DXVK", &enabled))
+		WrapperRuntime::UseDxvk(enabled);
+
+	ImGui::EndDisabled();
+	ImGui::SameLine();
+
+	if (ImGui::Button("Pick the DXVK folder...") && !g_dxvkDialog.IsRunning())
+		g_dxvkDialog.BeginFolder("Pick the folder you extracted DXVK into");
+
+	Help("Download DXVK yourself (github.com/doitsujin/dxvk) and extract it. Press \"Pick the DXVK "
+		"folder...\", tick the box and restart the game. Every change here needs a restart.\n\n"
+		"The mod copies x32\\d3d9.dll into MBTL-IM\\DXVK. Nothing in the game folder is touched. DXVK "
+		"translates the game's Direct3D 9 calls to Vulkan, unlike dgVoodoo which goes through "
+		"Direct3D 11/12.\n\n"
+		"The first few matches after enabling this load slower while DXVK compiles and caches "
+		"shaders; it gets faster from there.\n\n"
+		"Only one Direct3D wrapper can run at a time; turning this on turns dgVoodoo off.");
+
+	if (g_dxvkNote[0] != 0)
+		Muted("%s", g_dxvkNote);
+
+	if (Dxvk::IsRunning())
+		Good("%s", Dxvk::StatusText());
+	else
+		Muted("%s", Dxvk::StatusText());
 }

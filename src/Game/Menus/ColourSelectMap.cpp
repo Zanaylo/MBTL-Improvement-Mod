@@ -20,19 +20,14 @@ constexpr size_t kAddTableLength = 4;
 ColourSelectMap::Addresses g_addresses;
 bool g_resolved = false;
 
-ImageSection BodyOf(uint8_t* function)
-{
-	return { function, ImageScanner::FunctionLength(function) };
-}
-
 bool Holds(uint8_t* function, const char* pattern)
 {
-	return !BytePattern::FindAll(BodyOf(function), pattern).empty();
+	return !BytePattern::FindAll(ImageScanner::Body(function), pattern).empty();
 }
 
 uintptr_t DataAt(uint8_t* function, const char* pattern, size_t operand)
 {
-	const std::vector<uint8_t*> sites = BytePattern::FindAll(BodyOf(function), pattern);
+	const std::vector<uint8_t*> sites = BytePattern::FindAll(ImageScanner::Body(function), pattern);
 
 	if (sites.empty())
 		return 0;

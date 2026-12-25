@@ -1,5 +1,7 @@
 #include "Core/KeyState.h"
 
+#include "Core/Harness/InjectedKeys.h"
+
 #include <windows.h>
 
 namespace {
@@ -26,7 +28,7 @@ void KeyState::Poll()
 	for (int key = kFirstKey; key < kKeyCount; ++key)
 	{
 		g_previous[key] = g_current[key];
-		g_current[key] = (GetAsyncKeyState(key) & 0x8000) != 0;
+		g_current[key] = (GetAsyncKeyState(key) & 0x8000) != 0 || InjectedKeys::IsDown(key);
 
 		if (!g_current[key] || g_previous[key])
 			continue;

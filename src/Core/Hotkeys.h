@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/KeyBind.h"
+#include "Core/PadCombo.h"
 
 namespace Hotkeys
 {
@@ -27,6 +28,11 @@ namespace Hotkeys
 	const char* Label(Action action);
 	const KeyBind& Bind(Action action);
 	void SetBind(Action action, const KeyBind& bind);
+
+	bool TakesPad(Action action);
+	PadCombo::Buttons Pad(Action action);
+	void SetPad(Action action, PadCombo::Buttons combo);
+	bool AnyPad();
 
 	const KeyBind& FunctionKey();
 	void SetFunctionKey(int virtualKey);

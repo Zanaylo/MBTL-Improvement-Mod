@@ -4,9 +4,11 @@
 #include "Core/utils.h"
 #include "D3D9/D3D9Proxy.h"
 #include "D3D9/DeviceHooks.h"
+#include "D3D9/Direct3D11/Direct3D11.h"
 #include "D3D9/Direct3D12/Direct3D12.h"
 #include "D3D9/Direct3D12/Presenter.h"
 #include "D3D9/PresentTuning.h"
+#include "D3D9/WrapperRuntime.h"
 #include "Hooks/HookManager.h"
 
 #include <intrin.h>
@@ -94,7 +96,16 @@ HRESULT STDMETHODCALLTYPE HookedCreateDevice(IDirect3D9* self, UINT adapter, D3D
 		Presenter::CoverMonitor(DeviceHooks::Window());
 
 	Presenter::ShowGameItsChoices(*parameters, asked);
+	DeviceHooks::SetGameBackBufferFormat(parameters->BackBufferFormat);
 	return result;
+}
+
+Direct3DCreate9_t Creator()
+{
+	static const HMODULE wrapper = WrapperRuntime::Load();
+
+	return wrapper == nullptr ? oDirect3DCreate9
+		: reinterpret_cast<Direct3DCreate9_t>(GetProcAddress(wrapper, "Direct3DCreate9"));
 }
 
 IDirect3D9* WINAPI HookedDirect3DCreate9(UINT sdkVersion)
@@ -102,7 +113,10 @@ IDirect3D9* WINAPI HookedDirect3DCreate9(UINT sdkVersion)
 	IDirect3D9* d3d9 = Direct3D12::CreateDirect3D9(sdkVersion);
 
 	if (d3d9 == nullptr)
-		d3d9 = oDirect3DCreate9(sdkVersion);
+		d3d9 = Direct3D11::CreateDirect3D9(sdkVersion, oDirect3DCreate9);
+
+	if (d3d9 == nullptr)
+		d3d9 = Creator()(sdkVersion);
 
 	LOG("Direct3DCreate9(sdk %u) -> 0x%p", sdkVersion, static_cast<void*>(d3d9));
 

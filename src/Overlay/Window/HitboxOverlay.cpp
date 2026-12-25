@@ -35,7 +35,7 @@ const CategoryInfo kCategories[HitboxOverlay::Category_COUNT] = {
 		"Hurtbox on a frame where nothing can hit: full invincibility, no hurtbox, knocked out, or tied to another "
 		"object (like the partner maid)." },
 	{ "Hitbox", IM_COL32(255, 60, 60, 255), "The attack itself." },
-	{ "Clash", IM_COL32(60, 220, 230, 255), "Box 11. Community tools draw it as the clash box. Not confirmed." },
+	{ "Clash", IM_COL32(60, 220, 230, 255), "The clash box most moves use. It only clashes on the frames the meter status row marks." },
 	{ "Other", IM_COL32(230, 230, 60, 255), "Boxes with no common meaning, mostly anchor points." },
 };
 

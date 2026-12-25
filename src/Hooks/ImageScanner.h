@@ -33,6 +33,7 @@ namespace ImageScanner
 
 	uint8_t* FunctionStart(uint8_t* inside);
 	size_t FunctionLength(const uint8_t* start);
+	ImageSection Body(uint8_t* function);
 	std::vector<uint8_t*> CallSequence(const uint8_t* function);
 	std::vector<uint8_t*> CallTargets(const uint8_t* function);
 	std::vector<uint8_t*> CallsCleanedBy(const uint8_t* function, const uint8_t* cleanup, size_t count);

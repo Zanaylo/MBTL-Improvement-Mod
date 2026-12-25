@@ -34,6 +34,7 @@ std::string ResourceFileName(const char* name);
 uintptr_t GetGameBaseAddress();
 size_t GetGameModuleSize();
 bool IsInGameModule(uintptr_t address);
+bool IsInModModule(uintptr_t address);
 std::string DescribeAddress(uintptr_t address);
 
 bool TryReadMemory(void* destination, const void* source, size_t size);

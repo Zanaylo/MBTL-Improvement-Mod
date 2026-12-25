@@ -1,11 +1,14 @@
 #include "Performance/PerformanceModule.h"
 
+#include "Core/BackgroundPriority.h"
 #include "Core/Compat.h"
 #include "Core/interfaces.h"
 #include "D3D9/DeviceHooks.h"
 #include "D3D9/Post/PostChain.h"
 #include "D3D9/Post/SceneUpscale.h"
 #include "D3D9/Post/ShaderPack.h"
+#include "D3D9/Stage/ScaledTargets.h"
+#include "D3D9/Stage/StageDetail.h"
 #include "Game/AsyncCgFree.h"
 #include "Game/GameOffsets.h"
 #include "Performance/EngineQuality.h"
@@ -50,12 +53,16 @@ public:
 	{
 		PostChain::OnDeviceLost();
 		SceneUpscale::OnDeviceLost();
+		StageDetail::OnDeviceLost();
+		ScaledTargets::OnDeviceLost();
 	}
 
 	void OnPresent(IDirect3DDevice9* device) override
 	{
 		PostChain::Apply(device);
 		SceneUpscale::OnPresent();
+		StageDetail::OnPresent();
+		BackgroundPriority::Update();
 		PotatoMode::OnFrame();
 	}
 

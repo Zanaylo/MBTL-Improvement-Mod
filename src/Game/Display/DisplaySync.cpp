@@ -9,8 +9,10 @@
 #include "Game/Display/PhaseStats.h"
 #include "Game/Display/PresentPlanner.h"
 #include "Game/Display/ScanlineClock.h"
+#include "Game/FrameWaitSkip.h"
 #include "Game/GameOffsets.h"
 #include "Network/SpectatorCatchUp.h"
+#include "Network/VersusCatchUp.h"
 
 #include <Windows.h>
 
@@ -304,6 +306,14 @@ bool IsNewWait()
 	return *g_game.windowStart != g_plannedWindowStart && *g_game.frozenNow == 0 && *g_game.hasQpc != 0;
 }
 
+int64_t DeadlineFrom(int64_t windowStart)
+{
+	const int64_t refresh = Clock().Grid().refreshTicks;
+
+	return FrameWaitSkip::TakeSkip() && refresh > 0 ? PresentPlanner::DeadlineAfterSkip(windowStart, refresh)
+		: windowStart + g_gamePeriodTicks;
+}
+
 void PlanThisFrame()
 {
 	g_needsAnchor = true;
@@ -312,7 +322,7 @@ void PlanThisFrame()
 	TakeAnchorWhenDue(Now());
 
 	const int64_t now = Now();
-	const int64_t deadline = *g_game.windowStart + g_gamePeriodTicks;
+	const int64_t deadline = DeadlineFrom(*g_game.windowStart);
 	const PresentPlanner::Plan plan = Planner().Next(now, deadline, g_gamePeriodTicks, Clock().Grid());
 
 	if (plan.verdict == PresentPlanner::Verdict::OnSlot || plan.verdict == PresentPlanner::Verdict::Late)
@@ -764,7 +774,8 @@ void DisplaySync::OnPresented()
 	const int64_t now = Now();
 	const float requestedMs = ClampedDelayBiasMs();
 
-	if (Compat::SafeMode() || requestedMs <= 0.0f || !g_hasNextTarget || SpectatorCatchUp::IsCatchingUp())
+	if (Compat::SafeMode() || requestedMs <= 0.0f || !g_hasNextTarget || SpectatorCatchUp::IsCatchingUp() ||
+		VersusCatchUp::IsHurrying())
 	{
 		g_activeBiasMs = 0.0;
 		g_releasedAt = now;

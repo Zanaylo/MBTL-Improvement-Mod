@@ -19,5 +19,6 @@ namespace GameState
 	uint32_t FrameCounter();
 
 	bool AllowsTrainingTools();
+	bool IsOfflineTraining();
 	const char* StatusText();
 }

@@ -19,6 +19,13 @@ PresentPlanner::PresentPlanner(double maxRateMismatch)
 {
 }
 
+// Next rounds to the nearest slot. The input delay bias starts a skipped frame up to 8 ms after its slot, so a whole frame
+// from there rounds two slots ahead and gives back the frame the skip had gained (measured: 0 gained out of 1 and 2).
+int64_t PresentPlanner::DeadlineAfterSkip(int64_t windowStartTicks, int64_t refreshTicks)
+{
+	return windowStartTicks + (refreshTicks + 1) / kHalf;
+}
+
 void PresentPlanner::SetLeadTicks(int64_t leadTicks)
 {
 	m_leadTicks = leadTicks;

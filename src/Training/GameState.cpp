@@ -108,6 +108,11 @@ bool GameState::AllowsTrainingTools()
 	return IsBattleRunning() && IsOnlineKnown() && !IsOnline();
 }
 
+bool GameState::IsOfflineTraining()
+{
+	return AllowsTrainingTools() && IsTraining();
+}
+
 const char* GameState::StatusText()
 {
 	if (!IsOnlineKnown())

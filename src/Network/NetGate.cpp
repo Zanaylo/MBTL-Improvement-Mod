@@ -5,18 +5,20 @@ namespace {
 NetGate::PeerVerifier g_verifier = nullptr;
 
 uint64_t g_budgetPeer = 0;
+uint32_t g_budgetMatch = 0;
 volatile LONG g_peerBytes = 0;
 DWORD g_lastPeerSend = 0;
 DWORD g_lastDirectSend = 0;
 DWORD g_directWindowStart = 0;
 int g_directWindowBytes = 0;
 
-void Rebudget(uint64_t peer)
+void Rebudget(uint64_t peer, uint32_t match)
 {
-	if (peer == g_budgetPeer)
+	if (peer == g_budgetPeer && match == g_budgetMatch)
 		return;
 
 	g_budgetPeer = peer;
+	g_budgetMatch = match;
 	InterlockedExchange(&g_peerBytes, 0);
 	g_lastPeerSend = 0;
 }
@@ -35,7 +37,7 @@ NetGate::Verdict Drop(const char*& why, const char* reason)
 
 bool LinkBusy(const NetLink::Snapshot& snapshot)
 {
-	return snapshot.hasPeer && snapshot.peer.pending > NetGate::kBusyPending;
+	return snapshot.hasPeer && NetGate::IsLinkBusy(snapshot.peer.pending, snapshot.peer.ping);
 }
 
 NetGate::Verdict JudgePeer(const NetGate::Request& request, const NetLink::Snapshot& snapshot, DWORD now,
@@ -47,9 +49,9 @@ NetGate::Verdict JudgePeer(const NetGate::Request& request, const NetLink::Snaps
 	if (snapshot.peer.id != request.to)
 		return Drop(why, "the opponent changed");
 
-	Rebudget(snapshot.peer.id);
+	Rebudget(snapshot.peer.id, snapshot.match);
 
-	if (!request.probe && (g_verifier == nullptr || !g_verifier(request.to)))
+	if (!request.probe && !NetGate::IsVerified(request.to))
 		return Drop(why, "the opponent is not known to run the mod, so nothing is sent to them");
 
 	if (snapshot.ggpoRead && (snapshot.synchronizing || snapshot.peer.state != NetLink::State_Running))
@@ -96,6 +98,19 @@ NetGate::Verdict JudgeDirect(const NetGate::Request& request, const NetLink::Sna
 void NetGate::SetPeerVerifier(PeerVerifier verifier)
 {
 	g_verifier = verifier;
+}
+
+bool NetGate::IsVerified(uint64_t id)
+{
+	return g_verifier != nullptr && g_verifier(id);
+}
+
+// GGPO keeps about a round trip of inputs unacknowledged, so a fixed limit of 8 held every send above ~130 ms,
+// spectators included (measured on UNI2 at 266 ms: 16-17 pending for the whole match).
+bool NetGate::IsLinkBusy(int pendingFrames, int pingMs)
+{
+	const int framesInFlight = pingMs > 0 ? (pingMs * 1000 + kFrameMicros - 1) / kFrameMicros : 0;
+	return pendingFrames > framesInFlight + kBusyPendingFrames;
 }
 
 NetGate::Verdict NetGate::Judge(const Request& request, const NetLink::Snapshot& snapshot, DWORD now, const char*& why)

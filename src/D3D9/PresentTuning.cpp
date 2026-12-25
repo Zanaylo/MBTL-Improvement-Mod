@@ -3,6 +3,9 @@
 #include "Core/Compat.h"
 #include "Core/interfaces.h"
 #include "Core/logger.h"
+#include "D3D9/Direct3D12/Presenter.h"
+#include "D3D9/Post/PostChain.h"
+#include "D3D9/SyncedVsync.h"
 
 #include <cstdarg>
 #include <cstdio>
@@ -11,6 +14,7 @@ namespace {
 
 constexpr UINT kTickRateHz = 60;
 
+bool g_turnedVsyncOn = false;
 char g_decision[256] = "not applied yet";
 
 void Decide(const char* format, ...)
@@ -138,13 +142,22 @@ UINT ChooseBackBufferCount(const D3DPRESENT_PARAMETERS& parameters)
 
 void RewriteMultiSample(D3DPRESENT_PARAMETERS& parameters)
 {
-	if (!g_settings.disableBackBufferAa || parameters.MultiSampleType == D3DMULTISAMPLE_NONE)
+	if (parameters.MultiSampleType == D3DMULTISAMPLE_NONE)
+		return;
+
+	const bool resized = g_settings.presentWidth > 0 && g_settings.presentHeight > 0;
+	if (!g_settings.disableBackBufferAa && !resized && !PostChain::IsAnyStageOn())
 		return;
 
 	LOG("PresentTuning: back buffer multisampling %u -> none", static_cast<unsigned>(parameters.MultiSampleType));
 
 	parameters.MultiSampleType = D3DMULTISAMPLE_NONE;
 	parameters.MultiSampleQuality = 0;
+}
+
+bool SwitchesMonitorMode(const D3DPRESENT_PARAMETERS& parameters)
+{
+	return !parameters.Windowed && !Presenter::ShowsInWindow();
 }
 
 void RewriteBackBufferSize(IDirect3D9* d3d9, UINT adapter, D3DPRESENT_PARAMETERS& parameters)
@@ -155,7 +168,7 @@ void RewriteBackBufferSize(IDirect3D9* d3d9, UINT adapter, D3DPRESENT_PARAMETERS
 	UINT width = static_cast<UINT>(g_settings.presentWidth);
 	UINT height = static_cast<UINT>(g_settings.presentHeight);
 
-	if (!parameters.Windowed)
+	if (SwitchesMonitorMode(parameters))
 	{
 		if (width >= parameters.BackBufferWidth && height >= parameters.BackBufferHeight)
 			return;
@@ -183,6 +196,8 @@ void RewriteBackBufferSize(IDirect3D9* d3d9, UINT adapter, D3DPRESENT_PARAMETERS
 
 void RewriteDisplay(IDirect3D9* d3d9, UINT adapter, D3DPRESENT_PARAMETERS& parameters)
 {
+	g_turnedVsyncOn = false;
+
 	if (!g_settings.displayTuning || Compat::SafeMode())
 	{
 		Decide(Compat::SafeMode() ? "safe mode: display left to the host" : "off: using the game's settings");
@@ -194,6 +209,16 @@ void RewriteDisplay(IDirect3D9* d3d9, UINT adapter, D3DPRESENT_PARAMETERS& param
 		Decide("windowed: back buffer %ux%u, Windows controls the rest", parameters.BackBufferWidth,
 			parameters.BackBufferHeight);
 		return;
+	}
+
+	const DWORD interval = SyncedVsync::IntervalFor(parameters, g_settings.displaySync, g_settings.displaySyncVsync);
+	g_turnedVsyncOn = interval != parameters.PresentationInterval;
+
+	if (g_turnedVsyncOn)
+	{
+		LOG("PresentTuning: vsync on for display sync, interval 0x%lx -> 0x%lx",
+			static_cast<unsigned long>(parameters.PresentationInterval), static_cast<unsigned long>(interval));
+		parameters.PresentationInterval = interval;
 	}
 
 	const UINT refreshRate = ChooseRefreshRate(d3d9, adapter, parameters);
@@ -244,6 +269,11 @@ void PresentTuning::Apply(IDirect3DDevice9* device, D3DPRESENT_PARAMETERS& param
 
 	if (d3d9 != nullptr)
 		d3d9->Release();
+}
+
+bool PresentTuning::TurnedVsyncOn()
+{
+	return g_turnedVsyncOn;
 }
 
 const char* PresentTuning::GetLastDecision()

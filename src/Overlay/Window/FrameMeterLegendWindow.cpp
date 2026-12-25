@@ -158,13 +158,13 @@ void FrameMeterLegendWindow::Draw()
 		Entry(FrameMeter::GetStateColor(state), FrameMeter::GetStateName(state), placed++);
 
 	ImGui::NewLine();
-	MarkerEntries(0, FrameMeter::kFirstInvulnMarker);
+	MarkerEntries(0, FrameMeter::kFirstStatusMarker);
 
 	ImGui::Spacing();
 	ImGui::SeparatorText("Status row");
 	ImGui::TextWrapped("Shows everything active on that frame, with the cell split evenly between them. White means "
-		"nothing can hit, and it is always drawn alone.");
-	MarkerEntries(FrameMeter::kFirstInvulnMarker, FrameMeter::Marker_COUNT);
+		"nothing can hit. Clash marks the frames where the move can cancel out an attack that touches its clash box.");
+	MarkerEntries(FrameMeter::kFirstStatusMarker, FrameMeter::Marker_COUNT);
 
 	ImGui::Spacing();
 	ImGui::SeparatorText("Numbers");

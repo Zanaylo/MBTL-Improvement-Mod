@@ -7,6 +7,7 @@
 #include "Overlay/UiScale.h"
 #include "Overlay/UiText.h"
 #include "Overlay/Widgets/Cards.h"
+#include "Overlay/Widgets/GekkoNetInstall.h"
 
 #include <imgui.h>
 
@@ -88,6 +89,7 @@ void DrawHint(const AddonSetting& setting)
 void AddonsPanel::Draw()
 {
 	DrawTools();
+	GekkoNetInstall::Draw();
 
 	const std::vector<AddonManager::Record>& records = AddonManager::All();
 
@@ -152,6 +154,7 @@ void AddonsPanel::DrawSettings(const AddonManager::Record& record)
 
 	for (const AddonSetting& setting : record.manifest.settings)
 		DrawSetting(section, setting);
+
 
 	ImGui::TreePop();
 }

@@ -126,6 +126,12 @@ void Settle(HMODULE owner)
 		return;
 	}
 
+	if (owner == GetModModuleHandle())
+	{
+		sprintf_s(g_status, "Direct3D 9 is drawn by the mod's Direct3D 11");
+		return;
+	}
+
 	if (GetModuleFileNameA(owner, g_module, sizeof(g_module)) == 0)
 	{
 		strncpy_s(g_status, "the Direct3D 9 file has no name", _TRUNCATE);

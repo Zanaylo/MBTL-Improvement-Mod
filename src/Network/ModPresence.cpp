@@ -8,6 +8,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstring>
 
 namespace {
@@ -167,12 +168,14 @@ void ModPresence::Tick(const NetLink::Snapshot& snapshot)
 	if (snapshot.lobby != g_lobby || generation != g_generation)
 		Forget(snapshot.lobby, generation);
 
-	if (snapshot.lobby == 0 || !NetGate::MayTouchRoom(snapshot))
+	if (snapshot.lobby == 0)
 		return;
 
 	const DWORD now = GetTickCount();
 
-	Publish(snapshot.lobby, now);
+	if (NetGate::MayTouchRoom(snapshot))
+		Publish(snapshot.lobby, now);
+
 	Scan(snapshot.lobby, now);
 }
 
@@ -207,6 +210,20 @@ bool ModPresence::MemberAt(int index, Member& out)
 
 	ReleaseSRWLockShared(&g_lock);
 	return valid;
+}
+
+bool ModPresence::HasMember(uint64_t id)
+{
+	if (id == 0)
+		return false;
+
+	AcquireSRWLockShared(&g_lock);
+
+	const bool found = std::any_of(g_members, g_members + g_roomSize,
+		[id](const Member& member) { return member.id == id; });
+
+	ReleaseSRWLockShared(&g_lock);
+	return found;
 }
 
 bool ModPresence::PeerHasMod(uint64_t id)

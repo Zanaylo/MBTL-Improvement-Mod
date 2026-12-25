@@ -7,14 +7,17 @@
 #include "Core/utils.h"
 #include "D3D9/D3D9LowLatency.h"
 #include "D3D9/DeviceHooks.h"
+#include "D3D9/Direct3D11/Direct3D11.h"
+#include "D3D9/Dxvk.h"
+#include "D3D9/GraphicsWrapper.h"
 #include "D3D9/PresentTuning.h"
 #include "D3D9/RenderTargetPool.h"
+#include "D3D9/Stage/ScaledTargets.h"
 #include "Game/AsyncCgFree.h"
 #include "Game/Display/DisplaySync.h"
-#include "Game/GameOffsets.h"
 #include "Overlay/UiScale.h"
 #include "Overlay/UiText.h"
-#include "Overlay/Window/Direct3D12Panel.h"
+#include "Overlay/Window/DirectXPanel.h"
 #include "Overlay/Window/GraphicsPanel.h"
 #include "Performance/EngineQuality.h"
 #include "Performance/Improvements.h"
@@ -22,6 +25,7 @@
 #include "Performance/PotatoMode.h"
 #include "Performance/PumpWait.h"
 #include "Performance/StageColor.h"
+#include "Performance/StageResolution.h"
 
 #include <cstdio>
 #include <vector>
@@ -74,6 +78,14 @@ const Option kOptions[] = {
 		"fast cores and keeps the 1 ms timer working.",
 	},
 	{
+		&g_settings.backgroundFullSpeed,
+		"BackgroundFullSpeed",
+		"Keep online matches at full speed in the background",
+		"Watching or playing online, the game keeps 60 fps while you are in another window.",
+		"While you are in a room or a match and the game is not the active window, it gets a higher CPU and GPU "
+		"priority. Everything goes back to normal when you return. Game default: off.",
+	},
+	{
 		&g_settings.pumpWait,
 		"PumpWait",
 		"Use a precise timer for the frame pause",
@@ -81,6 +93,14 @@ const Option kOptions[] = {
 		"The game pauses for 1 ms after every frame. After Alt+Tab, Windows can stretch that pause to 15.6 ms, "
 		"which drops a frame.\n\nThis moves the game's short pauses to a precise timer that Windows does not "
 		"stretch. No CPU cost, and no game code is changed.",
+	},
+	{
+		&g_settings.displaySync,
+		"DisplaySync",
+		"Line frames up with the screen",
+		"Smoother motion with vsync off, without adding input lag.",
+		"Times every frame to reach the screen just before it refreshes, so no frame is shown twice or skipped. "
+		"Needs a 60 Hz, 120 Hz, 180 Hz, or 240 Hz screen. Game default: off.",
 	},
 	{
 		&g_settings.gameThreadPriority,
@@ -112,16 +132,8 @@ const Option kOptions[] = {
 		"Cap Direct3D 9 GPU render queue (1 frame)",
 		"Eliminates 1-2 frames of hidden driver queue delay when running on Direct3D 9.",
 		"Synchronizes with the GPU event query right after Present on Direct3D 9 so the driver cannot stack "
-		"2-3 pre-rendered frames ahead of the screen. Inactive on Direct3D 12 (which already caps latency to 1 "
+		"2-3 pre-rendered frames ahead of the screen. Inactive on Direct3D 11 and 12 (which already caps latency to 1 "
 		"frame). Default: on.",
-	},
-	{
-		&g_settings.displaySync,
-		"DisplaySync",
-		"Line frames up with the screen",
-		"Smoother motion with vsync off, without adding input lag.",
-		"Times every frame to reach the screen just before it refreshes, so no frame is shown twice or skipped. "
-		"Needs a 60 Hz, 120 Hz, 180 Hz, or 240 Hz screen. Game default: off.",
 	},
 	{
 		&g_settings.asyncCgFree,
@@ -138,6 +150,14 @@ const Option kOptions[] = {
 		"Removes the freeze when entering a match or Training in Direct3D 9.",
 		"Keeps battle render targets and depth surfaces in a pool between matches instead of destroying and "
 		"recreating them every time a fight starts. Cleared automatically on device reset. Default: on.",
+	},
+	{
+		&g_settings.restoreFullscreenOptimizations,
+		"RestoreFullscreenOptimizations",
+		"Undo \"Disable fullscreen optimizations\"",
+		"Keeps exclusive fullscreen at 60 fps. Applies from the next start.",
+		"With that Windows compatibility option ticked for the game, exclusive fullscreen can drop to 30 fps. This "
+		"unticks it for you when the game starts. Default: on.",
 	},
 };
 
@@ -163,6 +183,53 @@ bool ShouldRefresh(DWORD& lastTick)
 
 	lastTick = now;
 	return true;
+}
+
+const char* VsyncLabel(const D3DPRESENT_PARAMETERS& present)
+{
+	if (!VsyncIsOn(present))
+		return "vsync off";
+
+	return PresentTuning::TurnedVsyncOn() ? "vsync on (by \"No tearing in exclusive fullscreen\")" : "vsync on";
+}
+
+const char* SwapEffectName(D3DSWAPEFFECT swapEffect)
+{
+	switch (swapEffect)
+	{
+	case D3DSWAPEFFECT_DISCARD: return "Discard";
+	case D3DSWAPEFFECT_FLIP: return "Flip";
+	case D3DSWAPEFFECT_COPY: return "Copy";
+	case D3DSWAPEFFECT_OVERLAY: return "Overlay";
+	case D3DSWAPEFFECT_FLIPEX: return "Flip ex";
+	default: return "Unknown";
+	}
+}
+
+bool MillisecondsSlider(const char* label, const char* key, float* value, float min, float max)
+{
+	Ui::SetItemWidth(220.0f);
+	const bool changed = ImGui::SliderFloat(label, value, min, max, "%.1f ms");
+
+	if (ImGui::IsItemDeactivatedAfterEdit())
+		Settings::SaveFloat(kVideo, key, *value);
+
+	return changed;
+}
+
+void DrawFrameSetup()
+{
+	const D3DPRESENT_PARAMETERS& present = DeviceHooks::GetPresentParameters();
+
+	ImGui::Text("Swap effect %s, %s, %s, %u back buffer%s, %s", SwapEffectName(present.SwapEffect),
+		present.Windowed ? "windowed" : "exclusive fullscreen", VsyncLabel(present), present.BackBufferCount,
+		present.BackBufferCount == 1 ? "" : "s",
+		GraphicsWrapper::IsPresent() ? GraphicsWrapper::Name() : Direct3D11::IsRunning() ? "Direct3D 11" : "native Direct3D 9");
+
+	const char* const dxvkMode = Dxvk::IsRunning() ? Dxvk::LastPresentMode() : nullptr;
+
+	if (dxvkMode != nullptr)
+		ImGui::Text("DXVK's real present mode: %s", dxvkMode);
 }
 
 void SaveVideo(const char* key, bool value)
@@ -495,12 +562,6 @@ bool DrawRefreshCombo()
 	return changed;
 }
 
-void DrawSceneTargetNote()
-{
-	UiText::Muted("The game draws the characters and the stage at %dx%d, then stretches them. They get no extra "
-		"detail above that size.", GameOffsets::Render::kSceneWidth, GameOffsets::Render::kSceneHeight);
-}
-
 }
 
 PerformanceWindow::PerformanceWindow(const std::string& title, bool closable, ImGuiWindowFlags windowFlags)
@@ -549,9 +610,21 @@ void PerformanceWindow::Draw()
 		ImGui::EndTabItem();
 	}
 
-	if (ImGui::BeginTabItem("Direct3D 12"))
+	if (ImGui::BeginTabItem("dgVoodoo"))
 	{
-		Direct3D12Panel::Draw();
+		GraphicsPanel::DrawDgVoodoo();
+		ImGui::EndTabItem();
+	}
+
+	if (ImGui::BeginTabItem("DXVK"))
+	{
+		GraphicsPanel::DrawDxvk();
+		ImGui::EndTabItem();
+	}
+
+	if (ImGui::BeginTabItem("DirectX"))
+	{
+		DirectXPanel::Draw();
 		ImGui::EndTabItem();
 	}
 
@@ -576,7 +649,7 @@ void PerformanceWindow::DrawWhatIsHappening()
 	}
 
 	ImGui::Text("%ux%u %s, %s, %u back buffer(s)", present.BackBufferWidth, present.BackBufferHeight,
-		present.Windowed ? "windowed" : "exclusive fullscreen", VsyncIsOn(present) ? "vsync on" : "vsync off",
+		present.Windowed ? "windowed" : "exclusive fullscreen", VsyncLabel(present),
 		present.BackBufferCount);
 
 	if (!present.Windowed)
@@ -592,18 +665,6 @@ void PerformanceWindow::DrawWhatIsHappening()
 		fps = Profiler::IsEnabled() ? Profiler::GetPresentedFps() : ImGui::GetIO().Framerate;
 
 	ImGui::Text("Running at %.1f frames per second", fps);
-
-	if (g_settings.pumpWait)
-		ImGui::Text("Precise frame pause: %s", PumpWait::IsActive() ? "active" : "not active");
-
-	UiText::Muted("Display sync: %s", DisplaySync::GetStatusText());
-	if (g_settings.displaySyncDelayBiasMs > 0.0f)
-		UiText::Muted("Input delay reduction: %.1f ms active (asked %.1f ms)", DisplaySync::ActiveBiasMs(),
-			g_settings.displaySyncDelayBiasMs);
-	if (D3D9LowLatency::IsActive())
-		UiText::Muted("D3D9 GPU queue cap: active (sync %.2f ms)", D3D9LowLatency::LastWaitMs());
-	UiText::Muted("Async sprite free: %s", AsyncCgFree::StatusText());
-	UiText::Muted("Render target pool: %s", RenderTargetPool::StatusText());
 
 	if (present.Windowed)
 		Muted("In windowed mode Windows controls how frames are shown, so the display settings below do nothing.");
@@ -642,31 +703,9 @@ bool PerformanceWindow::DrawOptions()
 	if (g_settings.displaySync)
 	{
 		ImGui::Indent();
-		Ui::SetItemWidth(220.0f);
-		if (ImGui::SliderFloat("Present lead", &g_settings.displaySyncLeadMs, kDisplaySyncLeadMinMs,
-			kDisplaySyncLeadMaxMs, "%.1f ms"))
-		{
-			changed = true;
-		}
-		if (ImGui::IsItemDeactivatedAfterEdit())
-			Settings::SaveFloat(kVideo, "DisplaySyncLeadMs", g_settings.displaySyncLeadMs);
-		Help("How early before the display refresh the frame is handed to Windows. Lower means less lag; raise "
-			"if frames start missing their slot.");
+		Muted(DisplaySync::GetStatusText());
 		ImGui::Unindent();
 	}
-
-	ImGui::Spacing();
-	Ui::SetItemWidth(220.0f);
-	if (ImGui::SliderFloat("Input delay reduction (DelayBias)", &g_settings.displaySyncDelayBiasMs,
-		kDisplaySyncBiasMinMs, kDisplaySyncBiasMaxMs, "%.1f ms"))
-	{
-		changed = true;
-	}
-	if (ImGui::IsItemDeactivatedAfterEdit())
-		Settings::SaveFloat(kVideo, "DisplaySyncDelayBiasMs", g_settings.displaySyncDelayBiasMs);
-	Help("Delays the start of the next frame after Present so your input is read closer to the screen refresh, "
-		"cutting up to ~12 ms of native engine input lag. Works on any refresh rate, with or without DisplaySync. "
-		"Automatically capped to keep a 1.5 ms safety margin.");
 
 	return changed;
 }
@@ -692,6 +731,20 @@ bool PerformanceWindow::DrawDisplayGroup()
 	Help("When off, the refresh rate and the number of back buffers stay as the game sets them.");
 
 	ImGui::BeginDisabled(!g_settings.displayTuning);
+
+	ImGui::BeginDisabled(!g_settings.displaySync);
+
+	if (ImGui::Checkbox("No tearing in exclusive fullscreen", &g_settings.displaySyncVsync))
+	{
+		SaveVideo("DisplaySyncVsync", g_settings.displaySyncVsync);
+		changed = true;
+	}
+
+	ImGui::EndDisabled();
+
+	Help("Turns vsync on for you, even with the game's vsync off, so no line splits the picture. Costs at most the "
+		"frame lead in input lag. Needs \"Line frames up with the screen\" on. Applies after an alt-tab or a "
+		"restart. Default: on.");
 
 	changed = DrawRefreshCombo() || changed;
 
@@ -736,7 +789,7 @@ bool PerformanceWindow::DrawAdvanced()
 
 	ImGui::BeginDisabled(!g_settings.pumpWait);
 
-	const bool changed = ImGui::Checkbox("End the frame pause as soon as input arrives", &g_settings.pumpWaitAllInput);
+	bool changed = ImGui::Checkbox("End the frame pause as soon as input arrives", &g_settings.pumpWaitAllInput);
 
 	ImGui::EndDisabled();
 
@@ -746,6 +799,21 @@ bool PerformanceWindow::DrawAdvanced()
 	Help("The game reads input at the start of each frame. Ending the pause as soon as a key or mouse input "
 		"arrives lets the game read it up to 1 ms sooner. The game still runs at 60 fps. Uses more CPU the more "
 		"you move the mouse. Needs \"Use a precise timer for the frame pause\" turned on.");
+
+	ImGui::BeginDisabled(!g_settings.displaySync);
+	changed = MillisecondsSlider("Frame lead", "DisplaySyncLeadMs", &g_settings.displaySyncLeadMs,
+		kDisplaySyncLeadMinMs, kDisplaySyncLeadMaxMs) || changed;
+	ImGui::EndDisabled();
+
+	Help("How early a frame is ready before the screen refreshes. Lower means less input lag; raise it if motion "
+		"still stutters. Default: 8 ms. Needs \"Line frames up with the screen\" on.");
+
+	changed = MillisecondsSlider("Read input later", "DisplaySyncDelayBiasMs", &g_settings.displaySyncDelayBiasMs,
+		kDisplaySyncBiasMinMs, kDisplaySyncBiasMaxMs) || changed;
+
+	Help("Waits after each frame before the game reads your buttons, so they are read closer to when the next frame "
+		"is shown. Less input lag. When the game needs the time the mod waits less, so no frame comes late. "
+		"Default: 8 ms.");
 
 	return changed;
 }
@@ -785,7 +853,7 @@ bool PerformanceWindow::DrawPresets()
 void PerformanceWindow::DrawPerformanceTab()
 {
 	ImGui::Spacing();
-	ImGui::SeparatorText("Current state");
+	ImGui::SeparatorText("Right now");
 	DrawWhatIsHappening();
 
 	ImGui::Spacing();
@@ -801,6 +869,9 @@ void PerformanceWindow::DrawPerformanceTab()
 
 	ImGui::Spacing();
 	changed = DrawPresets() || changed;
+
+	ImGui::Spacing();
+	DrawDiagnostics();
 
 	if (!changed)
 		return;
@@ -846,6 +917,8 @@ void PerformanceWindow::DrawPotatoTab()
 	Muted("A new drawing size needs a game restart, or a change to any video option in the game's menu. Everything "
 		"else applies at once. In exclusive fullscreen the size is rounded up to the nearest mode your monitor "
 		"supports.");
+
+	changed = DrawStageResolution() || changed;
 
 	ImGui::Spacing();
 	changed = DrawEmptyStage() || changed;
@@ -896,10 +969,10 @@ void PerformanceWindow::DrawImprovementsTab()
 	bool changed = GraphicsPanel::DrawEverythingOff();
 
 	ImGui::SameLine();
-	Muted("The opposite of POTATO MODE: the game is drawn bigger than your window, then shrunk to fit.");
+	Muted("The opposite of POTATO MODE: the game is drawn bigger than 720p.");
 
 	ImGui::Spacing();
-	ImGui::SeparatorText("Drawing size");
+	ImGui::SeparatorText("Output resolution");
 
 	const int level = Improvements::GetLevel();
 
@@ -915,21 +988,84 @@ void PerformanceWindow::DrawImprovementsTab()
 		changed = true;
 	}
 
-	Help("Draws the HUD, the menus and this overlay at a higher resolution and shrinks them to fit, so they look "
-		"sharper. Windowed mode only. Restart the game to apply. Costs GPU time: 4K has nine times the pixels of "
-		"720p.");
+	Help("The size of the finished picture sent to your screen. Set it to your screen's resolution. The game's 720p "
+		"picture is enlarged to it by the upscale filter below, and the stage follows the stage resolution below. "
+		"Needs a restart.");
 
 	UiText::Muted("%s", Improvements::Describe(Improvements::GetLevel()));
-	DrawSceneTargetNote();
+
+	changed = DrawStageResolution() || changed;
+
+	GraphicsPanel::DrawPictureQuality();
 
 	ImGui::Spacing();
 	ImGui::SeparatorText("Active now");
 	DrawPotatoState();
+	GraphicsPanel::DrawPostStatus();
 
 	if (!changed)
 		return;
 
 	Profiler::Reset();
+}
+
+bool PerformanceWindow::DrawStageResolution()
+{
+	ImGui::Spacing();
+	ImGui::SeparatorText("Stage resolution");
+
+	const int level = StageResolution::Clamp(g_settings.stageResolution);
+	bool changed = false;
+
+	for (int candidate = 0; candidate < StageResolution::kCount; ++candidate)
+	{
+		if (candidate > 0)
+			ImGui::SameLine();
+
+		ImGui::PushID(candidate);
+
+		if (ImGui::RadioButton(StageResolution::Name(candidate), level == candidate) && candidate != level)
+		{
+			g_settings.stageResolution = candidate;
+			Settings::SaveInt(kGraphics, "StageResolution", candidate);
+			changed = true;
+		}
+
+		ImGui::PopID();
+	}
+
+	Help("The size the 3D stage is drawn at. Lower is lighter, higher is sharper. Match the output resolution. "
+		"Above 720p is ignored in POTATO MODE. Game default: 720p. Needs a restart.");
+
+	if (ScaledTargets::NeedsRestart())
+		Warn("Restart the game to apply.");
+	else
+		ImGui::Text("Now: %s", ScaledTargets::GetStatusText());
+
+	return changed;
+}
+
+void PerformanceWindow::DrawDiagnostics()
+{
+	ImGui::SeparatorText("Diagnostics");
+
+	UiText::Muted("MMCSS Games: %s", ProcessTuning::HasGameThreadPriority() ? "active" : "off");
+	UiText::Muted("Async sprite free: %s", AsyncCgFree::StatusText());
+	UiText::Muted("Render target pool: %s", RenderTargetPool::StatusText());
+
+	if (g_settings.pumpWait)
+		UiText::Muted("Precise frame pause: %s", PumpWait::IsActive() ? "active" : "not active");
+
+	if (g_settings.displaySyncDelayBiasMs > 0.0f)
+	{
+		UiText::Muted("Input read later: %.1f ms active (asked %.1f ms)", DisplaySync::ActiveBiasMs(),
+			g_settings.displaySyncDelayBiasMs);
+	}
+
+	if (D3D9LowLatency::IsActive())
+		UiText::Muted("Direct3D 9 GPU queue cap: active (sync %.2f ms)", D3D9LowLatency::LastWaitMs());
+	else if (D3D9LowLatency::GaveUp())
+		UiText::Muted("Direct3D 9 GPU queue cap: turned off by the mod, waiting for this GPU lowers the FPS");
 }
 
 bool PerformanceWindow::DrawPotatoHeight()
@@ -1057,6 +1193,7 @@ void PerformanceWindow::DrawMetricsTab()
 	}
 
 	ImGui::Text("Running at %.1f frames per second", fps);
+	DrawFrameSetup();
 
 	ImGui::Spacing();
 	DrawIntervalTable("Time between frames", frame, frameBaseline, hasBaseline, true);

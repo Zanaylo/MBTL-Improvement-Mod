@@ -4,7 +4,11 @@
 #include "Core/logger.h"
 #include "Network/ModChannel.h"
 #include "Network/ModHandshake.h"
+#include "Network/ModPresence.h"
+#include "Network/NetGate.h"
 #include "Network/NetLink.h"
+#include "Network/NetLog.h"
+#include "Network/SpectatorPalettes.h"
 #include "Palette/EffectPaint.h"
 #include "Palette/PaletteChoice.h"
 #include "Palette/PaletteControl.h"
@@ -21,6 +25,7 @@
 namespace {
 
 constexpr uint16_t kVersion = 3;
+constexpr uint16_t kVersionRequest = 4;
 constexpr DWORD kTtlMs = 20000;
 
 constexpr int kSendDelayFrames = 60;
@@ -60,6 +65,16 @@ int g_receivedCount = 0;
 char g_status[192] = "Nothing sent or received yet.";
 
 Remote g_remote[PaletteOwner::kSeats] = {};
+
+struct Relay
+{
+	bool valid;
+	Packet packet;
+};
+
+Relay g_relay[PaletteOwner::kSeats] = {};
+SpectatorPalettes::AskRule g_asks;
+SpectatorPalettes::AnswerSpacing g_answers;
 
 int OwnSide()
 {
@@ -146,14 +161,23 @@ void FillPacket(int seat, Packet& packet)
 	packet.hasEffect = 1;
 }
 
-bool SendSeat(int seat)
+std::unique_ptr<Packet> MakePacket(int seat)
 {
 	if (PaletteOwner::CharaNumber(seat) < 0)
-		return false;
+		return nullptr;
 
-	const std::unique_ptr<Packet> packet = std::make_unique<Packet>();
+	std::unique_ptr<Packet> packet = std::make_unique<Packet>();
 	std::memset(packet.get(), 0, sizeof(Packet));
 	FillPacket(seat, *packet);
+	return packet;
+}
+
+bool SendSeat(int seat)
+{
+	const std::unique_ptr<Packet> packet = MakePacket(seat);
+
+	if (packet == nullptr)
+		return false;
 
 	char label[24] = {};
 	sprintf_s(label, "palette seat %d", seat);
@@ -184,6 +208,52 @@ void SendOurs()
 	g_sentRevision = OwnRevision(own);
 	g_queued = true;
 	++g_sentCount;
+}
+
+bool SendToSpectator(uint64_t spectator, int seat)
+{
+	if (PaletteOwner::SideOf(seat) != OwnSide())
+	{
+		return g_relay[seat].valid && ModChannel::SendTo(spectator, &g_relay[seat].packet, sizeof(Packet), kTtlMs,
+			"opponent palette for a spectator");
+	}
+
+	const std::unique_ptr<Packet> packet = MakePacket(seat);
+	return packet != nullptr &&
+		ModChannel::SendTo(spectator, packet.get(), sizeof(Packet), kTtlMs, "palette for a spectator");
+}
+
+void AnswerSpectator(uint64_t from)
+{
+	if (!g_inMatch || OwnSide() < 0 || !g_settings.sharePalettes || from == NetLink::Peer() ||
+		!ModPresence::HasMember(from) || !g_answers.TakeAnswer(from, GetTickCount()))
+	{
+		return;
+	}
+
+	int sent = 0;
+
+	for (int seat = 0; seat < PaletteOwner::kSeats; ++seat)
+		sent += SendToSpectator(from, seat) ? 1 : 0;
+
+	NetLog::Write("palettes: spectator %llu asked, %d seat(s) queued", static_cast<unsigned long long>(from), sent);
+}
+
+void AskTheHost()
+{
+	if (!g_settings.showOnlinePalettes || !NetLink::HasPeer() || !g_asks.TakeAsk(g_frames))
+		return;
+
+	const ModChannel::Header request = { ModChannel::kMagic, kVersionRequest, ModChannel::kKindPalette };
+	const bool queued = ModChannel::SendToPeer(&request, sizeof(request), kTtlMs, "palette request");
+	NetLog::Write("palettes: asked the host for both sides, %s", queued ? "queued" : "not queued");
+}
+
+void KeepForRelay(int seat, const Packet& packet)
+{
+	g_relay[seat].packet = packet;
+	g_relay[seat].packet.seat = static_cast<int8_t>(seat);
+	g_relay[seat].valid = true;
 }
 
 void PlaceForeign(int seat, const Packet& packet)
@@ -219,12 +289,26 @@ int SeatForPeer(int claimed)
 	return PaletteOwner::SeatOf(side, PaletteOwner::MemberOf(claimed));
 }
 
+bool IsRequest(const uint8_t* data, int size)
+{
+	ModChannel::Header header = {};
+
+	if (size != static_cast<int>(sizeof(header)))
+		return false;
+
+	std::memcpy(&header, data, sizeof(header));
+	return header.version == kVersionRequest;
+}
+
 void HandlePalette(const uint8_t* data, int size, uint64_t from)
 {
-	if (size != static_cast<int>(sizeof(Packet)) || !g_settings.showOnlinePalettes)
+	if (IsRequest(data, size))
+	{
+		AnswerSpectator(from);
 		return;
+	}
 
-	if (from == 0 || from != NetLink::Peer() || !ModHandshake::HeardFrom(from))
+	if (size != static_cast<int>(sizeof(Packet)) || from == 0 || from != NetLink::Peer() || !NetGate::IsVerified(from))
 		return;
 
 	Packet packet = {};
@@ -239,7 +323,11 @@ void HandlePalette(const uint8_t* data, int size, uint64_t from)
 		return;
 
 	packet.name[PaletteFile::kNameLength - 1] = '\0';
-	PlaceForeign(seat, packet);
+	KeepForRelay(seat, packet);
+	g_asks.OnReceived(PaletteOwner::SideOf(seat));
+
+	if (g_settings.showOnlinePalettes)
+		PlaceForeign(seat, packet);
 }
 
 void DropStaleForeign()
@@ -257,6 +345,7 @@ void DropStaleForeign()
 		PalettePaint::ClearRemote(seat);
 		EffectPaint::ClearRemote(seat);
 		g_remote[seat] = {};
+		g_relay[seat].valid = false;
 	}
 }
 
@@ -267,6 +356,7 @@ void ForgetForeign()
 		PalettePaint::ClearRemote(seat);
 		EffectPaint::ClearRemote(seat);
 		g_remote[seat] = {};
+		g_relay[seat].valid = false;
 	}
 }
 
@@ -277,6 +367,7 @@ void ResetMatch(bool inMatch)
 	g_queued = false;
 	g_sentRevision = 0;
 	g_settled = 0;
+	g_asks.Reset();
 
 	if (!inMatch)
 		ForgetForeign();
@@ -321,6 +412,9 @@ void PaletteShare::OnFrame()
 
 	DropStaleForeign();
 	++g_frames;
+
+	if (PaletteControl::IsSpectating())
+		AskTheHost();
 
 	const int own = OwnSide();
 

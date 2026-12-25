@@ -29,7 +29,7 @@ constexpr float kRowGap = 4.0f;
 constexpr float kTextGap = 3.0f;
 constexpr float kAttrRowHeight = 12.0f;
 constexpr float kAttrRowGap = 2.0f;
-constexpr int kMaxAttrSlices = 3;
+constexpr int kMaxAttrSlices = 4;
 constexpr float kAttrSliceEdge = 1.0f;
 constexpr float kTrackWidth = kVisibleFrames * kCellWidth;
 constexpr float kOwnerStripHeight = 4.0f;
@@ -194,19 +194,19 @@ void DrawTrack(float x, float y, float s, int player, int length)
 	QuadRenderer::StrokeRect(x - s, y - s, kTrackWidth * s + s * 2.0f, rowHeight + s * 2.0f, s, Fade(kCellEdge));
 }
 
-int SliceCount(uint16_t invuln)
+int SliceCount(uint16_t status)
 {
 	int slices = 0;
 
-	for (int m = FrameMeter::kFirstInvulnMarker; m < FrameMeter::Marker_COUNT; ++m)
-		slices += (invuln & FrameMeter::GetMarkerInvulnBit(static_cast<FrameMeter::Marker>(m))) != 0 ? 1 : 0;
+	for (int m = FrameMeter::kFirstStatusMarker; m < FrameMeter::Marker_COUNT; ++m)
+		slices += (status & FrameMeter::GetMarkerStatusBit(static_cast<FrameMeter::Marker>(m))) != 0 ? 1 : 0;
 
 	return slices > kMaxAttrSlices ? kMaxAttrSlices : slices;
 }
 
-void DrawAttributeCell(float cellX, float y, float cellWidth, float rowHeight, float s, uint16_t invuln, float dim)
+void DrawAttributeCell(float cellX, float y, float cellWidth, float rowHeight, float s, uint16_t status, float dim)
 {
-	const int slices = SliceCount(invuln);
+	const int slices = SliceCount(status);
 
 	if (slices == 0)
 		return;
@@ -214,11 +214,11 @@ void DrawAttributeCell(float cellX, float y, float cellWidth, float rowHeight, f
 	const float sliceHeight = rowHeight / static_cast<float>(slices);
 	int drawn = 0;
 
-	for (int m = FrameMeter::kFirstInvulnMarker; m < FrameMeter::Marker_COUNT && drawn < slices; ++m)
+	for (int m = FrameMeter::kFirstStatusMarker; m < FrameMeter::Marker_COUNT && drawn < slices; ++m)
 	{
 		const FrameMeter::Marker marker = static_cast<FrameMeter::Marker>(m);
 
-		if ((invuln & FrameMeter::GetMarkerInvulnBit(marker)) == 0)
+		if ((status & FrameMeter::GetMarkerStatusBit(marker)) == 0)
 			continue;
 
 		const float sliceY = y + drawn * sliceHeight;
@@ -247,10 +247,10 @@ void DrawAttributeTrack(float x, float y, float s, int player, int length)
 
 		QuadRenderer::FillRect(cellX, y, cellWidth, rowHeight, Fade(kEmptyCell));
 
-		if (!SlotFrame(length, player, slot, frame, previousLap) || frame.invuln == 0)
+		if (!SlotFrame(length, player, slot, frame, previousLap) || frame.status == 0)
 			continue;
 
-		DrawAttributeCell(cellX, y, cellWidth, rowHeight, s, frame.invuln, previousLap ? kPreviousLapDim : 1.0f);
+		DrawAttributeCell(cellX, y, cellWidth, rowHeight, s, frame.status, previousLap ? kPreviousLapDim : 1.0f);
 	}
 
 	QuadRenderer::StrokeRect(x - s, y - s, kTrackWidth * s + s * 2.0f, rowHeight + s * 2.0f, s, Fade(kCellEdge));

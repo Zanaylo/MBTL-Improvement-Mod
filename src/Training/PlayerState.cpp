@@ -2,6 +2,7 @@
 
 #include "Core/utils.h"
 #include "Game/GameOffsets.h"
+#include "Training/ClashBox.h"
 #include "Training/HitboxData.h"
 
 namespace {
@@ -254,6 +255,7 @@ bool PlayerState::Read(uintptr_t chara, State& out)
 	out.attackBoxes = ReadAttackBoxes(chara);
 	out.projectileActive = ReadProjectileActive(chara);
 	out.invuln = ReadInvuln(chara, record, out);
+	out.clash = ClashBox::IsLive(chara);
 
 	uint8_t attackAttrs = 0;
 	if (RecordByte(chara + Chara::kAttackHitCheck, attackAttrs))

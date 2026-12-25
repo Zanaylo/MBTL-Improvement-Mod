@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <map>
 #include <mutex>
+#include <set>
 #include <tuple>
 
 namespace {
@@ -21,6 +22,7 @@ constexpr int kSettleFrames = 30;
 
 std::mutex g_lock;
 std::map<Place, std::string> g_waiting;
+std::set<int> g_stored;
 int g_quietFrames = 0;
 
 std::string FolderOf(int number)
@@ -40,7 +42,10 @@ void Store(const Place& place, const std::string& value)
 	const std::string path = StageSettings::PathOf(number);
 
 	if (!value.empty())
+	{
 		CreateDirectoryTree(FolderOf(number));
+		g_stored.insert(number);
+	}
 
 	if (!Ini::Write(std::get<1>(place).c_str(), std::get<2>(place).c_str(), value.empty() ? nullptr : value.c_str(), path.c_str()) &&
 		!value.empty())
@@ -67,8 +72,14 @@ std::string StageSettings::PathOf(int number)
 	return FolderOf(number) + kLeaf;
 }
 
+// Ini::Write reaches the disk a moment later, so a stage's first edit has no file yet when the game reads its list again.
 bool StageSettings::Exists(int number)
 {
+	std::lock_guard<std::mutex> guard(g_lock);
+
+	if (g_stored.count(number) != 0)
+		return true;
+
 	return GetFileAttributesA(PathOf(number).c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 

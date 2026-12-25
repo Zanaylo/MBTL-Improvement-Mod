@@ -9,5 +9,6 @@ namespace D3D9LowLatency
 	void AfterPresent(IDirect3DDevice9* device);
 
 	bool IsActive();
+	bool GaveUp();
 	double LastWaitMs();
 }

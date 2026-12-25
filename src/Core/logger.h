@@ -4,19 +4,14 @@
 
 #include <string>
 
-#if defined(_DEBUG) || defined(FORCE_LOGGING)
-#define MBTL_IM_FORCE_LOGGING 1
-#else
-#define MBTL_IM_FORCE_LOGGING 0
-#endif
-
 void OpenLogger();
 void CloseLogger();
 bool LoggerEnabled();
-bool IsLoggingForced();
-void SetLogging(bool enabled);
+bool IsLogFull();
+unsigned GetDroppedLogLines();
 std::string GetLogFilePath();
 const LogRing& GetLogHistory();
 void WriteLog(const char* format, ...);
+void QueueLogLine(const char* text);
 
 #define LOG(...) WriteLog(__VA_ARGS__)

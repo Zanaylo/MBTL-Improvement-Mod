@@ -3,5 +3,6 @@
 namespace FrameWaitSkip
 {
 	void SkipNextWait();
+	bool TakeSkip();
 	bool IsMeasured();
 }

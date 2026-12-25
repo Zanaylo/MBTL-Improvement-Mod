@@ -19,7 +19,6 @@ enum WindowType
 	WindowType_PaletteLibrary,
 	WindowType_UpdateNotifier,
 	WindowType_Log,
-	WindowType_PlayerControl,
 	WindowType_DummyScriptGuide,
 	WindowType_COUNT
 };

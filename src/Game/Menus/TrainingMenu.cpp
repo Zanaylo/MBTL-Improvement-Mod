@@ -5,9 +5,16 @@
 #include "Core/utils.h"
 #include "Game/Anchors.h"
 #include "Game/GameOffsets.h"
+#include "Game/GameSound.h"
 #include "Game/GameText.h"
 #include "Game/Menus/ButtonPrompts.h"
+#include "Game/Menus/ChoicePicker.h"
+#include "Game/Menus/ChoicePickerView.h"
+#include "Game/Menus/DelayEditor.h"
 #include "Game/Menus/MenuItems.h"
+#include "Game/Menus/MenuPad.h"
+#include "Game/Menus/MenuRows.h"
+#include "Game/Menus/RowMarks.h"
 #include "Game/Menus/TrainingPageOrder.h"
 #include "Hooks/HookManager.h"
 #include "Hooks/ImageScanner.h"
@@ -16,6 +23,7 @@
 #include <imgui.h>
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
@@ -34,11 +42,14 @@ constexpr int kAppendFaulted = -1;
 constexpr int kMaxSnapshotPages = 16;
 constexpr int kMaxSnapshotRows = 32;
 constexpr int kMaxVisibleRows = 10;
-constexpr size_t kResolvedTextSize = 512;
 constexpr int kMaxReorderItems = 512;
+constexpr int kFirstTitleId = 0x1F00;
 constexpr const char* kFooterPrompt =
-	"%DPAD_V%<kg_select> %DPAD_H%<kg_change> %L1%or%R1%<kg_move_category> %OK%<kg_confirm> "
-	"%CANCEL%or%START%<kg_return_to_battle>";
+	"%%DPAD_V%%<kg_select> %%DPAD_H%%<kg_change> %%TRIANGLE%%%s%s %%L1%%or%%R1%%<kg_move_category> %%OK%%%s "
+	"%%CANCEL%%or%%START%%<kg_return_to_battle>";
+constexpr const char* kDelayButton = " %SQUARE%Delay Settings";
+constexpr const char* kDelayPrompt = "%%DPAD_H%%1F %%DPAD_V%%10F %%OK%%<kg_confirm> %%CANCEL%%%s";
+constexpr const char* kPickerPrompt = "%%DPAD_V%%<kg_select> %%OK%%<kg_confirm> %%CANCEL%%%s";
 
 static_assert(sizeof(GameVector) == MenuOff::kVectorStride, "the menu vectors are 12 bytes apart");
 
@@ -53,6 +64,9 @@ struct RowSnapshot
 	uint32_t colour = MenuOff::kDefaultColour;
 	char word[96] = {};
 	char value[96] = {};
+	bool marked = false;
+	bool editing = false;
+	RowMarks::Texts marks;
 	char info[256] = {};
 };
 
@@ -65,6 +79,7 @@ struct HorizontalSnapshot
 	int selectedRow = 0;
 	char pageTitles[kMaxSnapshotPages][64] = {};
 	RowSnapshot rows[kMaxSnapshotRows] = {};
+	ChoicePickerView picker;
 };
 
 using BuildFn = int(__fastcall*)(void* self, void* unused);
@@ -73,6 +88,7 @@ using OnActionFn = int(__fastcall*)(void* self, void* unused, int itemId, int fl
 using CloseFn = int(__fastcall*)(void* self, void* unused, int actionId);
 using MoveCursorFn = int(__fastcall*)(void* self, void* unused, int delta);
 using JumpCategoryFn = int(__fastcall*)(void* self, void* unused, int delta);
+using ChangeValueFn = int(__fastcall*)(void* self, void* unused, int delta);
 using DrawFn = void(__cdecl*)();
 using ReallocateFn = void*(__fastcall*)(void* vec, void* unused, void* where, const void* value);
 
@@ -86,6 +102,7 @@ struct MenuAnchors
 	uint8_t* jumpCategoryFn = nullptr;
 	uint8_t* footerPromptFn = nullptr;
 	CloseFn closeFn = nullptr;
+	ChangeValueFn changeValueFn = nullptr;
 	MenuItems::Push_t pushItemFn = nullptr;
 	ReallocateFn reallocFn = nullptr;
 	uintptr_t instanceGlobal = 0;
@@ -113,6 +130,8 @@ char g_status[160] = "not initialized";
 std::mutex g_snapMutex;
 // MSVC /GL placed a static HorizontalSnapshot in .rdata; the first write from PublishSnapshot faulted.
 std::unique_ptr<HorizontalSnapshot> g_snapshot;
+ChoicePicker g_picker;
+DelayEditor g_delay;
 int g_viewScroll = 0;
 int g_lastScrollPage = -1;
 
@@ -162,13 +181,35 @@ bool OwnsNativeBody(void* menu)
 		Field<int>(menu, MenuOff::kBuilt) == 1;
 }
 
-bool CanUseHorizontalMode(void* menu)
+bool IsInteractive(void* menu)
 {
-	return OwnsNativeBody(menu) &&
+	return HoldsMenu(menu) &&
+		Field<int>(menu, MenuOff::kBuilt) == 1 &&
 		Field<int>(menu, MenuOff::kState) == MenuOff::kStateInteractive &&
 		Field<int>(menu, MenuOff::kWindowShown) != 0 &&
 		Field<int>(menu, MenuOff::kWindowActive) != 0 &&
 		!HasSubModalOpen(menu);
+}
+
+bool CanUseHorizontalMode(void* menu)
+{
+	return OwnsNativeBody(menu) && IsInteractive(menu);
+}
+
+TrainingMenu::IClient* MarksOwner(int id)
+{
+	for (int i = 0; i < g_clientCount; ++i)
+	{
+		if (g_clients[i]->HasMarks(id))
+			return g_clients[i];
+	}
+
+	return nullptr;
+}
+
+RowMarks MarksOf(const TrainingMenu::IClient& owner, int id)
+{
+	return { owner.IsChecked(id), owner.Delay(id), g_delay.IsOpen() && g_delay.ItemId() == id };
 }
 
 int ChoiceCount(const MenuItem& item)
@@ -226,9 +267,13 @@ bool PushIndex(GameVector& vec, int index)
 	return true;
 }
 
-bool AppendItem(GameVector& items, const TrainingMenu::ItemSpec& spec)
+bool AppendItem(void* menu, const TrainingMenu::ItemSpec& spec)
 {
-	return MenuItems::Append(g_anchors.pushItemFn, items, spec);
+	if (spec.choicesOf == TrainingMenu::kNoValue)
+		return MenuItems::Append(g_anchors.pushItemFn, Items(menu), spec);
+
+	const MenuItem* const source = FindList(menu, spec.choicesOf);
+	return source != nullptr && MenuItems::AppendLike(g_anchors.pushItemFn, Items(menu), *source, spec);
 }
 
 bool AppendTitle(GameVector& items, const TrainingMenu::PageSpec& spec, int titleId)
@@ -241,54 +286,90 @@ bool AppendTitle(GameVector& items, const TrainingMenu::PageSpec& spec, int titl
 	return PushItem(items, title);
 }
 
-int AppendSections(void* menu)
+int RowOf(void* menu, int id)
+{
+	const GameVector& items = Items(menu);
+	const int count = items.Count();
+
+	for (int row = 0; row < count; ++row)
+	{
+		const MenuItem* const item = static_cast<const MenuItem*>(items.begin[row]);
+		if (item != nullptr && item->id == id)
+			return row;
+	}
+
+	return -1;
+}
+
+bool MoveToLastPage(void* menu, const TrainingMenu::ItemSpec& spec)
+{
+	const int row = RowOf(menu, spec.id);
+	GameVector& items = Items(menu);
+	if (row < 0)
+		return false;
+
+	if (!MenuItems::Rename(*static_cast<MenuItem*>(items.begin[row]), spec.word))
+		LOG("TrainingMenu: item 0x%X keeps the game's name", spec.id);
+
+	GameVector& categories = CategoryStarts(menu);
+	MenuRows::MoveToEnd(items.begin, items.Count(), row);
+	MenuRows::CloseGap(reinterpret_cast<int*>(categories.begin), categories.Count(), row);
+	return true;
+}
+
+bool AddRow(void* menu, const TrainingMenu::IClient& client, int index)
+{
+	TrainingMenu::ItemSpec spec = client.Item(index);
+	char word[96] = {};
+
+	if (client.HasMarks(spec.id))
+	{
+		MarksOf(client, spec.id).Format(spec.word, word, sizeof(word));
+		spec.word = word;
+	}
+
+	if (spec.moved)
+		return MoveToLastPage(menu, spec);
+
+	const int row = Items(menu).Count();
+	return AppendItem(menu, spec) && PushIndex(VisibleRows(menu), row);
+}
+
+int AppendPage(void* menu, const TrainingMenu::IClient& client, int count, int titleId)
 {
 	GameVector& items = Items(menu);
-	GameVector& categories = CategoryStarts(menu);
 	GameVector& visible = VisibleRows(menu);
+	const int titleRow = items.Count();
 
+	if (!AppendTitle(items, client.Page(), titleId) || !PushIndex(CategoryStarts(menu), titleRow) ||
+		!PushIndex(visible, titleRow))
+	{
+		return 0;
+	}
+
+	int added = 0;
+	while (added < count && AddRow(menu, client, added))
+		++added;
+
+	return added;
+}
+
+int AppendSections(void* menu)
+{
 	int totalItems = 0;
 	int sectionsAdded = 0;
 
 	for (int c = 0; c < g_clientCount; ++c)
 	{
-		TrainingMenu::IClient* const client = g_clients[c];
-		if (client == nullptr)
+		const TrainingMenu::IClient& client = *g_clients[c];
+		const int count = (std::min)(client.ItemCount(), TrainingMenu::kMaxItems);
+		if (count <= 0 || FindItem(menu, kFirstTitleId + c) != nullptr)
 			continue;
 
-		const int requested = client->ItemCount();
-		const int count = requested < TrainingMenu::kMaxItems ? requested : TrainingMenu::kMaxItems;
-		if (count <= 0)
-			continue;
+		const int added = AppendPage(menu, client, count, kFirstTitleId + c);
 
-		if (FindItem(menu, client->Item(0).id) != nullptr)
-			continue;
-
-		const int titleIndex = items.Count();
-		if (!AppendTitle(items, client->Page(), 0x1F00 + c))
-			continue;
-
-		if (!PushIndex(categories, titleIndex) || !PushIndex(visible, titleIndex))
-			break;
-
-		int addedHere = 0;
-		for (int i = 0; i < count; ++i)
-		{
-			const int rowIndex = items.Count();
-			if (!AppendItem(items, client->Item(i)))
-				break;
-
-			if (!PushIndex(visible, rowIndex))
-				break;
-
-			++addedHere;
-		}
-
-		if (addedHere > 0)
-		{
-			totalItems += addedHere;
-			++sectionsAdded;
-		}
+		totalItems += added;
+		sectionsAdded += added > 0 ? 1 : 0;
 	}
 
 	if (sectionsAdded > 0)
@@ -307,16 +388,6 @@ int AppendSectionsGuarded(void* menu)
 	{
 		return kAppendFaulted;
 	}
-}
-
-void CopyGameText(const char* src, char* dst, size_t dstSize)
-{
-	if (dst == nullptr || dstSize == 0)
-		return;
-
-	char resolved[kResolvedTextSize];
-	GameText::ResolveTags(src, resolved, sizeof(resolved));
-	GameText::ToUtf8(resolved, dst, dstSize);
 }
 
 bool ActiveCategoryRange(void* menu, int& outPage, int& outStart, int& outEnd)
@@ -399,6 +470,27 @@ void SkipHeaderRow(void* menu)
 	}
 }
 
+void CapturePicker(void* menu, ChoicePickerView& out)
+{
+	const MenuItem* const item = g_picker.IsOpen() ? FindList(menu, g_picker.ItemId()) : nullptr;
+	if (item == nullptr || ChoiceCount(*item) != g_picker.Count())
+		return;
+
+	out.open = true;
+	out.count = g_picker.Count();
+	out.first = g_picker.First();
+	out.selected = g_picker.Selected();
+	out.rows = g_picker.Rows();
+	GameText::ToOverlay(item->word, out.title, sizeof(out.title));
+
+	for (int i = 0; i < out.rows; ++i)
+	{
+		const MenuItem* const choice = item->choicesBegin[out.first + i];
+		if (choice != nullptr)
+			GameText::ToOverlay(choice->word, out.choices[i], sizeof(out.choices[i]));
+	}
+}
+
 bool CaptureHorizontalSnapshot(void* menu, HorizontalSnapshot& out)
 {
 	out = HorizontalSnapshot{};
@@ -427,7 +519,7 @@ bool CaptureHorizontalSnapshot(void* menu, HorizontalSnapshot& out)
 		if (idx >= 0 && idx < itemCount && items.begin[idx] != nullptr)
 		{
 			const MenuItem* const hdr = static_cast<const MenuItem*>(items.begin[idx]);
-			CopyGameText(hdr->word, out.pageTitles[p], sizeof(out.pageTitles[p]));
+			GameText::ToOverlay(hdr->word, out.pageTitles[p], sizeof(out.pageTitles[p]));
 		}
 	}
 
@@ -450,14 +542,21 @@ bool CaptureHorizontalSnapshot(void* menu, HorizontalSnapshot& out)
 		row.maximum = item->maximum;
 		row.colour = item->colour;
 
-		CopyGameText(item->word, row.word, sizeof(row.word));
-		CopyGameText(item->info, row.info, sizeof(row.info));
+		GameText::ToOverlay(item->word, row.word, sizeof(row.word));
+		GameText::ToOverlay(item->info, row.info, sizeof(row.info));
+
+		if (MarksOwner(item->id) != nullptr)
+		{
+			row.marked = true;
+			row.marks = RowMarks::Strip(row.word);
+			row.editing = g_delay.IsOpen() && g_delay.ItemId() == item->id;
+		}
 
 		if ((item->type == MenuOff::kItemTypeList || item->type == MenuOff::kItemTypeListAlt) &&
 			row.choiceCount > 0 && item->current >= 0 && item->current < row.choiceCount &&
 			item->choicesBegin[item->current] != nullptr)
 		{
-			CopyGameText(item->choicesBegin[item->current]->word, row.value, sizeof(row.value));
+			GameText::ToOverlay(item->choicesBegin[item->current]->word, row.value, sizeof(row.value));
 		}
 		else if (item->type == MenuOff::kItemTypeGauge)
 		{
@@ -470,6 +569,7 @@ bool CaptureHorizontalSnapshot(void* menu, HorizontalSnapshot& out)
 		++out.rowCount;
 	}
 
+	CapturePicker(menu, out.picker);
 	out.active = out.rowCount > 0;
 	return out.active;
 }
@@ -518,7 +618,7 @@ int ReadPages(void* menu, TrainingPageOrder::Page* pages)
 			return 0;
 
 		strncpy_s(pages[page].key, item->word, _TRUNCATE);
-		CopyGameText(item->word, pages[page].name, sizeof(pages[page].name));
+		GameText::ToOverlay(item->word, pages[page].name, sizeof(pages[page].name));
 	}
 
 	return count;
@@ -645,6 +745,8 @@ int __fastcall HookedBuild(void* menu, void* unused)
 {
 	g_owner.store(nullptr, std::memory_order_release);
 	g_horizontalActive.store(false, std::memory_order_release);
+	g_picker.Close();
+	g_delay.Close();
 
 	const int built = g_buildOriginal(menu, unused);
 	g_builds.fetch_add(1, std::memory_order_relaxed);
@@ -723,6 +825,160 @@ int __fastcall HookedJumpCategory(void* menu, void* unused, int delta)
 	return result;
 }
 
+MenuItem* SelectedItem(void* menu)
+{
+	const GameVector& items = Items(menu);
+	const int cursor = Field<int>(menu, MenuOff::kCursor);
+	return cursor < 0 || cursor >= items.Count() ? nullptr : static_cast<MenuItem*>(items.begin[cursor]);
+}
+
+bool OpenPicker(void* menu)
+{
+	const MenuItem* const selected = SelectedItem(menu);
+	const MenuItem* const item = selected == nullptr ? nullptr : FindList(menu, selected->id);
+	if (item == nullptr || !g_picker.Open(item->id, ChoiceCount(*item), item->current))
+		return false;
+
+	GameSound::PlayConfirm();
+	return true;
+}
+
+void ApplyPicked(void* menu)
+{
+	const MenuItem* const item = SelectedItem(menu);
+	if (item == nullptr || item->id != g_picker.ItemId() || ChoiceCount(*item) != g_picker.Count())
+		return;
+
+	const int delta = g_picker.Selected() - item->current;
+	if (delta == 0)
+		GameSound::PlayConfirm();
+	else
+		g_anchors.changeValueFn(menu, nullptr, delta);
+}
+
+bool RunPicker(void* menu, const MenuPad::State& pad)
+{
+	if (g_anchors.changeValueFn == nullptr || !CanUseHorizontalMode(menu))
+	{
+		g_picker.Close();
+		return false;
+	}
+
+	if (!g_picker.IsOpen())
+		return pad.openMenu && OpenPicker(menu);
+
+	if (pad.confirm)
+		ApplyPicked(menu);
+
+	if (pad.confirm || pad.cancel || pad.openMenu)
+	{
+		g_picker.Close();
+		return true;
+	}
+
+	const int before = g_picker.Selected();
+	g_picker.Step(pad.vertical);
+	g_picker.Page(pad.horizontal);
+
+	if (g_picker.Selected() != before)
+		GameSound::PlayCursor();
+
+	return true;
+}
+
+void ShowMarks(void* menu)
+{
+	const GameVector& items = Items(menu);
+
+	for (int i = 0; i < items.Count(); ++i)
+	{
+		MenuItem* const item = static_cast<MenuItem*>(items.begin[i]);
+		const TrainingMenu::IClient* const owner = item == nullptr ? nullptr : MarksOwner(item->id);
+		if (owner == nullptr)
+			continue;
+
+		char word[96] = {};
+		char shown[96] = {};
+		strncpy_s(word, item->word, _TRUNCATE);
+		RowMarks::Strip(word);
+		MarksOf(*owner, item->id).Format(word, shown, sizeof(shown));
+
+		if (std::strcmp(shown, item->word) != 0)
+			MenuItems::Rename(*item, shown);
+	}
+}
+
+bool OpenDelay(void* menu)
+{
+	const MenuItem* const item = SelectedItem(menu);
+	const TrainingMenu::IClient* const owner = item == nullptr ? nullptr : MarksOwner(item->id);
+	if (owner == nullptr)
+		return false;
+
+	g_delay.Open(item->id, owner->Delay(item->id), TrainingMenu::kMaxDelay);
+	GameSound::PlayConfirm();
+	return true;
+}
+
+bool RunDelay(void* menu, const MenuPad::State& pad)
+{
+	if (!g_delay.IsOpen())
+		return !g_picker.IsOpen() && pad.delay && OpenDelay(menu);
+
+	const int before = g_delay.Frames();
+
+	if (pad.cancel)
+		g_delay.Revert();
+	else
+		g_delay.Step(pad.horizontal, pad.vertical);
+
+	if (g_delay.Frames() != before)
+	{
+		if (TrainingMenu::IClient* const owner = MarksOwner(g_delay.ItemId()))
+			owner->SetDelay(g_delay.ItemId(), g_delay.Frames());
+
+		GameSound::PlayCursor();
+	}
+
+	if (pad.confirm || pad.cancel || pad.delay)
+	{
+		g_delay.Close();
+		GameSound::PlayConfirm();
+	}
+
+	return true;
+}
+
+bool RunCheck(void* menu, const MenuPad::State& pad)
+{
+	if (!pad.confirm || g_picker.IsOpen())
+		return false;
+
+	const MenuItem* const item = SelectedItem(menu);
+	TrainingMenu::IClient* const owner = item == nullptr ? nullptr : MarksOwner(item->id);
+	if (owner == nullptr || !owner->ToggleCheck(item->id))
+		return false;
+
+	GameSound::PlayConfirm();
+	return true;
+}
+
+bool RunModInput(void* menu)
+{
+	MenuPad::State pad;
+	if (!IsInteractive(menu))
+	{
+		g_picker.Close();
+		g_delay.Close();
+		return false;
+	}
+
+	if (!MenuPad::Read(Field<int>(menu, MenuOff::kPlayer), pad))
+		return false;
+
+	return RunDelay(menu, pad) || RunCheck(menu, pad) || RunPicker(menu, pad);
+}
+
 int __fastcall HookedUpdateInput(void* menu, void* unused)
 {
 	g_lastUpdate.store(GetTickCount(), std::memory_order_release);
@@ -733,7 +989,7 @@ int __fastcall HookedUpdateInput(void* menu, void* unused)
 		SkipHeaderRow(menu);
 
 		const int pendingDelta = g_pendingPageDelta.exchange(0, std::memory_order_acq_rel);
-		if (pendingDelta != 0 && g_jumpCategoryOriginal != nullptr)
+		if (pendingDelta != 0 && !g_picker.IsOpen() && g_jumpCategoryOriginal != nullptr)
 			HookedJumpCategory(menu, unused, pendingDelta);
 	}
 
@@ -749,7 +1005,7 @@ int __fastcall HookedUpdateInput(void* menu, void* unused)
 		}
 	}
 
-	const int result = g_updateInputOriginal(menu, unused);
+	const int result = RunModInput(menu) ? 1 : g_updateInputOriginal(menu, unused);
 
 	if (HoldsMenu(menu))
 	{
@@ -758,6 +1014,8 @@ int __fastcall HookedUpdateInput(void* menu, void* unused)
 			if (g_clients[i] != nullptr)
 				g_clients[i]->AfterUpdate();
 		}
+
+		ShowMarks(menu);
 	}
 
 	if (CanUseHorizontalMode(menu))
@@ -792,13 +1050,51 @@ int __fastcall HookedOnAction(void* menu, void* unused, int itemId, int flag)
 	return g_onActionOriginal(menu, unused, itemId, flag);
 }
 
+const char* TagOr(const char* tag, const char* fallback)
+{
+	char shown[64] = {};
+	GameText::ResolveTags(tag, shown, sizeof(shown));
+	return shown[0] == '\0' || std::strchr(shown, '<') != nullptr ? fallback : tag;
+}
+
+struct Prompts
+{
+	char menu[256] = {};
+	char withMarks[288] = {};
+	char picker[128] = {};
+	char delay[128] = {};
+
+	Prompts()
+	{
+		const char* const open = TagOr("<kg_menu>", "Menu");
+		const char* const cancel = TagOr("<kg_cancel>", "Cancel");
+		sprintf_s(menu, kFooterPrompt, open, "", "<kg_confirm>");
+		sprintf_s(withMarks, kFooterPrompt, open, kDelayButton, "On/Off");
+		sprintf_s(picker, kPickerPrompt, cancel);
+		sprintf_s(delay, kDelayPrompt, cancel);
+	}
+};
+
+const char* CurrentPrompt(void* menu)
+{
+	static const Prompts s_prompts;
+	if (g_delay.IsOpen())
+		return s_prompts.delay;
+
+	if (g_picker.IsOpen())
+		return s_prompts.picker;
+
+	const MenuItem* const item = SelectedItem(menu);
+	return item != nullptr && MarksOwner(item->id) != nullptr ? s_prompts.withMarks : s_prompts.menu;
+}
+
 void DrawFooterPrompt(void* menu, int alpha)
 {
 	const uintptr_t prompt = reinterpret_cast<uintptr_t>(g_anchors.footerPromptFn);
 	if (prompt == 0)
 		return;
 
-	const char* const text = kFooterPrompt;
+	const char* const text = CurrentPrompt(menu);
 	const uint32_t tint = (static_cast<uint32_t>(alpha) << MenuOff::kAlphaShift) | MenuOff::kFooterTint;
 	const int layer = Field<int>(menu, MenuOff::kLayer) + 1;
 	const int scroll = Field<int>(menu, MenuOff::kPromptScroll);
@@ -866,6 +1162,18 @@ void DrawDiamond(ImDrawList* draw, float cx, float cy, float r, ImU32 fill, ImU3
 	draw->AddPolyline(pts, 4, border, 1.2f, ImDrawFlags_Closed);
 }
 
+void DrawCheck(ImDrawList* draw, float x, float centerY, float scale, bool checked)
+{
+	const ImVec2 points[] = {
+		ImVec2(x, centerY),
+		ImVec2(x + 6.0f * scale, centerY + 6.0f * scale),
+		ImVec2(x + 17.0f * scale, centerY - 7.0f * scale),
+	};
+	const int count = static_cast<int>(std::size(points));
+	draw->AddPolyline(points, count, IM_COL32(6, 12, 28, 230), 6.0f * scale);
+	draw->AddPolyline(points, count, checked ? IM_COL32(255, 222, 40, 255) : IM_COL32(128, 138, 154, 255), 3.6f * scale);
+}
+
 ImU32 ArgbToImU32(uint32_t argb)
 {
 	const uint32_t a = (argb >> 24) & 0xFFu;
@@ -892,6 +1200,19 @@ uint8_t* FooterPromptIn(uint8_t* drawFn)
 	}
 
 	return found;
+}
+
+ChangeValueFn ChangeValueIn(uint8_t* updateInputFn, size_t length)
+{
+	constexpr size_t kCallAt = sizeof(MenuOff::kChangeValueCall) - 1;
+
+	for (size_t i = 0; i + kCallAt + 5 <= length; ++i)
+	{
+		if (std::memcmp(updateInputFn + i, MenuOff::kChangeValueCall, sizeof(MenuOff::kChangeValueCall)) == 0)
+			return reinterpret_cast<ChangeValueFn>(ImageScanner::CallTargetOf(updateInputFn + i + kCallAt));
+	}
+
+	return nullptr;
 }
 
 bool ResolveAnchors()
@@ -966,6 +1287,9 @@ bool ResolveAnchors()
 				g_anchors.updateInputFn = inputCallers.front();
 
 				const size_t inputLen = ImageScanner::FunctionLength(g_anchors.updateInputFn);
+				if (MenuPad::Resolve(g_anchors.updateInputFn, inputLen))
+					g_anchors.changeValueFn = ChangeValueIn(g_anchors.updateInputFn, inputLen);
+
 				for (size_t i = 0; i + 8 <= inputLen; ++i)
 				{
 					if (g_anchors.moveCursorFn == nullptr &&
@@ -1117,9 +1441,10 @@ bool TrainingMenu::Install(IClient* client)
 
 	g_installed = true;
 	sprintf_s(g_status, "waiting for training menu");
-	LOG("TrainingMenu: ready (build=%p input=%p action=%p draw=%p move=%p jump=%p)",
+	LOG("TrainingMenu: ready (build=%p input=%p action=%p draw=%p move=%p jump=%p change=%p)",
 		g_anchors.buildFn, g_anchors.updateInputFn, g_anchors.onActionFn,
-		g_anchors.drawFn, g_anchors.moveCursorFn, g_anchors.jumpCategoryFn);
+		g_anchors.drawFn, g_anchors.moveCursorFn, g_anchors.jumpCategoryFn,
+		reinterpret_cast<void*>(g_anchors.changeValueFn));
 	return true;
 }
 
@@ -1137,6 +1462,22 @@ bool TrainingMenu::SetValue(int id, int value)
 
 	item->current = value;
 	return true;
+}
+
+int TrainingMenu::GetChoiceId(int id)
+{
+	const MenuItem* const item = FindList(g_menu, id);
+	if (item == nullptr || item->current < 0 || item->current >= ChoiceCount(*item))
+		return kNoValue;
+
+	const MenuItem* const choice = item->choicesBegin[item->current];
+	return choice == nullptr ? kNoValue : choice->id;
+}
+
+bool TrainingMenu::SetChoiceId(int id, int choiceId)
+{
+	const MenuItem* const item = FindList(g_menu, id);
+	return item != nullptr && SetValue(id, MenuItems::ChoiceIndexOf(*item, choiceId));
 }
 
 bool TrainingMenu::SetItemColour(int id, uint32_t colour)
@@ -1340,6 +1681,7 @@ void TrainingMenu::DrawHorizontalOverlay()
 	const float valCenterX = tableX + tableW * 0.72f;
 	const float barW = 280.0f * sx;
 	const float rowFont = 17.5f * s;
+	const float delayRight = tableX + tableW - 22.0f * sx;
 
 	const int visibleEnd = (g_viewScroll + kMaxVisibleRows < snap.rowCount)
 		? g_viewScroll + kMaxVisibleRows : snap.rowCount;
@@ -1384,6 +1726,24 @@ void TrainingMenu::DrawHorizontalOverlay()
 			ImVec2(labelX, y + (rowH - wordSz.y) * 0.5f - 2.0f * sy),
 			labelCol, row.word);
 
+		if (row.marked)
+			DrawCheck(draw, labelX - 32.0f * sx, y + rowH * 0.5f - 2.0f * sy, s, row.marks.checked);
+
+		if (row.marks.delay[0] != '\0')
+		{
+			const ImVec2 delaySz = font->CalcTextSizeA(rowFont, FLT_MAX, 0.0f, row.marks.delay);
+			const ImVec2 at(delayRight - delaySz.x, y + (rowH - delaySz.y) * 0.5f - 2.0f * sy);
+			const float pad = 5.0f * s;
+
+			if (row.editing)
+			{
+				draw->AddRectFilled(ImVec2(at.x - pad, y + pad * 0.5f), ImVec2(delayRight + pad, y + rowH - pad * 0.5f),
+					IM_COL32(236, 246, 255, 255), 2.0f * s);
+			}
+
+			draw->AddText(font, rowFont, at, row.editing ? IM_COL32(14, 58, 136, 255) : labelCol, row.marks.delay);
+		}
+
 		const bool isList = row.type == MenuOff::kItemTypeList || row.type == MenuOff::kItemTypeListAlt;
 		const bool isGauge = row.type == MenuOff::kItemTypeGauge;
 
@@ -1391,7 +1751,7 @@ void TrainingMenu::DrawHorizontalOverlay()
 		{
 			char valBuf[112] = {};
 			sprintf_s(valBuf, "<  %s  >", row.value);
-			const float valRoom = (tableX + tableW - valCenterX - 12.0f * sx) * 2.0f;
+			const float valRoom = (tableX + tableW - valCenterX - (row.marks.delay[0] != '\0' ? 80.0f : 12.0f) * sx) * 2.0f;
 			const ImVec2 fullSz = font->CalcTextSizeA(rowFont, FLT_MAX, 0.0f, valBuf);
 			const float valFont = fullSz.x > valRoom ? rowFont * valRoom / fullSz.x : rowFont;
 			const ImVec2 valSz = font->CalcTextSizeA(valFont, FLT_MAX, 0.0f, valBuf);
@@ -1479,6 +1839,8 @@ void TrainingMenu::DrawHorizontalOverlay()
 	draw->AddText(font, 16.5f * s,
 		ImVec2(192.0f * sx, infoY + 14.0f * sy),
 		IM_COL32(236, 246, 255, 255), infoText, nullptr, screenW - 230.0f * sx);
+
+	snap.picker.Draw(draw, screenW, screenH);
 }
 
 bool TrainingMenu::IsActive()

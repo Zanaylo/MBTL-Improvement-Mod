@@ -2,17 +2,20 @@
 
 #include "Core/logger.h"
 #include "Core/utils.h"
+#include "D3D9/Direct3D11/OwnMethods.h"
 
 #include <MinHook.h>
 
 #include <windows.h>
 
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 
 namespace {
 
 constexpr int kMaxJmpHops = 8;
+constexpr size_t kReportedBytes = 8;
 constexpr DWORD kWatchdogIntervalMs = 3000;
 constexpr DWORD kHookSettleMs = 2000;
 
@@ -49,20 +52,20 @@ bool IsExecutableAddress(const void* address)
 	return (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) == 0;
 }
 
-bool ReadJumpTarget(const uint8_t* code, void*& outTarget)
+bool ReadJumpTarget(const uint8_t* code, void* address, void*& outTarget)
 {
 	if (code[0] == 0xE9)
 	{
 		int32_t rel = 0;
 		std::memcpy(&rel, code + 1, sizeof(rel));
-		outTarget = const_cast<uint8_t*>(code) + 5 + rel;
+		outTarget = static_cast<uint8_t*>(address) + 5 + rel;
 		return true;
 	}
 
 	if (code[0] == 0xEB)
 	{
 		const int8_t rel = static_cast<int8_t>(code[1]);
-		outTarget = const_cast<uint8_t*>(code) + 2 + rel;
+		outTarget = static_cast<uint8_t*>(address) + 2 + rel;
 		return true;
 	}
 
@@ -109,7 +112,7 @@ bool NextJumpTarget(void* current, bool foreignOnly, void*& outNext)
 		return false;
 
 	void* next = nullptr;
-	if (!ReadJumpTarget(bytes, next))
+	if (!ReadJumpTarget(bytes, current, next))
 		return false;
 
 	if (next == nullptr || next == current || !IsExecutableAddress(next))
@@ -206,6 +209,24 @@ bool Ready(void* detour, void** original, const char* label)
 	return false;
 }
 
+std::string FirstBytesOf(const void* target)
+{
+	uint8_t bytes[kReportedBytes] = {};
+	if (!TryReadMemory(bytes, target, sizeof(bytes)))
+		return "unreadable";
+
+	std::string text;
+	for (const uint8_t byte : bytes)
+	{
+		char digits[4] = {};
+		sprintf_s(digits, "%02X ", byte);
+		text += digits;
+	}
+
+	text.pop_back();
+	return text;
+}
+
 const char* RtssAdvice()
 {
 	if (GetModuleHandleA("RTSSHooks.dll") == nullptr && GetModuleHandleA("RTSSHooks64.dll") == nullptr)
@@ -242,9 +263,10 @@ void VerifyHooksOnce()
 
 		if (hops == 0)
 		{
-			LOG("Hook integrity: '%s' at %s was restored to its original code by another program.%s",
+			LOG("Hook integrity: '%s' at %s has no jump to %s, its first bytes are %s.%s",
 				record.label.c_str(), DescribeAddress(reinterpret_cast<uintptr_t>(record.resolved)).c_str(),
-				RtssAdvice());
+				DescribeAddress(reinterpret_cast<uintptr_t>(record.detour)).c_str(),
+				FirstBytesOf(record.resolved).c_str(), RtssAdvice());
 		}
 		else
 		{
@@ -313,7 +335,7 @@ bool HookManager::CreateHook(void* target, void* detour, void** original, const 
 	int hops = 0;
 	void* const resolved = SkipJmpChain(target, &hops);
 
-	if (ModuleOf(resolved) == GetModModuleHandle())
+	if (ModuleOf(resolved) == GetModModuleHandle() && !Device11::OwnMethods::Contains(resolved))
 	{
 		LOG("Hook '%s' refused: %s already resolves inside this mod", label,
 			DescribeAddress(reinterpret_cast<uintptr_t>(target)).c_str());
@@ -408,6 +430,39 @@ bool HookManager::SetHookEnabled(void* target, bool enabled)
 	}
 
 	MarkEnabled(target, enabled);
+	return true;
+}
+
+// Each single change pauses every thread for about 55 ms: eleven of them froze the start of training for 620 ms.
+bool HookManager::SetHooksEnabled(const std::vector<void*>& targets, bool enabled)
+{
+	if (!g_initialized)
+		return false;
+
+	for (void* target : targets)
+	{
+		if (target == nullptr)
+			continue;
+
+		void* const resolved = ResolvedFor(target);
+		const MH_STATUS status = enabled ? MH_QueueEnableHook(resolved) : MH_QueueDisableHook(resolved);
+		if (status != MH_OK)
+			LOG("HookManager::SetHooksEnabled(%p, %d) failed: %s", target, enabled ? 1 : 0, MH_StatusToString(status));
+	}
+
+	const MH_STATUS status = MH_ApplyQueued();
+	if (status != MH_OK)
+	{
+		LOG("HookManager::SetHooksEnabled(%d) failed: %s", enabled ? 1 : 0, MH_StatusToString(status));
+		return false;
+	}
+
+	for (void* target : targets)
+	{
+		if (target != nullptr)
+			MarkEnabled(target, enabled);
+	}
+
 	return true;
 }
 

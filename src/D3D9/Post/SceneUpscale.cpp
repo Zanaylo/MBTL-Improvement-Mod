@@ -5,7 +5,9 @@
 #include "D3D9/Post/DeviceState.h"
 #include "D3D9/Post/FullScreenPass.h"
 #include "D3D9/Post/ScratchTarget.h"
+#include "D3D9/Post/Shaders/StageDetailShader.h"
 #include "D3D9/Post/UpscaleFilter.h"
+#include "D3D9/Stage/StageDetail.h"
 #include "Game/GameOffsets.h"
 
 #include <cstdarg>
@@ -14,9 +16,15 @@
 namespace {
 
 constexpr int kMaxPassesPerFrame = 2;
+constexpr float kVisibilitySensitivity = 10.0f;
+constexpr float kDarkestStage = 0.04f;
+constexpr DWORD kFirstDetailStage = 2;
+constexpr DWORD kDetailStages = 2;
 
 PixelShaderHandle g_shader;
+PixelShaderHandle g_detailShader;
 ScratchTarget g_target;
+ScratchTarget g_upscaled;
 DeviceState g_state;
 
 int g_kind = UpscaleFilter::Kind_Off;
@@ -43,6 +51,13 @@ void Report(const char* format, ...)
 int WantedKind()
 {
 	return UpscaleFilter::Clamp(g_settings.upscaleFilter);
+}
+
+int EffectiveKind()
+{
+	const int wanted = WantedKind();
+
+	return wanted == UpscaleFilter::Kind_Off && StageDetail::IsReady() ? UpscaleFilter::Kind_Bicubic : wanted;
 }
 
 bool EnsurePass(IDirect3DDevice9* device, int kind)
@@ -103,6 +118,48 @@ bool TargetIsBackBuffer(IDirect3DDevice9* device, D3DSURFACE_DESC& outDesc)
 	return same;
 }
 
+void Upscale(IDirect3DDevice9* device, IDirect3DBaseTexture9* source, const D3DSURFACE_DESC& sourceDesc,
+	const ScratchTarget& target)
+{
+	const float width = static_cast<float>(sourceDesc.Width);
+	const float height = static_cast<float>(sourceDesc.Height);
+
+	device->SetRenderTarget(0, target.Surface());
+	FullScreenQuad::SetConstant(device, 0, width, height, 1.0f / width, 1.0f / height);
+	FullScreenQuad::Draw(device, g_shader.Get(), source, target.Width(), target.Height(),
+		UpscaleFilter::WantsLinear(g_kind));
+}
+
+void BindDetailTexture(IDirect3DDevice9* device, DWORD stage, IDirect3DBaseTexture9* texture)
+{
+	device->SetTexture(stage, texture);
+	device->SetSamplerState(stage, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+	device->SetSamplerState(stage, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+	device->SetSamplerState(stage, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+	device->SetSamplerState(stage, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+	device->SetSamplerState(stage, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+	device->SetSamplerState(stage, D3DSAMP_SRGBTEXTURE, FALSE);
+}
+
+void Combine(IDirect3DDevice9* device, IDirect3DBaseTexture9* source)
+{
+	IDirect3DBaseTexture9* const detail[kDetailStages] = { source, StageDetail::Snapshot() };
+
+	for (DWORD i = 0; i < kDetailStages; ++i)
+		BindDetailTexture(device, kFirstDetailStage + i, detail[i]);
+
+	device->SetRenderTarget(0, g_target.Surface());
+	FullScreenQuad::SetConstant(device, 0, kVisibilitySensitivity, kDarkestStage, 0.0f, 0.0f);
+	FullScreenQuad::Draw(device, g_detailShader.Get(), g_upscaled.Texture(), g_target.Width(), g_target.Height(),
+		true, StageDetail::Detailed());
+}
+
+bool WantsDetail(IDirect3DDevice9* device, const D3DSURFACE_DESC& sourceDesc, const D3DSURFACE_DESC& backBufferDesc)
+{
+	return StageDetail::IsReady() && g_detailShader.Ensure(device, kStageDetailShader) &&
+		g_upscaled.Ensure(device, backBufferDesc.Width, backBufferDesc.Height, sourceDesc.Format);
+}
+
 bool Run(IDirect3DDevice9* device, IDirect3DTexture9* source, const D3DSURFACE_DESC& sourceDesc,
 	const D3DSURFACE_DESC& backBufferDesc)
 {
@@ -112,20 +169,18 @@ bool Run(IDirect3DDevice9* device, IDirect3DTexture9* source, const D3DSURFACE_D
 		return false;
 	}
 
+	const bool detailed = WantsDetail(device, sourceDesc, backBufferDesc);
+
 	if (!g_state.Capture(device))
 		return false;
 
 	const bool opened = SUCCEEDED(device->BeginScene());
 
-	device->SetRenderTarget(0, g_target.Surface());
 	device->SetDepthStencilSurface(nullptr);
+	Upscale(device, source, sourceDesc, detailed ? g_upscaled : g_target);
 
-	FullScreenQuad::SetConstant(device, 0, static_cast<float>(sourceDesc.Width),
-		static_cast<float>(sourceDesc.Height), 1.0f / static_cast<float>(sourceDesc.Width),
-		1.0f / static_cast<float>(sourceDesc.Height));
-
-	FullScreenQuad::Draw(device, g_shader.Get(), source, g_target.Width(), g_target.Height(),
-		UpscaleFilter::WantsLinear(g_kind));
+	if (detailed)
+		Combine(device, source);
 
 	if (opened)
 		device->EndScene();
@@ -139,7 +194,7 @@ bool Run(IDirect3DDevice9* device, IDirect3DTexture9* source, const D3DSURFACE_D
 IDirect3DBaseTexture9* SceneUpscale::OnSetTexture(IDirect3DDevice9* device, DWORD stage,
 	IDirect3DBaseTexture9* texture)
 {
-	const int kind = WantedKind();
+	const int kind = EffectiveKind();
 
 	if (kind == UpscaleFilter::Kind_Off || g_running || g_failed || stage != 0 || device == nullptr)
 		return texture;
@@ -165,7 +220,7 @@ IDirect3DBaseTexture9* SceneUpscale::OnSetTexture(IDirect3DDevice9* device, DWOR
 	if (backBufferDesc.Width <= sourceDesc.Width || backBufferDesc.Height <= sourceDesc.Height)
 	{
 		Report("not working: the scene is %ux%u and the drawing size is only %ux%u, so there is "
-			"nothing to upscale. Raise the Improvements level", sourceDesc.Width,
+			"nothing to upscale. Raise the output resolution", sourceDesc.Width,
 			sourceDesc.Height, backBufferDesc.Width, backBufferDesc.Height);
 		return texture;
 	}
@@ -187,8 +242,9 @@ IDirect3DBaseTexture9* SceneUpscale::OnSetTexture(IDirect3DDevice9* device, DWOR
 	g_source = texture;
 	++g_passesThisFrame;
 
-	Report("%s, %ux%u to %ux%u", UpscaleFilter::GetName(g_kind), sourceDesc.Width,
-		sourceDesc.Height, g_target.Width(), g_target.Height());
+	Report("%s, %ux%u to %ux%u%s", UpscaleFilter::GetName(g_kind), sourceDesc.Width,
+		sourceDesc.Height, g_target.Width(), g_target.Height(),
+		StageDetail::IsReady() ? ", stage at its own resolution" : "");
 
 	if (!g_announced)
 	{
@@ -215,6 +271,7 @@ void SceneUpscale::OnDeviceLost()
 {
 	g_state.Release();
 	g_target.Release();
+	g_upscaled.Release();
 	g_source = nullptr;
 	g_passesThisFrame = 0;
 }
@@ -224,6 +281,7 @@ void SceneUpscale::Shutdown()
 	OnDeviceLost();
 
 	g_shader.Release();
+	g_detailShader.Release();
 	g_kind = UpscaleFilter::Kind_Off;
 	g_announced = false;
 }

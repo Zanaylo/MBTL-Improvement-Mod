@@ -22,7 +22,7 @@ A mod for MELTY BLOOD: TYPE LUMINA with an in-game window, built on the same des
 - **Netplay** - faster match connection, longer timeouts for a high ping, UNI2 Improvement Mod's netcode options, a
   window with ping and rollback numbers, who in the room has the mod, and a list of your opponents.
 - **Add-ons** - native add-ons in `MBTL-IM\Addons`, such as GekkoNet rollback when both players have it.
-- **Direct3D 12** - an optional way to present the game's frames. Off by default.
+- **DirectX** - run the game on Direct3D 9, 11 or 12, with no extra files. Direct3D 9 by default.
 - **Online** - your palette reaches an opponent who also runs the mod, added stages are held back unless both
   sides have the same ones, and a connection log you can send with a netplay report.
 - **Performance** - frame pacing fixes and frame time metrics.
@@ -43,4 +43,4 @@ On Linux/Proton, add `WINEDLLOVERRIDES="dinput8=n,b" %command%` to the launch op
 MSBuild MBTL_IM.slnx /p:Configuration=Release /p:Platform=Win32
 ```
 
-Win32 only. `/p:DeployToGame=false` keeps the dll out of the game folder, `/p:EnableLogging=true` forces the log.
+Win32 only. `/p:DeployToGame=false` keeps the dll out of the game folder.

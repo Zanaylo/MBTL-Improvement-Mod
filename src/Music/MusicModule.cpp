@@ -15,6 +15,7 @@
 #include "Music/MusicRefresh.h"
 #include "Music/OstImport.h"
 #include "Music/SoundpackTransfer.h"
+#include "Music/TrackLoader.h"
 #include "Music/UserMusic.h"
 #include "Music/UserMusicFiles.h"
 
@@ -68,5 +69,6 @@ void MusicModule::Install()
 	const MusicAddresses& addresses = MusicAnchors::Get();
 
 	BgmVolume::Install(addresses.setVolume);
+	TrackLoader::Install(addresses);
 	BgmControl::Install(addresses.play, addresses.stop, addresses.start);
 }

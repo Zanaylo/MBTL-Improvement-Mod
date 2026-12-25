@@ -45,6 +45,19 @@ int Magnitude(SHORT value)
 	return value < 0 ? -static_cast<int>(value) : value;
 }
 
+PadCombo::Buttons HeldOn(const XInputPads::Pad& pad)
+{
+	PadCombo::Buttons held = pad.buttons;
+
+	if (pad.leftTrigger >= kTriggerThreshold)
+		held |= 1u << PadCombo::kLeftTrigger;
+
+	if (pad.rightTrigger >= kTriggerThreshold)
+		held |= 1u << PadCombo::kRightTrigger;
+
+	return held;
+}
+
 bool Pressed(const XInputPads::Pad& now, const XInputPads::Pad& before)
 {
 	if ((now.buttons & ~before.buttons) != 0)
@@ -124,4 +137,29 @@ bool XInputPads::PressWatcher::SlotPressed(int slot, DWORD tick)
 	m_previous[slot] = state.pad;
 	m_hasPrevious[slot] = true;
 	return pressed;
+}
+
+PadCombo::Buttons XInputPads::HeldReader::Read()
+{
+	if (GetStateFunction() == nullptr)
+		return 0;
+
+	const DWORD tick = GetTickCount();
+	PadCombo::Buttons held = 0;
+
+	for (int slot = 0; slot < kSlots; ++slot)
+	{
+		if (!m_live[slot] && tick - m_retryTick[slot] < kDeadSlotRetryMs)
+			continue;
+
+		State state = {};
+		m_live[slot] = GetStateFunction()(static_cast<DWORD>(slot), &state) == ERROR_SUCCESS;
+
+		if (m_live[slot])
+			held |= HeldOn(state.pad);
+		else
+			m_retryTick[slot] = tick;
+	}
+
+	return held;
 }

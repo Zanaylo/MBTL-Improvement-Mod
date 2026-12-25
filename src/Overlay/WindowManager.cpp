@@ -1,7 +1,10 @@
 #include "Overlay/WindowManager.h"
 
+#include "Core/Foreground.h"
+#include "Core/Hotkeys.h"
 #include "Core/KeyState.h"
 #include "Core/KeyboardCapture.h"
+#include "Core/PadState.h"
 #include "Core/PointerRule.h"
 #include "Core/ProcessTuning.h"
 #include "Core/WindowsPointer.h"
@@ -23,6 +26,8 @@
 #include "Overlay/Native/TrainingMenuItems.h"
 #include "Overlay/Widgets/ModStyle.h"
 #include "Training/Dummy/PlayerControl.h"
+#include "Training/Dummy/ReversalDelay.h"
+#include "Training/RapidBeat/RapidBeat.h"
 #include "Training/SaveStates/TrainingSaveStates.h"
 #include "Web/UpdateCheck.h"
 
@@ -62,17 +67,6 @@ bool IsFocusEvidence(UINT message)
 bool ButtonIsDown(int virtualKey)
 {
 	return (GetAsyncKeyState(virtualKey) & 0x8000) != 0;
-}
-
-bool ForegroundIsThisProcess()
-{
-	const HWND foreground = GetForegroundWindow();
-	if (foreground == nullptr)
-		return false;
-
-	DWORD processId = 0;
-	GetWindowThreadProcessId(foreground, &processId);
-	return processId == GetCurrentProcessId();
 }
 
 WNDPROC g_originalWndProc = nullptr;
@@ -258,7 +252,7 @@ bool WindowManager::Initialize(HWND window, IDirect3DDevice9* device)
 	FileDrop::Attach(window);
 	ProcessTuning::SetWindow(window);
 
-	m_hasFocus = ForegroundIsThisProcess();
+	m_hasFocus = Foreground::IsThisProcess();
 	m_focusCheckedAt = GetTickCount();
 	m_initialized = true;
 
@@ -446,7 +440,7 @@ bool WindowManager::LooksFocused(DWORD now) const
 	if (m_focusFromSystem && m_hasFocus)
 		return true;
 
-	return ForegroundIsThisProcess();
+	return Foreground::IsThisProcess();
 }
 
 void WindowManager::WatchWindowProc()
@@ -485,16 +479,36 @@ void WindowManager::PollInput()
 {
 	RefreshFocus();
 
-	if (!m_hasFocus && GetForegroundWindow() != m_window && !ForegroundIsThisProcess())
+	if (!m_hasFocus && GetForegroundWindow() != m_window && !Foreground::IsThisProcess())
 	{
+		if (StageCamera::IsActive())
+			StageCamera::SetActive(false);
+
 		KeyState::Clear();
+		PadState::Clear();
 		return;
 	}
 
 	m_hasFocus = true;
 	KeyState::Poll();
 
-	if (KeyboardCapture::OwnsKeyboard())
+	if (Hotkeys::AnyPad())
+		PadState::Poll();
+
+	// StageCamera holds KeyboardCapture while active, so it must run before the keyboard-capture gate.
+	const bool wasCameraActive = StageCamera::IsActive();
+
+	if (g_settings.streamerMode)
+	{
+		if (wasCameraActive)
+			StageCamera::SetActive(false);
+	}
+	else
+	{
+		StageCamera::OnFrame();
+	}
+
+	if (wasCameraActive || KeyboardCapture::OwnsKeyboard())
 		return;
 
 	HotkeyActions::Run(*m_container);
@@ -684,6 +698,9 @@ void WindowManager::Render()
 
 	if (IsIconic(m_window))
 	{
+		if (StageCamera::IsActive())
+			StageCamera::SetActive(false);
+
 		KeyboardCapture::ReleaseAll();
 		return;
 	}
@@ -714,6 +731,8 @@ void WindowManager::Render()
 	TrainingMenuItems::OnFrame();
 	ButtonPrompts::OnFrame();
 	TrainingSaveStates::OnFrame();
+	ReversalDelay::OnFrame();
+	RapidBeat::OnFrame();
 
 	if (!m_overlayActive && !NotificationBar::HasPending() && !Toast::IsShowing() && !horizontalTraining)
 		return;

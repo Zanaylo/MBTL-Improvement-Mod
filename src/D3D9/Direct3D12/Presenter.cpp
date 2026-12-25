@@ -3,14 +3,20 @@
 #include "Core/ComRef.h"
 #include "Core/logger.h"
 #include "D3D9/Direct3D12/CommandRing.h"
+#include "D3D9/Direct3D11/Direct3D11.h"
 #include "D3D9/Direct3D12/Direct3D12.h"
 #include "D3D9/Direct3D12/FrameMailbox.h"
+#include "D3D9/Direct3D12/MotionPredictor.h"
+#include "D3D9/Direct3D12/PredictionClock.h"
 #include "D3D9/Direct3D12/PresentRules.h"
+#include "D3D9/Direct3D12/ResourceBarrier.h"
 
 #include <d3d12.h>
 #include <d3d9on12.h>
 #include <dxgi1_5.h>
 
+#include <algorithm>
+#include <cstdint>
 #include <cstdio>
 
 namespace {
@@ -21,6 +27,9 @@ constexpr DWORD kLatencyWaitMs = 100;
 constexpr DWORD kStopWaitMs = 2000;
 constexpr DXGI_FORMAT kFormat = DXGI_FORMAT_B8G8R8A8_UNORM;
 constexpr LONG kReportEvery = 3600;
+constexpr int kTickRate = 60;
+constexpr LONG kLeastPredictedRate = 62;
+constexpr DWORD kMonitorCheckMs = 1000;
 
 using CreateDXGIFactory2_t = HRESULT(WINAPI*)(UINT, REFIID, void**);
 
@@ -54,6 +63,13 @@ volatile LONG g_syncInterval = 0;
 volatile LONG g_handed = 0;
 volatile LONG g_presented = 0;
 volatile LONG g_presentFailures = 0;
+volatile LONG g_predicted = 0;
+volatile LONG g_wantsPrediction = 0;
+volatile LONG g_refreshRate = 0;
+volatile LONG g_predictorFailed = 0;
+LONG g_slotSerials[FrameMailbox::kSlots] = {};
+MotionPredictor g_predictor;
+HWND g_window = nullptr;
 bool g_running = false;
 bool g_failed = false;
 bool g_tearing = false;
@@ -72,19 +88,7 @@ void Fail(const char* what, HRESULT result)
 	sprintf_s(text, "%s (0x%08lx), so the next start uses Direct3D 9", what, static_cast<unsigned long>(result));
 	SetStatus(text);
 	g_failed = true;
-	Direct3D12::Choose(false);
-}
-
-D3D12_RESOURCE_BARRIER Transition(ID3D12Resource* resource, D3D12_RESOURCE_STATES before,
-	D3D12_RESOURCE_STATES after)
-{
-	D3D12_RESOURCE_BARRIER barrier = {};
-	barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-	barrier.Transition.pResource = resource;
-	barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-	barrier.Transition.StateBefore = before;
-	barrier.Transition.StateAfter = after;
-	return barrier;
+	Direct3D12::GiveUp();
 }
 
 void MoveSlot(ID3D12GraphicsCommandList* list, Slot& slot, D3D12_RESOURCE_STATES after)
@@ -124,6 +128,108 @@ bool PresentSlot(int slotIndex)
 	list->CopyResource(target, g_slots[slotIndex].resource.Get());
 	list->ResourceBarrier(1, &toPresent);
 
+	if (g_predictor.IsReady())
+		g_predictor.Keep(list, g_slots[slotIndex].resource.Get(), g_slotSerials[slotIndex]);
+
+	return g_renderRing.Submit(Direct3D12::Queue()) != 0;
+}
+
+int64_t Now()
+{
+	LARGE_INTEGER now = {};
+	QueryPerformanceCounter(&now);
+	return now.QuadPart;
+}
+
+int64_t Frequency()
+{
+	LARGE_INTEGER frequency = {};
+	QueryPerformanceFrequency(&frequency);
+	return frequency.QuadPart;
+}
+
+LONG ReadRefreshRate(HWND window)
+{
+	MONITORINFOEXA monitor = {};
+	monitor.cbSize = sizeof(monitor);
+	DEVMODEA mode = {};
+	mode.dmSize = sizeof(mode);
+
+	if (!GetMonitorInfoA(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor) ||
+		!EnumDisplaySettingsA(monitor.szDevice, ENUM_CURRENT_SETTINGS, &mode) || mode.dmDisplayFrequency <= 1)
+	{
+		return kTickRate;
+	}
+
+	return static_cast<LONG>(mode.dmDisplayFrequency);
+}
+
+LONG PredictedRate()
+{
+	const LONG rate = InterlockedCompareExchange(&g_refreshRate, 0, 0);
+	return InterlockedCompareExchange(&g_wantsPrediction, 0, 0) != 0 && rate >= kLeastPredictedRate ? rate : 0;
+}
+
+void FollowPrediction(LONG rate)
+{
+	const bool wanted = rate != 0 && InterlockedCompareExchange(&g_predictorFailed, 0, 0) == 0;
+
+	if (wanted == g_predictor.IsReady())
+		return;
+
+	if (!wanted)
+	{
+		g_renderRing.WaitIdle();
+		g_predictor.Release();
+		LOG("[Presenter] predicted frames off");
+		return;
+	}
+
+	ID3D12Resource* targets[kSwapBuffers] = {};
+	for (UINT index = 0; index < kSwapBuffers; ++index)
+		targets[index] = g_swapBuffers[index].Get();
+
+	const bool made = g_predictor.Create(Direct3D12::Device(), targets, kSwapBuffers);
+	InterlockedExchange(&g_predictorFailed, made ? 0 : 1);
+	LOG("[Presenter] predicted frames %s on a %ld Hz screen", made ? "on" : "could not start", rate);
+}
+
+void MeasureMotion()
+{
+	if (!g_predictor.IsReady())
+		return;
+
+	if (ID3D12GraphicsCommandList* const list = g_renderRing.Begin())
+	{
+		g_predictor.Measure(list);
+		g_renderRing.Submit(Direct3D12::Queue());
+	}
+}
+
+bool FrameIsWaiting()
+{
+	if (WaitForSingleObject(g_frameReady, 0) != WAIT_OBJECT_0)
+		return false;
+
+	SetEvent(g_frameReady);
+	return true;
+}
+
+bool DrawPrediction(float ahead)
+{
+	ID3D12GraphicsCommandList* const list = g_renderRing.Begin();
+	if (list == nullptr)
+		return false;
+
+	const UINT index = g_swapChain->GetCurrentBackBufferIndex();
+	const D3D12_RESOURCE_BARRIER toRender = Transition(g_swapBuffers[index].Get(), D3D12_RESOURCE_STATE_PRESENT,
+		D3D12_RESOURCE_STATE_RENDER_TARGET);
+	const D3D12_RESOURCE_BARRIER toPresent = Transition(g_swapBuffers[index].Get(), D3D12_RESOURCE_STATE_RENDER_TARGET,
+		D3D12_RESOURCE_STATE_PRESENT);
+
+	list->ResourceBarrier(1, &toRender);
+	g_predictor.Draw(list, index, ahead);
+	list->ResourceBarrier(1, &toPresent);
 	return g_renderRing.Submit(Direct3D12::Queue()) != 0;
 }
 
@@ -150,27 +256,100 @@ void ShowFrame()
 	Direct3D12::LogDebugMessages();
 }
 
+bool ShowTick(PredictionClock& clock)
+{
+	AcquireLatencyToken();
+
+	const int slot = g_mailbox.BeginRead();
+
+	if (slot == FrameMailbox::kNone)
+		return false;
+
+	const bool submitted = PresentSlot(slot);
+	g_mailbox.EndRead();
+
+	if (!submitted)
+		return false;
+
+	clock.OnTickShown(Now());
+	ShowFrame();
+	MeasureMotion();
+	return true;
+}
+
+bool ShowPrediction(const PredictionClock& clock, LONG rate, bool vsync, int64_t frequency)
+{
+	if (!g_predictor.IsReady() || !g_predictor.CanPredict() || FrameIsWaiting())
+		return false;
+
+	AcquireLatencyToken();
+
+	if (!g_hasLatencyToken || FrameIsWaiting())
+		return false;
+
+	const float ahead = clock.Ahead(Now() + (vsync ? frequency / rate / 2 : 0));
+
+	if (!clock.Predicts(ahead) || !DrawPrediction(ahead))
+		return false;
+
+	ShowFrame();
+	InterlockedIncrement(&g_predicted);
+	return true;
+}
+
+bool ArmTimer(HANDLE timer, int64_t lastShown, LONG rate, bool vsync, int64_t frequency)
+{
+	if (timer == nullptr || rate == 0 || lastShown == 0)
+		return false;
+
+	const int64_t refresh = frequency / rate;
+	const int64_t lead = vsync ? (std::min)(refresh / 4, frequency / 500) : 0;
+	const int64_t wait = (std::max)(lastShown + refresh - lead - Now(), frequency / 2000);
+
+	LARGE_INTEGER due = {};
+	due.QuadPart = -(std::max)(wait * 10000000LL / frequency, 1LL);
+	return SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE) != FALSE;
+}
+
 DWORD WINAPI RenderThread(void*)
 {
-	const HANDLE wakers[] = { g_stop, g_frameReady };
+	const int64_t frequency = Frequency();
+	const HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+	const HANDLE wakers[] = { g_stop, g_frameReady, timer };
+	PredictionClock clock(frequency);
+	int64_t lastShown = 0;
+	DWORD monitorChecked = GetTickCount();
 
-	while (WaitForMultipleObjects(2, wakers, FALSE, INFINITE) != WAIT_OBJECT_0)
+	for (;;)
 	{
-		AcquireLatencyToken();
+		const LONG rate = PredictedRate();
+		const bool vsync = InterlockedCompareExchange(&g_syncInterval, 0, 0) > 0;
+		FollowPrediction(rate);
 
-		const int slot = g_mailbox.BeginRead();
+		const bool armed = g_predictor.IsReady() && ArmTimer(timer, lastShown, rate, vsync, frequency);
+		const DWORD woke = WaitForMultipleObjects(armed ? 3 : 2, wakers, FALSE, INFINITE);
 
-		if (slot == FrameMailbox::kNone)
+		if (woke == WAIT_OBJECT_0)
+			break;
+
+		if (woke == WAIT_OBJECT_0 + 2)
+		{
+			lastShown = ShowPrediction(clock, rate, vsync, frequency) ? Now() : 0;
 			continue;
+		}
 
-		const bool submitted = PresentSlot(slot);
-		g_mailbox.EndRead();
+		if (ShowTick(clock))
+			lastShown = Now();
 
-		if (!submitted)
-			continue;
-
-		ShowFrame();
+		if (GetTickCount() - monitorChecked >= kMonitorCheckMs)
+		{
+			monitorChecked = GetTickCount();
+			InterlockedExchange(&g_refreshRate, ReadRefreshRate(g_window));
+		}
 	}
+
+	if (timer != nullptr)
+		CloseHandle(timer);
 
 	return 0;
 }
@@ -291,6 +470,7 @@ void ReleaseAll()
 	g_renderRing.Signal(Direct3D12::Queue());
 	g_gameRing.Release();
 	g_renderRing.Release();
+	g_predictor.Release();
 
 	for (Slot& slot : g_slots)
 		slot.resource.Reset();
@@ -377,6 +557,9 @@ bool Start(HWND window, const D3D12_RESOURCE_DESC& source)
 		return false;
 	}
 
+	g_window = window;
+	InterlockedExchange(&g_refreshRate, ReadRefreshRate(window));
+	InterlockedExchange(&g_predictorFailed, 0);
 	g_thread = CreateThread(nullptr, 0, &RenderThread, nullptr, 0, nullptr);
 
 	if (g_thread == nullptr)
@@ -470,6 +653,7 @@ UINT64 CopyToSlot(const Handoff& handoff)
 	MoveSlot(list, slot, D3D12_RESOURCE_STATE_COPY_SOURCE);
 
 	const UINT64 copied = g_gameRing.Submit(Direct3D12::Queue());
+	g_slotSerials[slotIndex] = g_handed + 1;
 
 	if (copied != 0)
 		g_mailbox.EndWrite();
@@ -479,17 +663,23 @@ UINT64 CopyToSlot(const Handoff& handoff)
 
 }
 
+bool Presenter::ShowsInWindow()
+{
+	return Direct3D11::IsRunning() || Direct3D12::IsRunning();
+}
+
 void Presenter::Prepare(D3DPRESENT_PARAMETERS& parameters)
 {
-	if (!Direct3D12::IsRunning())
-		return;
+	if (Direct3D11::IsRunning())
+		PresentRules::PrepareWindow(parameters);
 
-	PresentRules::Prepare(parameters);
+	if (Direct3D12::IsRunning())
+		PresentRules::Prepare(parameters);
 }
 
 void Presenter::ShowGameItsChoices(D3DPRESENT_PARAMETERS& parameters, const D3DPRESENT_PARAMETERS& asked)
 {
-	if (!Direct3D12::IsRunning())
+	if (!ShowsInWindow())
 		return;
 
 	PresentRules::ShowGameItsChoices(parameters, asked);
@@ -500,7 +690,7 @@ void Presenter::CoverMonitor(HWND window)
 	MONITORINFO monitor = {};
 	monitor.cbSize = sizeof(monitor);
 
-	if (!Direct3D12::IsRunning() || window == nullptr ||
+	if (!ShowsInWindow() || window == nullptr ||
 		!GetMonitorInfoA(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &monitor))
 	{
 		return;
@@ -554,6 +744,31 @@ void Presenter::OnDeviceLost()
 	Stop("Stopped for a device reset; it restarts on the next frame.");
 }
 
+void Presenter::SetPrediction(bool wanted)
+{
+	InterlockedExchange(&g_wantsPrediction, wanted ? 1 : 0);
+}
+
+bool Presenter::PredictionFailed()
+{
+	return InterlockedCompareExchange(&g_predictorFailed, 0, 0) != 0;
+}
+
+bool Presenter::ScreenOutrunsTicks()
+{
+	return RefreshRate() >= kLeastPredictedRate;
+}
+
+int Presenter::RefreshRate()
+{
+	return static_cast<int>(InterlockedCompareExchange(&g_refreshRate, 0, 0));
+}
+
+long Presenter::PredictedCount()
+{
+	return InterlockedCompareExchange(&g_predicted, 0, 0);
+}
+
 const char* Presenter::StatusText()
 {
 	return g_status;
@@ -562,7 +777,7 @@ const char* Presenter::StatusText()
 std::string Presenter::StatsText()
 {
 	char text[200] = {};
-	sprintf_s(text, "%ld frames handed over, %ld presented, %ld replaced before being shown, %ld present failures",
-		g_handed, g_presented, g_mailbox.Dropped(), g_presentFailures);
+	sprintf_s(text, "%ld frames handed over, %ld presented, %ld predicted, %ld replaced before being shown, %ld present failures",
+		g_handed, g_presented, g_predicted, g_mailbox.Dropped(), g_presentFailures);
 	return text;
 }

@@ -11,6 +11,7 @@ namespace RoomWatchWire
 	constexpr uint16_t kVersion = 1;
 	constexpr int kInputBytes = ConfirmedInputLog::kInputBytes;
 	constexpr int kMostFramesPerBatch = 100;
+	constexpr uint8_t kDetailCustomBackend = 1;
 
 	enum Type : uint8_t
 	{

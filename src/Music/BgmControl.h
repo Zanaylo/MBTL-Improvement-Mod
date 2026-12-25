@@ -35,7 +35,4 @@ namespace BgmControl
 
 	bool HasPending();
 	void PendingText(char* out, size_t size);
-
-	unsigned long GameThread();
-	unsigned long PresentThread();
 }

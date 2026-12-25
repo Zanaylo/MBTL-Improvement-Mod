@@ -6,6 +6,7 @@
 #include "Music/BgmTable.h"
 #include "Music/BgmVolume.h"
 #include "Music/MusicAnchors.h"
+#include "Music/TrackLoader.h"
 #include "Overlay/UiText.h"
 
 #include <imgui.h>
@@ -64,8 +65,8 @@ void MusicDebugSection::Draw()
 		BgmControl::GetLastRequested(), BgmControl::GetLastPlayed(), BgmControl::PinnedId());
 	ImGui::Text("Library: %s, window slot %d, bound %d", BgmLibrary::StatusText(), BgmLibrary::WindowSlot(),
 		BgmLibrary::BoundId());
-	ImGui::Text("Game thread %lu, Present thread %lu, UI requests run on %s", BgmControl::GameThread(),
-		BgmControl::PresentThread(), BgmControl::RunsOnPresent() ? "Present" : "the next PlayBgm");
+	ImGui::Text("UI requests run on %s, loading %d", BgmControl::RunsOnPresent() ? "Present" : "the next PlayBgm",
+		TrackLoader::IsLoading() ? 1 : 0);
 
 	char pending[96] = {};
 	BgmControl::PendingText(pending, sizeof(pending));

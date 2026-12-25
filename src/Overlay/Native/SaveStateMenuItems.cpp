@@ -2,10 +2,11 @@
 
 #include "Game/GameOffsets.h"
 #include "Game/Menus/TrainingMenu.h"
+#include "Overlay/Native/SaveStateLabels.h"
 #include "Training/SaveStates/TrainingSaveStates.h"
 
 #include <cstdint>
-#include <cstdio>
+#include <cstring>
 
 namespace {
 
@@ -19,35 +20,60 @@ constexpr int kTotalItems = kSlotCount + 2;
 
 const TrainingMenu::PageSpec kPage = {
 	"Save States",
-	"Select a slot, then Save state, Load state, or hold Up-Right + Reset in battle."
+	"Select a slot, then Save state, Load state, or press Reset in battle while holding the load direction."
 };
 
 constexpr char kInfoSave[] = "Save the current battle state into the selected slot and return to training.";
-constexpr char kInfoLoad[] = "Load the selected slot and return to training. Tip: hold Up-Right + Reset in battle.";
-constexpr char kInfoSlot[] = "Confirm to select this slot for Save, Load and Up-Right + Reset.";
+constexpr char kInfoLoad[] = "Load the selected slot and return to training. In battle, hold the load direction (Up-Right by default) and press Reset.";
+constexpr char kInfoSlot[] = "Confirm to select this slot for Save, Load and the Reset shortcut.";
+
+using Label = char[SaveStateLabels::kBytes];
 
 bool g_slotSaved[kSlotCount] = {};
-char g_labels[kSlotCount][24] = {};
+Label g_labels[kSlotCount] = {};
+Label g_saveLabel = {};
+Label g_loadLabel = {};
 
-void FormatSlotLabel(int slot, bool saved)
+void FormatLabels(int selected)
 {
-	sprintf_s(g_labels[slot], saved ? "Slot %2d [Saved]" : "Slot %2d [Empty]", slot + 1);
+	SaveStateLabels::Action("Save state", selected, g_saveLabel, sizeof(g_saveLabel));
+	SaveStateLabels::Action("Load state", selected, g_loadLabel, sizeof(g_loadLabel));
+
+	for (int i = 0; i < kSlotCount; ++i)
+	{
+		g_slotSaved[i] = TrainingSaveStates::HasSlot(i);
+		SaveStateLabels::Slot(i, g_slotSaved[i], i == selected, g_labels[i], sizeof(g_labels[i]));
+	}
+}
+
+void RefreshWord(int id, const Label& before, const Label& now)
+{
+	if (std::strcmp(before, now) != 0)
+		TrainingMenu::SetItemWord(id, now);
+}
+
+void RefreshLabels(int selected)
+{
+	Label labels[kSlotCount];
+	Label save;
+	Label load;
+	std::memcpy(labels, g_labels, sizeof(labels));
+	std::memcpy(save, g_saveLabel, sizeof(save));
+	std::memcpy(load, g_loadLabel, sizeof(load));
+
+	FormatLabels(selected);
+	RefreshWord(kSaveActionId, save, g_saveLabel);
+	RefreshWord(kLoadActionId, load, g_loadLabel);
+
+	for (int i = 0; i < kSlotCount; ++i)
+		RefreshWord(kFirstSlotId + i, labels[i], g_labels[i]);
 }
 
 void RefreshItems()
 {
 	const int selected = TrainingSaveStates::SelectedSlot();
 
-	for (int i = 0; i < kSlotCount; ++i)
-	{
-		const bool saved = TrainingSaveStates::HasSlot(i);
-		if (saved != g_slotSaved[i])
-		{
-			g_slotSaved[i] = saved;
-			FormatSlotLabel(i, saved);
-			TrainingMenu::SetItemWord(kFirstSlotId + i, g_labels[i]);
-		}
-	}
+	RefreshLabels(selected);
 
 	const bool selectedHasState = selected >= 0 && selected < kSlotCount && g_slotSaved[selected];
 
@@ -77,11 +103,7 @@ public:
 		if (!TrainingSaveStates::IsAvailable())
 			return 0;
 
-		for (int i = 0; i < kSlotCount; ++i)
-		{
-			g_slotSaved[i] = TrainingSaveStates::HasSlot(i);
-			FormatSlotLabel(i, g_slotSaved[i]);
-		}
+		FormatLabels(TrainingSaveStates::SelectedSlot());
 
 		return kTotalItems;
 	}
@@ -89,10 +111,10 @@ public:
 	TrainingMenu::ItemSpec Item(int index) const override
 	{
 		if (index == 0)
-			return { kSaveActionId, "Save state", kInfoSave, nullptr, 0, 0, true };
+			return { kSaveActionId, g_saveLabel, kInfoSave, nullptr, 0, 0, true };
 
 		if (index == 1)
-			return { kLoadActionId, "Load state", kInfoLoad, nullptr, 0, 0, true };
+			return { kLoadActionId, g_loadLabel, kInfoLoad, nullptr, 0, 0, true };
 
 		const int slot = index - 2;
 		if (slot < 0 || slot >= kSlotCount)

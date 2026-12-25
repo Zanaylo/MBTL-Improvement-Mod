@@ -23,19 +23,17 @@ constexpr Step kSteps[Improvements::Level_COUNT] = {
 	},
 	{
 		"1080p",
-		"1920x1080. Best for a 1080p screen: one pixel per screen pixel, and the overlay stays sharp.",
+		"1920x1080. Pick this on a 1080p screen.",
 		1920, 1080,
 	},
 	{
 		"1440p",
-		"2560x1440, shrunk to fit your window. Sharper HUD and menus. On a 1080p window the overlay "
-		"gets a little soft.",
+		"2560x1440. Pick this on a 1440p screen.",
 		2560, 1440,
 	},
 	{
 		"4K",
-		"3840x2160. The sharpest, and the most GPU work. On a 1080p window it shrinks exactly 2:1, "
-		"the cleanest result.",
+		"3840x2160. Pick this on a 4K screen.",
 		3840, 2160,
 	},
 };

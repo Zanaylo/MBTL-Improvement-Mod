@@ -1,5 +1,6 @@
 #include "Game/GameKeyboard.h"
 
+#include "Core/Harness/InjectedKeys.h"
 #include "Core/KeyboardCapture.h"
 #include "Core/KeyboardFilter.h"
 #include "Core/logger.h"
@@ -33,6 +34,7 @@ void __cdecl HookedSampleKeyboard()
 	memcpy(previous, g_keys, sizeof(previous));
 
 	oSampleKeyboard();
+	InjectedKeys::MergeScanCodes(g_keys, previous);
 	g_playFilter.Apply(g_keys, previous, KeyboardCapture::OwnsKeyboard());
 }
 

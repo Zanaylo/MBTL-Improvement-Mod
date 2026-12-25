@@ -7,6 +7,8 @@
 #include "D3D9/DeviceHooks.h"
 #include "Game/FileCache.h"
 #include "Game/GameOffsets.h"
+#include "Game/LanguageRoots.h"
+#include "Game/LocalizedFiles.h"
 #include "Game/MemoryMap.h"
 #include "Game/ModPacks.h"
 #include "Hooks/HookManager.h"
@@ -44,7 +46,7 @@ FileExists_t oFileExists = nullptr;
 ReaderFromMemory_t g_fromMemory = nullptr;
 ReaderLoad_t g_load = nullptr;
 
-FileIndex g_files;
+LocalizedFiles g_files;
 SRWLOCK g_filesLock = SRWLOCK_INIT;
 std::string g_root;
 FileCache g_cache;
@@ -95,11 +97,27 @@ std::string Normalise(const char* path)
 	return key;
 }
 
+std::vector<std::string> ActiveLanguages()
+{
+	std::vector<std::string> roots;
+
+	for (int slot = 0; slot < LanguageRoots::kSlots; ++slot)
+	{
+		const char* const root = LanguageRoots::At(slot);
+
+		if (root != nullptr)
+			roots.push_back(FileIndex::Key(root));
+	}
+
+	return roots;
+}
+
 bool FindOnDisk(const std::string& key, std::string& out)
 {
 	AcquireSRWLockShared(&g_filesLock);
 
-	const std::string* const found = g_files.Find(key);
+	const std::string* const found = g_files.Find(key,
+		g_files.HasLanguages() ? ActiveLanguages() : std::vector<std::string>());
 
 	if (found)
 		out = *found;
@@ -309,14 +327,16 @@ void Rebuild()
 	FileIndex own;
 	own.Walk(g_root);
 
-	FileIndex built;
+	LocalizedFiles built;
 	ModPacks::Layer(built);
+	built.AddLayer(own);
 
-	for (const FileIndex::Map::value_type& entry : own.Entries())
-		built.Add(entry.first, entry.second);
+	FileIndex contributed;
 
 	for (const IFileSource* source : g_sources)
-		source->Contribute(built);
+		source->Contribute(contributed);
+
+	built.AddLayer(contributed);
 
 	InterlockedExchange(&g_own, own.Count());
 
@@ -377,6 +397,7 @@ bool ModFiles::Initialize()
 	g_root = GetModRootPath("Mods");
 	CreateDirectoryA(g_root.c_str(), nullptr);
 
+	LanguageRoots::Initialize();
 	ModPacks::Scan();
 	Rebuild();
 

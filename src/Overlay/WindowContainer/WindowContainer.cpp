@@ -15,7 +15,6 @@
 #include "Overlay/Window/PaletteLibraryWindow.h"
 #include "Overlay/Window/PaletteWindow.h"
 #include "Overlay/Window/PerformanceWindow.h"
-#include "Overlay/Window/PlayerControlWindow.h"
 #include "Overlay/Window/ReplaysWindow.h"
 #include "Overlay/Window/StageFieldsWindow.h"
 #include "Overlay/Window/StagesWindow.h"
@@ -49,7 +48,6 @@ WindowContainer::WindowContainer()
 	m_windows[WindowType_PaletteLibrary] = std::make_unique<PaletteLibraryWindow>("Palette library", true);
 	m_windows[WindowType_UpdateNotifier] = std::make_unique<UpdateNotifierWindow>("Update available", true);
 	m_windows[WindowType_Log] = std::make_unique<LogWindow>("Log", true);
-	m_windows[WindowType_PlayerControl] = std::make_unique<PlayerControlWindow>("Player control", true);
 	m_windows[WindowType_DummyScriptGuide] = std::make_unique<DummyScriptGuideWindow>("Dummy script guide", true);
 }
 

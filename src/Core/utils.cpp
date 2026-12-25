@@ -388,6 +388,16 @@ bool IsInGameModule(uintptr_t address)
 	return address >= base && address < base + GetGameModuleSize();
 }
 
+bool IsInModModule(uintptr_t address)
+{
+	const uintptr_t base = reinterpret_cast<uintptr_t>(GetModModuleHandle());
+	if (base == 0)
+		return false;
+
+	static const size_t size = ImageSize(base);
+	return address >= base && address < base + size;
+}
+
 std::string DescribeAddress(uintptr_t address)
 {
 	char text[MAX_PATH + 32] = {};

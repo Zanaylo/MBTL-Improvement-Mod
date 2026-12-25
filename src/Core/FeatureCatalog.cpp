@@ -11,7 +11,7 @@ const FeatureCatalog::Entry kEntries[FeatureCatalog::Id_COUNT] = {
 	{ "ModPacks", "Mod packs", "Folders and zips in MBTL-IM\\Packs and mods that replace game files." },
 	{ "Stages", "Stages", "Imported and hidden stages, stage cards and camera controls." },
 	{ "Music", "Music", "Custom music, soundpacks and per-stage / per-character rules." },
-	{ "Graphics", "Graphics", "Output resolution, shaders, POTATO MODE, Direct3D 12 and frame pacing." },
+	{ "Graphics", "Graphics", "Output resolution, shaders, POTATO MODE, DirectX and frame pacing." },
 };
 
 const FeatureCatalog::Entry kUnknown = { "Unknown", "Unknown", "Not a module." };

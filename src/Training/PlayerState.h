@@ -20,6 +20,8 @@ namespace PlayerState
 		Invuln_LowMid = 1u << 9,
 	};
 
+	constexpr uint16_t kStatusClash = 1u << 10;
+
 	struct State
 	{
 		uint16_t pattern;
@@ -45,6 +47,7 @@ namespace PlayerState
 		int attackBoxes;
 		bool projectileActive;
 		uint16_t invuln;
+		bool clash;
 		uint8_t attackAttrs;
 	};
 

@@ -1,5 +1,6 @@
 #include "Network/TimeSyncPatch.h"
 
+#include "Core/interfaces.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "Game/GameOffsets.h"
@@ -46,6 +47,17 @@ void AddHalvedGap(const PacingSites& sites, std::vector<OperandPatch>& out)
 
 }
 
+NetcodeChoice::Values TimeSyncPatch::Resolve(const NetcodeChoice::Values& chosen, bool stayLevel)
+{
+	if (!stayLevel)
+		return chosen;
+
+	NetcodeChoice::Values values = chosen;
+	values.timeSyncTail = false;
+	values.timeSyncHalveGap = true;
+	return values;
+}
+
 std::vector<OperandPatch> TimeSyncPatch::Plan(const PacingSites& sites, const NetcodeChoice::Values& wanted)
 {
 	std::vector<OperandPatch> patches;
@@ -63,7 +75,7 @@ std::vector<OperandPatch> TimeSyncPatch::Plan(const PacingSites& sites, const Ne
 
 bool TimeSyncPatch::Install()
 {
-	const NetcodeChoice::Values wanted = NetcodeChoice::FromSettings();
+	const NetcodeChoice::Values wanted = Resolve(NetcodeChoice::FromSettings(), g_settings.versusCatchUp);
 	const std::vector<OperandPatch> patches = Plan(NetcodeMap::Addresses().pacing, wanted);
 
 	if (patches.empty())

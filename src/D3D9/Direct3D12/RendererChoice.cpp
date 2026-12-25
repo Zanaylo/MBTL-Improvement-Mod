@@ -2,10 +2,11 @@
 
 #include <cctype>
 
-const char* const RendererChoice::kDirect3D9 = "d3d9";
-const char* const RendererChoice::kDirect3D12 = "d3d12";
+namespace {
 
-bool RendererChoice::IsDirect3D12(const std::string& saved)
+constexpr const char* kSavedNames[] = { "d3d9", "d3d11", "d3d12" };
+
+std::string Normalised(const std::string& saved)
 {
 	std::string normalised;
 
@@ -15,5 +16,25 @@ bool RendererChoice::IsDirect3D12(const std::string& saved)
 			normalised += static_cast<char>(tolower(static_cast<unsigned char>(letter)));
 	}
 
-	return normalised == kDirect3D12;
+	return normalised;
+}
+
+}
+
+RendererChoice::Renderer RendererChoice::Parse(const std::string& saved)
+{
+	const std::string name = Normalised(saved);
+
+	for (const Renderer renderer : { Renderer::Direct3D11, Renderer::Direct3D12 })
+	{
+		if (name == SavedName(renderer))
+			return renderer;
+	}
+
+	return Renderer::Direct3D9;
+}
+
+const char* RendererChoice::SavedName(Renderer renderer)
+{
+	return kSavedNames[static_cast<int>(renderer)];
 }

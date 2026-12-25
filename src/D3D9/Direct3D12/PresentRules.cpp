@@ -29,12 +29,17 @@ unsigned PresentRules::SyncInterval(DWORD presentationInterval)
 	}
 }
 
+void PresentRules::PrepareWindow(D3DPRESENT_PARAMETERS& parameters)
+{
+	parameters.Windowed = TRUE;
+	parameters.FullScreen_RefreshRateInHz = 0;
+}
+
 // D3D9On12's own Present put a dark, edge-like picture in UNI2's window, so an exclusive device, which only that Present
 // can show, becomes a window here.
 void PresentRules::Prepare(D3DPRESENT_PARAMETERS& parameters)
 {
-	parameters.Windowed = TRUE;
-	parameters.FullScreen_RefreshRateInHz = 0;
+	PrepareWindow(parameters);
 
 	if (LacksAlpha(parameters.BackBufferFormat))
 		parameters.BackBufferFormat = D3DFMT_A8R8G8B8;

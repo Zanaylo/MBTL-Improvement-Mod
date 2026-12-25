@@ -1,6 +1,8 @@
 #include "Addons/AddonModule.h"
 #include "Core/Compat.h"
 #include "Core/ConfigBoot.h"
+#include "Core/FullscreenOptimizations.h"
+#include "Core/Harness/Harness.h"
 #include "Core/IniStore.h"
 #include "Core/ProcessTuning.h"
 #include "Core/Profiler.h"
@@ -25,8 +27,10 @@
 #include "Game/HiddenCharacters.h"
 #include "Game/MemoryMap.h"
 #include "Game/ModFiles.h"
+#include "Game/MirrorColourRule.h"
 #include "Game/SaveDataGuard.h"
 #include "Game/ScreenShake.h"
+#include "Game/TitleMouseGuard.h"
 #include "Hooks/HookManager.h"
 #include "Hooks/ImageScanner.h"
 #include "Music/MusicModule.h"
@@ -217,6 +221,8 @@ void Install()
 	LOG("%s %s (built %s) starting, loaded as %s", MBTL_IM_NAME, MBTL_IM_VERSION, LinkedAt().c_str(), D3D9Proxy::LoadedAs());
 	ConfigBoot::LogSummary();
 	Compat::Detect();
+	RunStage("fullscreen optimizations", FullscreenOptimizations::Restore);
+	RunStage("quiet window", Harness::InstallEarly);
 
 	if (!HookManager::Initialize())
 	{
@@ -250,11 +256,14 @@ void Install()
 	RunStage("save data guard", SaveDataGuard::Install);
 	RunStage("character index guard", CharacterIndexGuard::Install);
 	RunStage("game asserts", GameAsserts::Install);
+	RunStage("title mouse guard", TitleMouseGuard::Install);
+	RunStage("mirror colour rule", MirrorColourRule::Install);
 	RunStage("game restart", GameRestart::Install);
 	RunStage("screen shake", ScreenShake::Install);
 	RunStage("game keyboard", GameKeyboard::Install);
 	RunStage("update check", Stage_UpdateCheck);
 	RunStage("overlay", Stage_Overlay);
+	RunStage("test harness", Harness::Start);
 
 	HookManager::EnableAllHooks();
 	HookManager::StartIntegrityWatchdog();

@@ -214,6 +214,9 @@ NetLink::Snapshot Read(const NetLink::Snapshot& previous)
 	if (out.resolved)
 		TryRead(sessionAddress, out.session);
 
+	const bool newMatch = out.session != 0 && out.session != previous.session;
+	out.match = previous.match + (newMatch ? 1 : 0);
+
 	out.ownSide = static_cast<int>(g_side);
 
 	ReadPeer(out);

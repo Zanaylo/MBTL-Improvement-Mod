@@ -125,19 +125,31 @@ bool NetcodeMap::Initialize()
 	complete &= FindConnect(g_addresses.connect);
 	complete &= FindSaveState(g_addresses.saveState);
 
+	g_addresses.packetSend = Find(Code::kPacketSend, 0);
 	g_addresses.protocolLog = Find(Code::kProtocolLog, 0);
 	g_addresses.udpLog = Find(Code::kUdpLog, 0);
 	g_addresses.active = SameGlobalAt(FindAll(Code::kPacingGate, Code::kPacingGateActiveAt));
 	g_addresses.pendingHolds = GlobalAt(Find(Code::kPacingSpread, Code::kPacingSpreadPendingAt));
+	g_addresses.holdSpacing = GlobalAt(Find(Code::kPacingSpread, Code::kPacingSpreadSpacingAt));
 	g_addresses.holdLevel = GlobalAt(Find(Code::kPacingTail, Code::kPacingTailLevelAt));
 	g_addresses.inputDelay = SameGlobalAt(FindAll(Code::kDefaultDelay, Code::kDefaultDelayAt));
+	g_addresses.receive.ggpoCopy = Find(Code::kGgpoReceive, Code::kGgpoReceiveCopyAt);
+	g_addresses.receive.matchCopy = Find(Code::kMatchReceive, Code::kMatchReceiveCopyAt);
+	g_addresses.matchStage = SameGlobalAt(FindAll(Code::kMatchProfileWait, Code::kMatchStageAt));
+	g_addresses.replaySaveMenu = GlobalAt(Find(Code::kReplaySaveMenu, Code::kReplaySaveMenuAt));
 
+	complete &= Check("GGPO packet send", g_addresses.packetSend);
 	complete &= Check("GGPO protocol log", g_addresses.protocolLog);
 	complete &= Check("GGPO socket log", g_addresses.udpLog);
 	complete &= Check("Netplay active flag", g_addresses.active);
 	complete &= Check("Time sync pending holds", g_addresses.pendingHolds);
+	complete &= Check("Time sync hold spacing", g_addresses.holdSpacing);
 	complete &= Check("Time sync level", g_addresses.holdLevel);
 	complete &= Check("Input delay option", g_addresses.inputDelay);
+	complete &= Check("GGPO receive copy", g_addresses.receive.ggpoCopy);
+	complete &= Check("Match receive copy", g_addresses.receive.matchCopy);
+	complete &= Check("Match connection stage", g_addresses.matchStage);
+	complete &= Check("Replay save menu", g_addresses.replaySaveMenu);
 	return complete;
 }
 

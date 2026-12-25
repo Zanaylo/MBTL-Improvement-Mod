@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-class FileIndex;
+class LocalizedFiles;
 
 namespace ModPacks
 {
@@ -59,7 +59,7 @@ namespace ModPacks
 	void Snapshot(std::vector<std::string>& order, std::vector<std::string>& off);
 	void Apply(const std::vector<std::string>& order, const std::vector<std::string>& off);
 
-	void Layer(FileIndex& into);
+	void Layer(LocalizedFiles& into);
 	std::vector<std::string> EnabledFolders();
 	std::vector<Pack> EnabledTopDown();
 

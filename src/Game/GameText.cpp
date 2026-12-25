@@ -4,6 +4,8 @@
 #include "Core/utils.h"
 #include "Game/Anchors.h"
 #include "Game/GameOffsets.h"
+#include "Game/LanguageRoots.h"
+#include "Game/TextMarks.h"
 #include "Hooks/ImageScanner.h"
 
 #include <windows.h>
@@ -20,6 +22,7 @@ using LookupFn = const char*(__fastcall*)(void* table, void* unused, const char*
 
 constexpr UINT kJapanese = 932;
 constexpr UINT kWestern = 1252;
+constexpr size_t kResolvedCapacity = 512;
 constexpr int kWideCapacity = 512;
 constexpr unsigned char kFirstNonAscii = 0x80;
 
@@ -41,7 +44,6 @@ const LanguageCodePage kLanguageCodePages[] = {
 };
 
 void* g_keyGuideTable = nullptr;
-const char* g_searchRoots = nullptr;
 void* g_replaceTable = nullptr;
 void** g_currentReplaceTable = nullptr;
 
@@ -139,21 +141,6 @@ void Expand(const char* source, char* out, size_t capacity)
 	out[length] = '\0';
 }
 
-const char* SearchRootsOf()
-{
-	const std::vector<uint8_t*> hits = ImageScanner::FindBytes(ImageScanner::Code(), TextOff::kCopyLanguageRoot,
-		sizeof(TextOff::kCopyLanguageRoot));
-	if (hits.size() != 1 ||
-		std::memcmp(hits.front() + sizeof(TextOff::kCopyLanguageRoot) + sizeof(uint32_t), TextOff::kLeaRoots,
-			sizeof(TextOff::kLeaRoots)) != 0)
-	{
-		return nullptr;
-	}
-
-	const uintptr_t roots = ImageScanner::ReadDword(hits.front() + TextOff::kLeaRootsAt + sizeof(TextOff::kLeaRoots));
-	return ImageScanner::InData(roots) ? reinterpret_cast<const char*>(roots) : nullptr;
-}
-
 UINT LanguageCodePageOf(const char* root)
 {
 	for (const LanguageCodePage& language : kLanguageCodePages)
@@ -167,16 +154,10 @@ UINT LanguageCodePageOf(const char* root)
 
 UINT CurrentCodePage()
 {
-	if (g_searchRoots == nullptr)
-		return kJapanese;
-
-	for (int i = 0; i < TextOff::kSearchRoots; ++i)
+	for (int slot = 0; slot < LanguageRoots::kSlots; ++slot)
 	{
-		const char* const root = g_searchRoots + i * TextOff::kSearchRootStride;
-		if (std::strncmp(root, TextOff::kLanguagePrefix, std::strlen(TextOff::kLanguagePrefix)) != 0)
-			continue;
-
-		const UINT codePage = LanguageCodePageOf(root);
+		const char* const root = LanguageRoots::At(slot);
+		const UINT codePage = root != nullptr ? LanguageCodePageOf(root) : 0;
 		if (codePage != 0)
 			return codePage;
 	}
@@ -208,11 +189,10 @@ bool GameText::Initialize()
 	g_keyGuideTable = TableLoadedFrom(TextOff::kKeyGuideTableAnchor);
 	g_replaceTable = TableLoadedFrom(TextOff::kReplaceTableAnchor);
 	g_currentReplaceTable = g_replaceTable != nullptr ? CurrentTableSlot(g_replaceTable) : nullptr;
-	g_searchRoots = SearchRootsOf();
+	LanguageRoots::Initialize();
 
-	LOG("GameText: key guide table %p, replace table %p, current replace slot %p, language roots %p",
-		g_keyGuideTable, g_replaceTable, static_cast<void*>(g_currentReplaceTable),
-		static_cast<const void*>(g_searchRoots));
+	LOG("GameText: key guide table %p, replace table %p, current replace slot %p",
+		g_keyGuideTable, g_replaceTable, static_cast<void*>(g_currentReplaceTable));
 
 	if (g_keyGuideTable == nullptr || g_replaceTable == nullptr)
 		return false;
@@ -266,4 +246,15 @@ void GameText::ToUtf8(const char* source, char* out, size_t capacity)
 	{
 		strncpy_s(out, capacity, source, _TRUNCATE);
 	}
+}
+
+void GameText::ToOverlay(const char* source, char* out, size_t capacity)
+{
+	if (out == nullptr || capacity == 0)
+		return;
+
+	char resolved[kResolvedCapacity] = {};
+	ResolveTags(source, resolved, sizeof(resolved));
+	ToUtf8(resolved, out, capacity);
+	TextMarks::DropButtonMarks(out);
 }

@@ -25,6 +25,9 @@ private:
 	void DrawMatchConnect();
 
 	void DrawInputDelay();
+	void DrawVersusCatchUp();
+	void DrawUnreliableInputs();
+	void DrawStandbyRecovery();
 	void DrawNetcodeStatus();
 	bool DrawNetcodeOptions();
 
